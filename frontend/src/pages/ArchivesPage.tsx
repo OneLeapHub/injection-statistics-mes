@@ -66,7 +66,7 @@ const SEGMENTS: SegConfig[] = [
       { title: '物料编码', dataIndex: 'id', width: 130, ellipsis: true },
       { title: '物料名称', dataIndex: 'name', width: 180, ellipsis: true },
       { title: '规格', dataIndex: 'spec', width: 180, ellipsis: true },
-      { title: '模具编号', dataIndex: 'mold', width: 140, ellipsis: true },
+      { title: '模具编号', dataIndex: 'mold', width: 170, render: (v: string) => v ? <span style={{ display: 'inline-block', padding: '1px 7px', borderRadius: 4, background: '#fff7e6', border: '1px solid #ffd591', color: '#d46b08', fontWeight: 700, lineHeight: 1.55, wordBreak: 'break-all' }}>{v}</span> : '—' },
       { title: '车间', dataIndex: 'workshop', width: 110, ellipsis: true },
       { title: '状态', dataIndex: 'status', width: 80, render: statusRender },
       { title: '更新时间', dataIndex: 'updatedAt', width: 140, render: (v) => fmtDateTime(v) },

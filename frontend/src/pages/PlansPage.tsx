@@ -371,7 +371,7 @@ export default function PlansPage() {
                 <Descriptions.Item label="完工状态">{detailWo?.finished || detailItem.finishedState || '—'}</Descriptions.Item>
                 <Descriptions.Item label="客户">{detailWo?.customer || detailItem.customer || '—'}</Descriptions.Item>
                 <Descriptions.Item label="销售代表">{detailWo?.sales || detailItem.sales || '—'}</Descriptions.Item>
-                <Descriptions.Item label="模具号">{detailWo?.mold || detailItem.mold || '—'}</Descriptions.Item>
+                <Descriptions.Item label="模具号">{detailWo?.mold || detailItem.mold ? <span style={{ display: 'inline-block', padding: '1px 7px', borderRadius: 4, background: '#fff7e6', border: '1px solid #ffd591', color: '#d46b08', fontWeight: 700, lineHeight: 1.55, wordBreak: 'break-all' }}>{detailWo?.mold || detailItem.mold}</span> : '—'}</Descriptions.Item>
                 <Descriptions.Item label="工艺要求">{detailWo?.process || detailItem.process || '—'}</Descriptions.Item>
                 <Descriptions.Item label="穴数">{detailWo?.cavities ?? '—'}</Descriptions.Item>
                 <Descriptions.Item label="开工日期">{detailWo?.startDate || detailItem.startDate || '—'}</Descriptions.Item>

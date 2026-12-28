@@ -12,6 +12,13 @@ import type { WorkOrder } from '../types';
 import { exportExcel, fmtDate, num } from '../utils/format';
 
 const STATUS_COLOR: Record<string, string> = { 待开工: 'default', 生产中: 'blue', 已完工: 'green' };
+// 模具编号高亮显示
+const MOLD_HIGHLIGHT: React.CSSProperties = {
+  display: 'inline-block', padding: '1px 7px', borderRadius: 4,
+  background: '#fff7e6', border: '1px solid #ffd591',
+  color: '#d46b08', fontWeight: 700, lineHeight: 1.55, wordBreak: 'break-all',
+};
+const renderMoldHighlight = (v?: string) => v ? <span style={MOLD_HIGHLIGHT}>{v}</span> : '—';
 const ORDER_TYPES = ['全部', '工单', '桶单'] as const;
 const isBucketOrder = (row: WorkOrder) => String(row.name || '').includes('桶');
 
@@ -105,7 +112,7 @@ function NoticeSheet({ row }: { row: WorkOrder }) {
             <td style={th}>工段名称</td>
             <td style={cell}>{workSection}</td>
             <td style={th}>模具编号</td>
-            <td style={cell} colSpan={2}>{row.mold || '—'}</td>
+            <td style={cell} colSpan={2}>{renderMoldHighlight(row.mold)}</td>
             <td style={th}>开工时间</td>
             <td style={cell} colSpan={2}>{fmtNoticeDateTime(row.startTimeText, row.startDate)}</td>
             <td style={th}>完工时间</td>
@@ -468,7 +475,7 @@ export default function OrdersPage() {
             <Descriptions.Item label="客户料号/规格" span={2}>{detailRow.customerPartSpec || [detailRow.material, detailRow.model].filter(Boolean).join(' / ') || '/'}</Descriptions.Item>
             <Descriptions.Item label="物料编码">{detailRow.material || '—'}</Descriptions.Item>
             <Descriptions.Item label="规格">{detailRow.model || '—'}</Descriptions.Item>
-            <Descriptions.Item label="模具编号">{detailRow.mold || '—'}</Descriptions.Item>
+            <Descriptions.Item label="模具编号">{renderMoldHighlight(detailRow.mold)}</Descriptions.Item>
             <Descriptions.Item label="模穴数">{detailRow.cavities ?? '—'}</Descriptions.Item>
             <Descriptions.Item label="需求数量">{detailRow.reqQty ?? '—'}</Descriptions.Item>
             <Descriptions.Item label="客户" span={2}>{detailRow.customer || '—'}</Descriptions.Item>

@@ -13,6 +13,14 @@ import { fileToCompressedDataUrl } from '../utils/image';
 
 const REASONS = ['订单追加', '订单减少', '插单调整', '机台产能调整', '物料异常', '其他'];
 
+// 模具编号在排产工单表格/详情中高亮显示，方便现场快速识别
+const MOLD_HIGHLIGHT: React.CSSProperties = {
+  display: 'inline-block', padding: '1px 7px', borderRadius: 4,
+  background: '#fff7e6', border: '1px solid #ffd591',
+  color: '#d46b08', fontWeight: 700, lineHeight: 1.55, wordBreak: 'break-all',
+};
+const renderMoldHighlight = (v?: string) => v ? <span style={MOLD_HIGHLIGHT}>{v}</span> : '—';
+
 // 同一金蝶工单号在注塑车间有多条注塑件工单，用工单行 id（或 工单号+物料+名称）区分每一行
 const woRowKey = (w: PlanWo) => (w.id != null ? `pwo_${w.id}` : `${w.planWoNo}__${w.material || ''}__${w.name || ''}`);
 const draftKeyOf = (d: { woId?: string; woNo?: string; material?: string; name?: string }) =>
@@ -415,7 +423,7 @@ export default function PlanningPage() {
                 ),
               },
               { title: '规格', dataIndex: 'spec', width: 190, render: (v) => <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v || '—'}</span> },
-              { title: '模具编号', dataIndex: 'mold', width: 120, ellipsis: true },
+              { title: '模具编号', dataIndex: 'mold', width: 190, render: (v: string) => renderMoldHighlight(v) },
               { title: '需求数量', dataIndex: 'qty', width: 92, align: 'right' },
               { title: '开工日期', dataIndex: 'startDate', width: 112, sorter: (a, b) => compareDate(a.startDate, b.startDate), sortDirections: ['ascend', 'descend'], render: (v) => fmtDate(v) },
               { title: '下达日期', dataIndex: 'releaseDate', width: 112, sorter: (a, b) => compareDate(a.releaseDate, b.releaseDate), sortDirections: ['ascend', 'descend'], render: (v) => fmtDate(v) },
@@ -755,7 +763,7 @@ export default function PlanningPage() {
             <Descriptions.Item label="开工日期">{detailWo.startDate || '—'}</Descriptions.Item>
             <Descriptions.Item label="下达日期">{detailWo.releaseDate || '—'}</Descriptions.Item>
             <Descriptions.Item label="客户">{detailWo.customer || '—'}</Descriptions.Item>
-            <Descriptions.Item label="模具编号">{detailWo.mold || '—'}</Descriptions.Item>
+            <Descriptions.Item label="模具编号">{renderMoldHighlight(detailWo.mold)}</Descriptions.Item>
             <Descriptions.Item label="工艺">{detailWo.process || '—'}</Descriptions.Item>
             <Descriptions.Item label="穴数">{detailWo.cavities ?? '—'}</Descriptions.Item>
             <Descriptions.Item label="销售">{detailWo.sales || '—'}</Descriptions.Item>

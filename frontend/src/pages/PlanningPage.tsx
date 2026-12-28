@@ -15,11 +15,24 @@ const REASONS = ['订单追加', '订单减少', '插单调整', '机台产能�
 
 // 模具编号在排产工单表格/详情中高亮显示，方便现场快速识别
 const MOLD_HIGHLIGHT: React.CSSProperties = {
-  display: 'inline-block', padding: '1px 7px', borderRadius: 4,
+  display: 'inline-block', padding: '1px 7px', borderRadius: 4, maxWidth: '100%',
   background: '#fff7e6', border: '1px solid #ffd591',
-  color: '#d46b08', fontWeight: 700, lineHeight: 1.55, wordBreak: 'break-all',
+  color: '#b45309', fontWeight: 600, lineHeight: 1.7, whiteSpace: 'normal', wordBreak: 'break-word',
 };
 const renderMoldHighlight = (v?: string) => v ? <span style={MOLD_HIGHLIGHT}>{v}</span> : '—';
+// 表格里多副模具拆成独立标签换行排列，避免长文本挤压重叠、保证字迹清晰完整
+const renderMoldTags = (v?: string) => {
+  if (!v) return '—';
+  const parts = String(v).split(/[，,；;、\n]+/).map((s) => s.trim()).filter(Boolean);
+  if (parts.length <= 1) return <span style={{ ...MOLD_HIGHLIGHT, padding: '2px 7px', whiteSpace: 'nowrap' }}>{v}</span>;
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+      {parts.map((p, i) => (
+        <span key={`${p}-${i}`} style={{ ...MOLD_HIGHLIGHT, padding: '2px 7px', whiteSpace: 'nowrap' }}>{p}</span>
+      ))}
+    </div>
+  );
+};
 
 // 同一金蝶工单号在注塑车间有多条注塑件工单，用工单行 id（或 工单号+物料+名称）区分每一行
 const woRowKey = (w: PlanWo) => (w.id != null ? `pwo_${w.id}` : `${w.planWoNo}__${w.material || ''}__${w.name || ''}`);
@@ -360,7 +373,7 @@ export default function PlanningPage() {
       <Spin spinning={loading}>
         <div className="panel">
           <div className="panel-title">
-            <span>① 可用工单（金蝶同步）<Tag style={{ marginLeft: 6 }}>{filteredWos.length} 条</Tag></span>
+            <span>① 可用工单（派工单同步）<Tag style={{ marginLeft: 6 }}>{filteredWos.length} 条</Tag></span>
             <Space wrap size={8}>
               <Segmented
                 value={orderType}
@@ -413,7 +426,7 @@ export default function PlanningPage() {
                   <Button
                     type="link"
                     size="small"
-                    style={{ padding: 0, maxWidth: 190, textAlign: 'left', whiteSpace: 'normal', wordBreak: 'break-word', height: 'auto' }}
+                    style={{ padding: 0, maxWidth: 190, textAlign: 'left', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.55, height: 'auto' }}
                     title="点击自动加入计划草稿"
                     disabled={draftWoSet.has(woRowKey(r)) || draftWoSet.has(`${r.planWoNo}__${r.material || ''}__${r.name || ''}`)}
                     onClick={(e) => addToDraft(r, e.currentTarget)}
@@ -423,7 +436,7 @@ export default function PlanningPage() {
                 ),
               },
               { title: '规格', dataIndex: 'spec', width: 190, render: (v) => <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v || '—'}</span> },
-              { title: '模具编号', dataIndex: 'mold', width: 190, render: (v: string) => renderMoldHighlight(v) },
+              { title: '模具编号', dataIndex: 'mold', width: 210, render: (v: string) => renderMoldTags(v) },
               { title: '需求数量', dataIndex: 'qty', width: 92, align: 'right' },
               { title: '开工日期', dataIndex: 'startDate', width: 112, sorter: (a, b) => compareDate(a.startDate, b.startDate), sortDirections: ['ascend', 'descend'], render: (v) => fmtDate(v) },
               { title: '下达日期', dataIndex: 'releaseDate', width: 112, sorter: (a, b) => compareDate(a.releaseDate, b.releaseDate), sortDirections: ['ascend', 'descend'], render: (v) => fmtDate(v) },

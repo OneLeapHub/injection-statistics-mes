@@ -619,7 +619,7 @@ export default function PlanningPage() {
                   </span>
                 ) : <Tag color="orange">机台状态登记</Tag>,
               },
-              { title: '物料', dataIndex: 'material', width: 150, render: (v) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.6 }}>{v || '—'}</span> },
+              { title: '模具编号', dataIndex: 'mold', width: 190, render: (v: string) => renderMoldTags(v) },
               {
                 title: '需求数量', dataIndex: 'reqQty', width: 86, align: 'right',
                 render: (v, r) => <span>{r.woNo ? v : '—'}</span>,

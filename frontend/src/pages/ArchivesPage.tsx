@@ -56,13 +56,13 @@ const SEGMENTS: SegConfig[] = [
     ],
   },
   {
-    key: 'product', label: '产品档案', nameField: 'name',
+    key: 'product', label: '物料档案', nameField: 'name',
     columns: [
-      { title: '产品编码', dataIndex: 'id', width: 100 },
-      { title: '产品名称', dataIndex: 'name', width: 170 },
-      { title: '规格', dataIndex: 'spec', width: 170 },
-      { title: '供应商', dataIndex: 'supplier', width: 150 },
-      { title: '车间', dataIndex: 'workshop', width: 110 },
+      { title: '物料编码', dataIndex: 'id', width: 130, ellipsis: true },
+      { title: '物料名称', dataIndex: 'name', width: 180, ellipsis: true },
+      { title: '规格', dataIndex: 'spec', width: 180, ellipsis: true },
+      { title: '模具编号', dataIndex: 'mold', width: 140, ellipsis: true },
+      { title: '车间', dataIndex: 'workshop', width: 110, ellipsis: true },
       { title: '状态', dataIndex: 'status', width: 80, render: statusRender },
       { title: '更新时间', dataIndex: 'updatedAt', width: 140, render: (v) => fmtDateTime(v) },
     ],
@@ -145,7 +145,7 @@ export default function ArchivesPage() {
           <div className="page-sub">
             {seg === 'person'
               ? '人员档案只同步注塑车间飞书通讯录账号（注塑一部、注塑二部），可点「同步档案」立即拉取并清理非注塑人员'
-              : '人员、包装、产品、设备主数据集中查询与同步，保留字段变更记录'}
+              : '物料、包装、设备主数据集中查询与同步，保留字段变更记录'}
           </div>
         </div>
         <Space wrap>

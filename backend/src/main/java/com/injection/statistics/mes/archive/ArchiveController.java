@@ -30,6 +30,7 @@ public class ArchiveController {
     private final ObjectMapper objectMapper;
     private final FeishuEmployeeArchiveService feishuEmployeeArchiveService;
     private final FeishuContactArchiveService feishuContactArchiveService;
+    private final MaterialArchiveService materialArchiveService;
 
     @GetMapping
     public ApiResponse<List<JsonNode>> list(@RequestParam(defaultValue = "person") String seg,
@@ -137,6 +138,9 @@ public class ArchiveController {
                 }
                 throw e;
             }
+        }
+        if (MaterialArchiveService.SEG.equals(type) || "material".equals(type)) {
+            return ApiResponse.ok(materialArchiveService.syncFromWorkOrders());
         }
         SyncLog log = new SyncLog();
         log.setSource("ARCHIVE");

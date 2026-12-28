@@ -51,7 +51,11 @@ export function archiveDetailRows(seg: string, r: any): ArchiveDetailRow[] {
   const rows: ArchiveDetailRow[] = [];
   for (const key of fields) {
     let value = r[key];
-    if (seg === 'person' && key === 'userId' && !value) value = r.employeeNo || r.id;
+    if (seg === 'person' && key === 'userId') {
+      if (r.employeeNo) value = r.employeeNo;
+      else if (r.userId) value = `${r.userId}（未设置工号）`;
+      else value = r.id;
+    }
     if (value === null || value === undefined || value === '') continue;
     rows.push({ key, label: ARCHIVE_LABELS[key] || key, value: String(value) });
   }

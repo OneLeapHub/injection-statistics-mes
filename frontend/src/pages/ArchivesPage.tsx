@@ -27,9 +27,9 @@ const SEGMENTS: SegConfig[] = [
     searchPlaceholder: '搜索姓名 / 工号 / 岗位 / 车间',
     columns: [
       {
-        title: '工号', dataIndex: 'userId', width: 150, ellipsis: true,
+        title: '工号', dataIndex: 'employeeNo', width: 150, ellipsis: true,
         render: (v: any, r: any) => {
-          const text = r?.userId || r?.employeeNo || v;
+          const text = r?.employeeNo || r?.userId || v;
           return <span title={String(text || '')} style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{text || '—'}</span>;
         },
       },
@@ -161,8 +161,8 @@ export default function ArchivesPage() {
     const data = displayRows.map((r) => {
       const o: Record<string, any> = {};
       cols.forEach((c) => {
-        o[c.title] = c.dataIndex === 'userId'
-          ? (r.userId || r.employeeNo || r.id)
+        o[c.title] = c.dataIndex === 'employeeNo'
+          ? (r.employeeNo || r.userId || r.id)
           : r[c.dataIndex];
       });
       return o;

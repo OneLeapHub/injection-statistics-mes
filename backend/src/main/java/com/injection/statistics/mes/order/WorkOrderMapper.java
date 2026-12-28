@@ -26,7 +26,7 @@ public interface WorkOrderMapper extends BaseMapper<WorkOrder> {
     @Delete("delete from work_order where source in ('KINGDEE','HUB_DISPATCH') and (workshop is null or workshop not like '%注塑%')")
     int hardDeleteNonInjection();
 
-    /** 工单管理/排产工单改由集成中心派工单台账同步后，物理清理旧的金蝶生产工单来源行 */
-    @Delete("delete from work_order where source = 'KINGDEE'")
+    /** 工单管理/排产工单改由集成中心派工单台账同步后，物理清理旧的金蝶生产工单来源行与本地演示工单 */
+    @Delete("delete from work_order where source in ('KINGDEE','LOCAL')")
     int purgeLegacyKingdee();
 }

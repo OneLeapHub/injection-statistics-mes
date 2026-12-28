@@ -155,12 +155,16 @@ public class KingdeeIntegrationService {
         int inserted = 0;
         int updated = 0;
         int skipped = 0;
+        int dispatchHeadFetched = 0;
+        int dispatchMatFetched = 0;
         try {
             String token = acquireToken();
             // 工单管理与排产工单统一以集成中心「生产派工单（金蝶关联 wms）」为数据源：
             // 派工单头 dispatch-head（每张派工单一行）+ 派工单用料明细 dispatch-mat（主料聚合为「用料」）
             List<JsonNode> dispatchHeads = fetchAllHubDispatch(token, DEF_DISPATCH_HEAD_PATH, 500);
             List<JsonNode> dispatchMats = fetchAllHubDispatch(token, DEF_DISPATCH_MAT_PATH, 500);
+            dispatchHeadFetched = dispatchHeads.size();
+            dispatchMatFetched = dispatchMats.size();
             log.info("Hub dispatch pulled: heads={}, mats={}", dispatchHeads.size(), dispatchMats.size());
             Map<String, List<JsonNode>> matsByPg = new HashMap<>();
             for (JsonNode m : dispatchMats) {
@@ -207,7 +211,7 @@ public class KingdeeIntegrationService {
             int removedNonInjection = workOrderMapper.hardDeleteNonInjection();
             total = activeExternalIds.size();
             message = "生产派工单同步完成：共 " + total + " 条，新增 " + inserted + " 条，更新 " + updated + " 条"
-                    + (removedLegacy > 0 ? "，清理旧金蝶工单 " + removedLegacy + " 条" : "")
+                    + (removedLegacy > 0 ? "，清理旧金蝶/演示工单 " + removedLegacy + " 条" : "")
                     + (removedStale > 0 ? "，清理已失效派工单 " + removedStale + " 条" : "")
                     + (removedNonInjection > 0 ? "，清理非注塑派工单 " + removedNonInjection + " 条" : "")
                     + (skipped > 0 ? "，跳过 " + skipped + " 条" : "");
@@ -237,6 +241,8 @@ public class KingdeeIntegrationService {
         result.put("insertedCount", inserted);
         result.put("updatedCount", updated);
         result.put("skippedCount", skipped);
+        result.put("dispatchHeadFetched", dispatchHeadFetched);
+        result.put("dispatchMatFetched", dispatchMatFetched);
         result.put("message", message);
         result.put("syncedAt", LocalDateTime.now().format(MINUTE_FMT));
         result.put("orderCount", workOrderMapper.selectCount(null));
@@ -446,14 +452,17 @@ public class KingdeeIntegrationService {
 
     private List<JsonNode> fetchAllHubDispatch(String token, String path, int pageSize) {
         List<JsonNode> all = new ArrayList<>();
-        String cursor = null;
-        for (int page = 0; page < 500 && all.size() < 60000; page++) {
+        String lastSignature = null;
+        for (int page = 1; page <= 200 && all.size() < 60000; page++) {
             Map<String, String> query = new LinkedHashMap<>();
-            query.put("limit", String.valueOf(pageSize));
-            if (cursor != null) query.put("cursor", cursor);
+            query.put("page", String.valueOf(page));
+            query.put("pageSize", String.valueOf(pageSize));
             JsonNode root = getJson(buildUrl(baseUrl(), path, query), token);
             List<JsonNode> items = extractItems(root);
             if (items.isEmpty()) break;
+            String signature = items.get(0).toString();
+            if (lastSignature != null && lastSignature.equals(signature)) break;
+            lastSignature = signature;
             all.addAll(items);
             JsonNode data = root.has("data") && root.get("data").isObject() ? root.get("data") : root;
             int total = -1;
@@ -463,9 +472,6 @@ public class KingdeeIntegrationService {
                 try { total = Integer.parseInt(totalNode.asText().trim()); } catch (Exception ignored) { }
             }
             if (total >= 0 && all.size() >= total) break;
-            String next = extractNextCursor(root);
-            if (next == null || next.isBlank() || next.equals(cursor)) break;
-            cursor = next;
         }
         return all;
     }

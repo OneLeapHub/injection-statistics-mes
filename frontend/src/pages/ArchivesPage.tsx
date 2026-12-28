@@ -92,11 +92,18 @@ export default function ArchivesPage() {
 
   const config = SEGMENTS.find((s) => s.key === seg) || SEGMENTS[0];
 
+  const isInjectionFeishuPerson = (r: any) => {
+    const dept = String(r?.workshop || r?.department || '');
+    const ds = String(r?.dataSource || '');
+    return dept.includes('注塑') && (ds === 'FEISHU_CONTACT' || ds === 'FEISHU_HUB');
+  };
+
   const load = async (s = seg, kw = keyword) => {
     setLoading(true);
     try {
       const data = await api.get<ArchiveItem[]>('/archives', { params: { seg: s, keyword: kw || undefined } });
-      setRows(data || []);
+      const list = data || [];
+      setRows(s === 'person' ? list.filter(isInjectionFeishuPerson) : list);
     } finally {
       setLoading(false);
     }

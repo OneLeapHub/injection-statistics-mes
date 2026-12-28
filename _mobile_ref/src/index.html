@@ -1,0 +1,2894 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="booting">
+<head>
+<meta charset="UTF-8" data-inspector-id="html:b2543827:2">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" data-inspector-id="html:b2543827:3">
+<meta name="theme-color" content="#f3f0e7" data-inspector-id="html:b2543827:4">
+<meta name="color-scheme" content="light" data-inspector-id="html:b2543827:5">
+<title>注塑车间 · 生产计划</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@700;900&family=Cormorant+Garamond:wght@600;700&display=swap" data-inspector-id="html:b2543827:6">
+<style>
+/* ============ 基础与变量 ============ */
+:root{
+  --primary:#2c4f8e; --primary-600:#22406f; --primary-50:#e9edf4; --primary-100:#d5dfec;
+  --bg:#f3f0e7; --card:#fffefb; --line:#e6e1d4; --line-strong:#d8d3c6;
+  --text:#1b2233; --text-2:#4d5568; --text-3:#8b8f9d;
+  --shadow-sm:0 1px 2px rgba(15,23,42,.04),0 2px 8px rgba(15,23,42,.04);
+  --shadow-md:0 8px 24px rgba(15,23,42,.08);
+  --shadow-lg:0 20px 56px rgba(15,23,42,.2);
+  --shell:480px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{margin:0;padding:0;-webkit-text-size-adjust:100%}
+body{
+  margin:0;padding:0;min-height:100dvh;color:var(--text);background:var(--bg);font-size:14px;line-height:1.45;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","MiSans","Microsoft YaHei","Noto Sans SC","Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(900px 420px at 88% -90px, rgba(44,79,142,.11), transparent 65%),
+    radial-gradient(700px 380px at -12% 18%, rgba(209,161,86,.10), transparent 60%),
+    var(--bg);
+}
+/* 手机端页面：宽屏下居中呈现为一条手机列 */
+@media (min-width:560px){
+  body{background:#e0dbcd}
+  body::after{content:"";position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:var(--shell);z-index:-1;pointer-events:none;background:linear-gradient(180deg,#faf7ef 0%,#f0ece1 100%);box-shadow:0 0 0 1px rgba(212,207,193,.9),0 30px 90px rgba(15,23,42,.16)}
+}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input,select{font:inherit;color:inherit}
+svg{display:block}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:6px}
+::selection{background:rgba(44,79,142,.18)}
+body.no-scroll{overflow:hidden}
+
+/* ============ 顶栏 ============ */
+.topbar{position:sticky;top:0;z-index:50;max-width:var(--shell);margin:0 auto;background:rgba(243,240,231,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(214,208,193,.65)}
+.topbar-in{padding:14px 16px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:9px;min-width:0}
+.brand-mark{width:34px;height:34px;border-radius:10px;flex-shrink:0;display:grid;place-items:center;color:#fffefb;background:linear-gradient(135deg,#45699f,#22406f);box-shadow:0 4px 12px rgba(44,79,142,.3)}
+.brand-mark svg{width:19px;height:19px}
+.brand h1{margin:0;font-size:20px;font-weight:800;letter-spacing:.5px;white-space:nowrap}
+.brand-sub{display:none;align-items:center;height:22px;padding:0 9px;border-radius:999px;background:var(--primary-50);color:var(--primary);font-size:12px;font-weight:700;white-space:nowrap}
+.top-actions{display:flex;gap:7px;flex-shrink:0}
+.top-actions .btn{padding:0 10px;font-size:12.5px;gap:5px}
+
+/* ============ 按钮 ============ */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 11px;border-radius:11px;font-size:13px;font-weight:600;white-space:nowrap;transition:transform .15s,border-color .15s,background .15s,filter .15s,box-shadow .15s;user-select:none}
+.btn svg{width:15px;height:15px;flex-shrink:0}
+.btn-ghost{background:#fffefb;border:1px solid var(--line);color:#232b3d;box-shadow:var(--shadow-sm)}
+.btn-ghost:hover{border-color:#c9c3b3;background:#fbf9f3}
+.btn-ghost:active{transform:scale(.96)}
+.btn-ghost:disabled{opacity:.62;cursor:default;transform:none}
+.btn-primary{background:linear-gradient(180deg,#3a60a6,#2c4f8e);color:#fffefb;box-shadow:0 4px 12px rgba(44,79,142,.3),inset 0 1px 0 rgba(255,255,255,.25)}
+.btn-primary:hover{filter:brightness(1.05)}
+.btn-primary:active{transform:scale(.96)}
+.btn-primary:disabled{background:#c2c6d1;box-shadow:none;color:#fffefb;cursor:not-allowed;filter:none;transform:none}
+.btn-danger{background:linear-gradient(180deg,#f05252,#dc2626);color:#fffefb;box-shadow:0 4px 12px rgba(220,38,38,.26),inset 0 1px 0 rgba(255,255,255,.2)}
+.btn-danger:active{transform:scale(.96)}
+.btn-sm{height:34px;padding:0 14px;border-radius:10px;font-size:12.5px}
+.btn-block{width:100%}
+#syncBtn.syncing svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ============ 页面布局 ============ */
+.page{max-width:var(--shell);margin:0 auto;padding:2px 16px calc(118px + env(safe-area-inset-bottom,0px))}
+.date-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.datebar{flex:1;display:flex;align-items:center;justify-content:space-between;gap:6px;background:#fffefb;border:1px solid var(--line);border-radius:16px;padding:6px;box-shadow:var(--shadow-sm)}
+.date-arrow{width:44px;height:44px;border-radius:12px;background:#f1eee4;display:grid;place-items:center;color:#2a3550;transition:transform .15s,background .15s;flex-shrink:0}
+.date-arrow svg{width:19px;height:19px}
+.date-arrow:hover{background:#e9e5d9}
+.date-arrow:active{transform:scale(.92);background:#d6dfec}
+.date-center{flex:1;min-width:128px;text-align:center;line-height:1.15}
+.date-main{font-size:19px;font-weight:800;letter-spacing:.3px;font-variant-numeric:tabular-nums}
+.date-sub{display:inline-flex;align-items:center;gap:4px;margin-top:3px;padding:1px 4px;border-radius:6px;font-size:12px;font-weight:700;line-height:1.3;color:var(--text-3)}
+.date-sub.is-today{color:var(--primary)}
+button.date-sub:hover{background:#eceef3}
+button.date-sub .sep{color:#b9b7ac}
+button.date-sub .u{color:var(--primary)}
+.date-meta{display:none;gap:8px}
+.meta-chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border-radius:999px;background:#fffefb;border:1px solid var(--line);box-shadow:var(--shadow-sm);font-size:12.5px;color:var(--text-2);white-space:nowrap}
+.meta-chip b{color:var(--text);font-weight:800;font-variant-numeric:tabular-nums}
+
+.grid{display:block}
+.col-main{display:flex;flex-direction:column;gap:12px;min-width:0}
+
+/* ============ 卡片 ============ */
+.card{background:#fffefb;border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:var(--shadow-sm);min-width:0}
+.card.flash{animation:cardFlash 1s ease}
+@keyframes cardFlash{0%{box-shadow:0 0 0 0 rgba(44,79,142,.4)}100%{box-shadow:0 0 0 16px rgba(44,79,142,0)}}
+.card-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:11px}
+.card-title h2{margin:0;font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px;letter-spacing:.2px;white-space:nowrap}
+.card-title h2::before{content:"";width:4px;height:15px;border-radius:2px;background:linear-gradient(180deg,#5879b4,#2c4f8e);flex-shrink:0}
+.card-date{font-size:11.5px;font-weight:600;color:var(--text-3);white-space:nowrap}
+
+/* ============ 机台登记 ============ */
+.m-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:7px}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field label{font-size:11.5px;font-weight:600;color:var(--text-3);padding-left:2px;line-height:1;white-space:nowrap}
+.ctl{width:100%;height:38px;padding:0 9px;border-radius:10px;border:1.5px solid #e2ddcf;background:#fbf9f2;font-size:13px;color:var(--text);transition:border-color .15s,box-shadow .15s,background .15s}
+.ctl::placeholder{color:#b5b9c8}
+.ctl:hover{border-color:#cfc9ba}
+.ctl:focus{outline:none;border-color:var(--primary);background:#fffefb;box-shadow:0 0 0 3px rgba(44,79,142,.13)}
+select.ctl{appearance:none;-webkit-appearance:none;padding-right:24px;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7a91' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 7px center;background-size:13px}
+select.ctl.is-ph{color:#a7abba}
+.f-no{width:66px;flex-shrink:0}
+.f-st{width:106px;flex-shrink:0}
+.f-rm{flex:1 1 76px}
+.m-add{height:38px;padding:0 13px;font-size:13px;flex-shrink:0}
+.m-form.shake{animation:shake .36s ease}
+@keyframes shake{10%,90%{transform:translateX(-1px)}20%,80%{transform:translateX(2px)}30%,50%,70%{transform:translateX(-4px)}40%,60%{transform:translateX(4px)}}
+
+.m-list{margin-top:11px;padding-top:10px;border-top:1px dashed var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.m-list-label{width:100%;font-size:12px;font-weight:600;color:var(--text-3);margin:0 0 -1px}
+.m-list-label b{color:#232b3d;font-weight:800}
+.m-chip{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 3px 0 9px;border-radius:999px;background:#f6f3ea;border:1px solid #e6e2d6;font-size:12.5px;animation:chipIn .26s ease}
+.m-chip b{font-weight:800;white-space:nowrap}
+.m-chip .m-rm{max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;color:var(--text-3)}
+.m-chip .st{padding:2px 6px;font-size:11px}
+.m-chip.new{animation:chipPop .5s cubic-bezier(.3,1.5,.5,1)}
+@keyframes chipIn{from{opacity:0;transform:scale(.86)}to{opacity:1;transform:none}}
+@keyframes chipPop{0%{box-shadow:0 0 0 0 rgba(44,79,142,.45)}100%{box-shadow:0 0 0 10px rgba(44,79,142,0)}}
+.m-del{width:21px;height:21px;border-radius:50%;display:grid;place-items:center;color:#a7abba;transition:background .15s,color .15s}
+.m-del svg{width:11px;height:11px}
+.m-del:hover{background:#fde8e8;color:#dc2f2f}
+.m-empty{width:100%;padding:9px 11px;border-radius:11px;border:1px dashed var(--line-strong);background:#faf8f1;font-size:12.5px;color:var(--text-3)}
+
+/* ============ 状态徽标 ============ */
+.dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;display:inline-block}
+.dot-green{background:#16a34a}.dot-blue{background:#2c4f8e}.dot-amber{background:#f59e0b}.dot-orange{background:#f97316}.dot-red{background:#ef4444}.dot-violet{background:#7c3aed}
+.st-green{--st:#0e8a46;--st-bg:#e3f6ec}
+.st-blue{--st:#2c4f8e;--st-bg:#e4eaf4}
+.st-amber{--st:#b26a00;--st-bg:#fff1d6}
+.st-orange{--st:#c9560a;--st-bg:#ffeadc}
+.st-violet{--st:#6d28d9;--st-bg:#efe9ff}
+.st-red{--st:#d02b2b;--st-bg:#fde7e7}
+.st-gray{--st:#5f6577;--st-bg:#eae7de}
+.st{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:999px;font-size:11px;font-weight:700;line-height:1;white-space:nowrap;color:var(--st);background:var(--st-bg)}
+.st .dot{background:var(--st)}
+.st svg{width:11px;height:11px;flex-shrink:0}
+.chip{display:inline-flex;align-items:center;gap:4px;height:23px;padding:0 9px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.chip-blue{background:var(--primary-50);color:var(--primary)}
+.chip-green{background:#e3f6ec;color:#0e8a46}
+.chip-amber{background:#fff1d6;color:#b26a00}
+
+/* ============ 工单列表 ============ */
+.orders-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px}
+.orders-head h2{margin:0;font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px;letter-spacing:.2px}
+.orders-head h2::before{content:"";width:4px;height:15px;border-radius:2px;background:linear-gradient(180deg,#5879b4,#2c4f8e);flex-shrink:0}
+.o-count{display:inline-flex;align-items:center;height:21px;padding:0 8px;border-radius:999px;background:#edeae0;color:#4f5a70;font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.orders-hint{margin:0 0 7px;font-size:11.5px;color:var(--text-3)}
+.o-head,.o-row{display:grid;grid-template-columns:56px minmax(0,1fr) 50px 48px 48px 28px;column-gap:3px;align-items:center;padding-left:4px;padding-right:4px}
+.o-head{padding-top:3px;padding-bottom:3px;border-bottom:1px solid var(--line);font-size:10px;font-weight:700;color:var(--text-3);white-space:nowrap}
+.o-head .c{text-align:center}
+.o-sort{justify-self:start;display:inline-flex;align-items:center;gap:1px;padding:5px 0;font-size:10px;font-weight:700;line-height:1.2;letter-spacing:-.2px;color:var(--text-3);white-space:nowrap;border-radius:4px;transition:color .15s}
+.o-sort.c{justify-self:center}
+.o-plain{justify-self:start;display:inline-block;padding:5px 0;font-size:10px;font-weight:700;line-height:1.2;letter-spacing:-.2px;color:var(--text-3);white-space:nowrap}
+.o-plain.c{justify-self:center}
+.o-sort:hover{color:var(--primary)}
+.o-sort.on{color:var(--primary)}
+.o-sicon{width:7px;height:11px;flex-shrink:0;display:block}
+.o-sicon path{fill:#c6cad6;transition:fill .15s}
+.o-sort:hover .o-sicon path{fill:#a9b6d2}
+.o-sort.on.asc .o-sicon .up,.o-sort.on.desc .o-sicon .down{fill:var(--primary)}
+.o-row{padding-top:8px;padding-bottom:8px;border-bottom:1px solid #f0ece0;cursor:pointer;transition:background .15s;position:relative;animation:rowIn .32s ease}
+.o-row:last-child{border-bottom-color:transparent}
+.o-row:hover{background:#f6f3ea}
+.o-row:active{background:#e4eaf4}
+.o-row.is-new{background:linear-gradient(90deg,#e3eaf4,rgba(227,234,244,0) 88%)}
+.o-row.is-upd{background:linear-gradient(90deg,#fff2d9,rgba(255,242,217,0) 88%)}
+@keyframes rowIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.o-wo{justify-self:start;font-size:12px;font-weight:800;color:var(--primary);white-space:nowrap;text-decoration:underline;text-decoration-color:rgba(44,79,142,.35);text-underline-offset:2.5px;font-variant-numeric:tabular-nums;padding:3px 0}
+.o-wo:hover{color:var(--primary-600);text-decoration-color:currentColor}
+.o-name{min-width:0;font-size:12.5px;font-weight:600;color:#1f2739;line-height:1.32;padding-right:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
+.o-qty{text-align:center;font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums;color:#1b2233}
+.o-date{text-align:center;font-size:11px;font-weight:500;color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.2px}
+.d-full{display:none}
+.o-add{justify-self:end;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--primary-50);border:1px solid rgba(44,79,142,.22);color:var(--primary);transition:transform .16s,background .16s,color .16s,box-shadow .16s}
+.o-add svg{width:14px;height:14px}
+.o-add:hover{background:var(--primary);color:#fffefb;transform:scale(1.08)}
+.o-add:active{transform:scale(.88)}
+.o-add.in{background:var(--primary);color:#fffefb;border-color:transparent;box-shadow:0 3px 8px rgba(44,79,142,.35);animation:pop .32s cubic-bezier(.3,1.5,.5,1)}
+@keyframes pop{0%{transform:scale(.5)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+.mini-tag{display:inline-block;margin-right:4px;padding:2px 4px;border-radius:4px;font-size:10px;font-weight:800;line-height:1;vertical-align:1px}
+.mini-tag.new{background:var(--primary);color:#fffefb}
+.mini-tag.upd{background:#ffe8c7;color:#b45309}
+
+.empty{padding:30px 12px 24px;text-align:center;color:var(--text-3)}
+.empty svg{width:42px;height:42px;color:#c3c1b6;margin:0 auto 8px}
+.empty .btn svg{width:15px;height:15px;margin:0;color:inherit}
+.empty p{margin:0 0 12px;font-size:13px}
+
+/* ============ 编制计划面板 ============ */
+.plan-panel{display:flex;flex-direction:column;min-width:0;background:#fffefb;border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-sm);overflow:hidden}
+.sheet-grip{width:38px;height:4px;border-radius:99px;background:#d9d4c6;margin:8px auto 2px;flex-shrink:0}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 12px 8px 16px;flex-shrink:0}
+.panel-title{display:flex;align-items:center;gap:8px;min-width:0}
+.panel-title h2{margin:0;font-size:18px;font-weight:800;letter-spacing:.2px;white-space:nowrap}
+.panel-count{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;background:var(--primary-50);color:var(--primary);font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;transition:background .2s,color .2s}
+.panel-count.zero{background:#eae7de;color:#8f93a2}
+.panel-count.pop,.badge.pop{animation:badgePop .42s cubic-bezier(.3,1.5,.5,1)}
+@keyframes badgePop{0%{transform:scale(1)}40%{transform:scale(1.42)}100%{transform:scale(1)}}
+.panel-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.btn-publish{height:36px;padding:0 16px;border-radius:11px;font-size:13.5px;font-weight:700}
+.icon-x{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#efece2;color:#6e7383;flex-shrink:0;transition:background .15s,color .15s}
+.icon-x svg{width:16px;height:16px}
+.icon-x:hover{background:#e6e2d6;color:#1b2233}
+.panel-sub{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 16px 10px;font-size:12px;color:var(--text-3);flex-shrink:0}
+.panel-sub b{color:var(--text-2);font-weight:700;font-variant-numeric:tabular-nums}
+.clear-btn{flex-shrink:0;padding:2px 7px;border-radius:6px;font-size:12px;font-weight:700;color:var(--primary)}
+.clear-btn:hover{background:var(--primary-50)}
+.p-hint-wrap:empty{display:none}
+/* 编制计划里的机台状态行（每条登记单独成一条计划，和工单行同一套卡片表单，浅橙底区分） */
+.p-mrow{background:#fbf5e8;border-color:#ecd9b5}
+.p-mrow .p-seq{background:#f6e7c9;color:#8f6420}
+.p-mrow .p-wo{font-size:13px}
+.p-mrow .p-del{margin-left:auto}
+.p-mrow .p-m select,.p-mrow .p-s select,.p-mrow .p-r input{background-color:#fffdf8}
+.p-noprod{display:flex;align-items:center;height:32px;padding:0 2px;font-size:12.5px;font-weight:700;color:#966a25;white-space:nowrap}
+.h-item-tag{margin-left:auto;padding:1px 6px;border-radius:6px;background:#ece9df;color:#4f5a70;font-size:10.5px;font-weight:700;white-space:nowrap}
+.p-hint{display:flex;align-items:flex-start;gap:6px;margin:0 14px 9px;padding:8px 10px;border-radius:11px;background:#fbf3e3;border:1px solid #eed9b0;color:#8f6420;font-size:12px;line-height:1.45}
+.p-hint svg{width:15px;height:15px;flex-shrink:0;margin-top:1px}
+.p-head{display:none}
+.p-list{display:flex;flex-direction:column;gap:8px;flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px 14px 14px}
+.p-list::-webkit-scrollbar,.dr-body::-webkit-scrollbar{width:6px}
+.p-list::-webkit-scrollbar-thumb,.dr-body::-webkit-scrollbar-thumb{background:#d8d3c6;border-radius:99px}
+.p-foot{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:#fbf9f2;font-size:12.5px;color:var(--text-2)}
+.p-foot b{color:#1b2233;font-weight:800;font-variant-numeric:tabular-nums}
+
+/* 计划行（移动端：两行卡片） */
+.p-row{display:flex;flex-direction:column;gap:8px;padding:10px 10px 10px 12px;border:1px solid #e6e1d4;border-radius:14px;background:#fffefb;transition:border-color .15s,background .15s}
+.p-top{display:flex;align-items:center;gap:8px;min-width:0}
+.p-bottom{display:grid;grid-template-columns:78px 112px minmax(0,1fr);column-gap:6px;row-gap:7px;align-items:end;min-width:0}
+.p-seq{width:22px;height:22px;flex-shrink:0;border-radius:7px;background:#ece9df;color:#4f5a70;font-size:11.5px;font-weight:800;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.p-wo{flex-shrink:0;font-size:12px;font-weight:800;color:#1b2233;white-space:nowrap;font-variant-numeric:tabular-nums}
+.p-cell{min-width:0}
+.p-cell label{display:none;margin-bottom:3px;font-size:10.5px;font-weight:600;line-height:1;color:var(--text-3)}
+.p-n{flex:1 1 auto;min-width:0}
+.p-name{display:block;font-size:12.5px;font-weight:600;color:#232b3d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p-m{width:auto}
+.p-m select,.p-s select{width:100%;height:32px;border-radius:9px;border:1.5px solid #e2ddcf;background-color:#fbf9f2;padding:0 22px 0 8px;font-size:12.5px;font-weight:700;color:var(--text);appearance:none;-webkit-appearance:none;cursor:pointer;text-overflow:ellipsis;transition:border-color .15s,box-shadow .15s;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7a91' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 6px center;background-size:12px}
+.p-m select.unset,.p-s select.unset{color:#a7abba;font-weight:500}
+.p-m select:hover,.p-s select:hover{border-color:#cfc9ba}
+.p-m select:focus,.p-s select:focus{outline:none;border-color:var(--primary);background-color:#fffefb;box-shadow:0 0 0 3px rgba(44,79,142,.13)}
+.p-s{width:auto}
+.p-s select{font-size:12px;padding:0 20px 0 7px;background-position:right 5px center}
+.p-q{min-width:0}
+.p-q input{width:100%;height:32px;border-radius:9px;border:1.5px solid #e2ddcf;background:#fbf9f2;padding:0 8px;font-size:12.5px;font-weight:800;color:#1b2233;font-variant-numeric:tabular-nums;transition:border-color .15s,box-shadow .15s}
+.p-q input:focus{outline:none;border-color:var(--primary);background:#fffefb;box-shadow:0 0 0 3px rgba(44,79,142,.13)}
+.p-q input::placeholder{color:#b5b9c8;font-weight:500}
+.p-r{grid-column:1 / -1;min-width:0}
+.pf-sub{font-style:normal;color:var(--text-3);font-weight:500}
+.p-r input{width:100%;height:32px;border-radius:9px;border:1.5px solid #e2ddcf;background:#fbf9f2;padding:0 8px;font-size:12.5px;color:var(--text);transition:border-color .15s,box-shadow .15s}
+.p-r input::placeholder{color:#b5b9c8}
+.p-r input:focus{outline:none;border-color:var(--primary);background:#fffefb;box-shadow:0 0 0 3px rgba(44,79,142,.13)}
+.p-del{flex-shrink:0;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;color:#a3a6b3;transition:background .15s,color .15s}
+.p-del svg{width:14px;height:14px}
+.p-del:hover{background:#fdecec;color:#dc2f2f}
+.p-row.missing{border-color:#f1aaaa;background:#fffafa}
+.p-row.shake{animation:shake .4s ease}
+
+/* 空状态 */
+.p-empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:36px 22px 38px;color:var(--text-3)}
+.p-empty-ico{width:64px;height:64px;border-radius:20px;background:linear-gradient(180deg,#f5f6f8,#e9edf4);border:1px solid #d6dfec;display:grid;place-items:center;color:#6d8cc4;margin-bottom:12px}
+.p-empty-ico svg{width:28px;height:28px}
+.p-empty-ico.ok{background:linear-gradient(180deg,#ecfbf2,#dbf6e7);border-color:#c2ecd3;color:#16a34a}
+.p-empty-t{margin:0 0 6px;font-size:15px;font-weight:800;color:#232b3d}
+.p-empty-d{margin:0 0 14px;max-width:252px;font-size:12.5px;line-height:1.65;color:var(--text-3)}
+.p-empty-d b{color:var(--primary);font-weight:800}
+.p-empty-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.p-empty-undo{margin-top:12px}
+
+/* 编制计划：底部抽屉 */
+.plan-panel{position:fixed;left:50%;bottom:0;z-index:70;width:100%;max-width:var(--shell);border-radius:24px 24px 0 0;border-bottom:0;max-height:88vh;max-height:88dvh;box-shadow:0 -14px 44px rgba(15,23,42,.2);transform:translate(-50%,105%);visibility:hidden;transition:transform .36s cubic-bezier(.22,.85,.25,1),visibility 0s linear .36s}
+.plan-panel.open{transform:translate(-50%,0);visibility:visible;transition:transform .36s cubic-bezier(.22,.85,.25,1),visibility 0s}
+.p-bottom .p-cell label{display:block}
+
+/* ============ 悬浮购物车按钮 / 底部导航（移动端） ============ */
+.fab{position:fixed;right:max(16px, calc((100% - var(--shell))/2 + 16px));bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:40;display:inline-flex;align-items:center;gap:9px;height:46px;padding:0 8px 0 16px;border-radius:15px;background:#fffefb;border:1px solid var(--line);box-shadow:0 10px 28px rgba(15,23,42,.16),0 2px 6px rgba(15,23,42,.06);font-size:14px;font-weight:800;color:#1b2233;transition:transform .16s,border-color .16s}
+.fab:hover{border-color:#cbc7b8;transform:translateY(-1px)}
+.fab:active{transform:scale(.95)}
+.fab .badge{display:grid;place-items:center;min-width:25px;height:25px;padding:0 6px;border-radius:999px;background:linear-gradient(180deg,#3a60a6,#2c4f8e);color:#fffefb;font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums;box-shadow:0 2px 7px rgba(44,79,142,.4)}
+.fab .badge.zero{background:#e0dcd0;color:#868b9a;box-shadow:none}
+
+.tabbar{position:fixed;left:50%;right:auto;bottom:0;z-index:45;width:100%;max-width:var(--shell);transform:translateX(-50%);height:calc(58px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);display:flex;align-items:stretch;background:rgba(255,255,255,.95);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 0;font-size:11px;font-weight:700;color:#9a9eab;position:relative;transition:color .15s}
+.tab svg{width:22px;height:22px}
+.tab.on{color:var(--primary)}
+.tab.on::before{content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);width:26px;height:3px;border-radius:0 0 3px 3px;background:linear-gradient(90deg,#e3bd7c,#d1a156)}
+.tab-ico{position:relative;display:grid;place-items:center}
+.tab-badge{position:absolute;top:-4px;left:15px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;display:grid;place-items:center;background:linear-gradient(180deg,#3a60a6,#2c4f8e);color:#fffefb;font-size:10px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;box-shadow:0 2px 6px rgba(44,79,142,.35)}
+.tab-badge.zero{display:none}
+
+/* ============ 遮罩 ============ */
+.scrim{position:fixed;inset:0;z-index:65;background:rgba(15,23,42,.44);opacity:0;pointer-events:none;transition:opacity .3s}
+.scrim.show{opacity:1;pointer-events:auto}
+.drawer-scrim{position:fixed;inset:0;z-index:85;background:rgba(15,23,42,.44);opacity:0;pointer-events:none;transition:opacity .3s}
+.drawer-scrim.show{opacity:1;pointer-events:auto}
+
+/* ============ 弹窗 ============ */
+.modal-wrap{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,23,42,.46);opacity:0;pointer-events:none;transition:opacity .22s}
+.modal-wrap.show{opacity:1;pointer-events:auto}
+#confirmWrap{z-index:120}
+.modal{width:min(440px,100%);max-height:calc(100dvh - 32px);overflow-y:auto;background:#fffefb;border-radius:22px;box-shadow:var(--shadow-lg);transform:translateY(12px) scale(.965);transition:transform .26s cubic-bezier(.2,.9,.3,1.12)}
+.modal-wrap.show .modal{transform:none}
+.detail{padding:18px 16px 16px}
+.d-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:12px}
+.d-kicker{font-size:11.5px;font-weight:600;letter-spacing:.3px;color:var(--text-3);margin-bottom:3px}
+.d-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.d-title h3{margin:0;font-size:23px;font-weight:800;letter-spacing:.2px;line-height:1.15;font-variant-numeric:tabular-nums}
+.d-close{margin-left:auto;width:34px;height:34px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;background:#efece2;color:#6e7383;transition:background .15s,color .15s}
+.d-close svg{width:16px;height:16px}
+.d-close:hover{background:#e6e2d6;color:#1b2233}
+.d-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.d-f{min-width:0;padding:8px 10px;border-radius:12px;background:#f8f5ec;border:1px solid #eae5d8}
+.d-f.span2{grid-column:1 / -1}
+.d-f label{display:block;margin-bottom:2px;font-size:11.5px;font-weight:600;color:var(--text-3);line-height:1.3}
+.d-f .v{font-size:13px;font-weight:600;line-height:1.42;color:#1b2233;word-break:break-word}
+.d-f .v.qty{font-size:15px;font-weight:800;color:var(--primary);font-variant-numeric:tabular-nums}
+.d-f .v.muted{color:#b5b9c8;font-weight:500}
+.d-foot{display:flex;gap:8px;margin-top:14px}
+.d-foot .btn{flex:1;height:44px;border-radius:13px;font-size:14.5px;font-weight:700}
+
+.confirm{padding:22px 18px 16px;text-align:center;width:min(370px,100%)}
+.c-ico{width:48px;height:48px;border-radius:50%;margin:0 auto 10px;display:grid;place-items:center;background:#fff3dd;color:#d97706}
+.c-ico svg{width:24px;height:24px}
+.confirm.t-primary .c-ico{background:var(--primary-50);color:var(--primary)}
+.confirm h3{margin:0 0 8px;font-size:17px;font-weight:800}
+.c-lines{list-style:none;margin:0;padding:8px 12px;text-align:left;background:#faf8f1;border:1px solid #eae5d8;border-radius:12px;display:flex;flex-direction:column;gap:6px}
+.c-lines li{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.5;color:#3a4254}
+.c-lines li::before{content:"";width:6px;height:6px;border-radius:50%;background:#f59e0b;flex-shrink:0;margin-top:6px}
+.confirm.t-primary .c-lines li::before{background:var(--primary)}
+.c-actions{display:flex;gap:8px;margin-top:14px}
+.c-actions .btn{flex:1;height:43px;border-radius:12px;font-size:14px;font-weight:700}
+
+/* ============ 历史记录抽屉 ============ */
+.drawer{position:fixed;top:0;right:max(0px, calc((100% - var(--shell))/2));bottom:0;z-index:90;width:min(var(--shell),100%);display:flex;flex-direction:column;background:#fffefb;box-shadow:-18px 0 52px rgba(15,23,42,.2);transform:translateX(106%);visibility:hidden;transition:transform .34s cubic-bezier(.22,.85,.25,1),visibility 0s linear .34s}
+.drawer.open{transform:none;visibility:visible;transition:transform .34s cubic-bezier(.22,.85,.25,1),visibility 0s}
+.dr-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0;padding:18px 16px 12px;border-bottom:1px solid var(--line)}
+.dr-head h2{margin:0;font-size:19px;font-weight:800}
+.dr-head p{margin:2px 0 0;font-size:12px;color:var(--text-3)}
+.dr-body{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:14px 14px calc(22px + env(safe-area-inset-bottom,0px));background:#f0ece1}
+.h-card{flex-shrink:0;background:#fffefb;border:1px solid var(--line);border-radius:16px;overflow:hidden;transition:border-color .2s,box-shadow .2s}
+.h-card.open{border-color:#c3cfe2;box-shadow:0 6px 20px rgba(44,79,142,.09)}
+.h-sum{display:block;width:100%;text-align:left;padding:12px 14px}
+.h-top{display:flex;align-items:center;gap:8px}
+.h-no{font-size:14.5px;font-weight:800;letter-spacing:.2px;font-variant-numeric:tabular-nums}
+.h-arrow{margin-left:auto;color:#a3a6b3;transition:transform .22s}
+.h-arrow svg{width:17px;height:17px}
+.h-card.open .h-arrow{transform:rotate(180deg)}
+.h-meta{margin-top:4px;font-size:12px;color:var(--text-2);font-variant-numeric:tabular-nums}
+.h-preview{margin-top:3px;font-size:12px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h-detail{display:none;padding:6px 14px 10px;border-top:1px dashed var(--line);background:#fbf9f2}
+.h-card.open .h-detail{display:block}
+.h-item{padding:9px 0;border-bottom:1px dashed #e8e3d6;display:flex;flex-direction:column;gap:4px}
+.h-item:last-child{border-bottom:0;padding-bottom:3px}
+.h-item-l1{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px}
+.h-item-seq{width:20px;height:20px;border-radius:6px;flex-shrink:0;background:#ece9df;color:#4f5a70;font-size:11px;font-weight:800;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.h-item-wo{font-weight:800;font-variant-numeric:tabular-nums}
+.h-item-m{padding:1px 6px;border-radius:6px;background:#efebe1;font-size:11.5px;font-weight:800}
+.h-item-name{padding-left:26px;font-size:12.5px;font-weight:600;color:#3a4254;line-height:1.4}
+.h-item-rm{padding-left:26px;font-size:12px;color:var(--text-3);line-height:1.4}
+.h-item-q{margin-left:auto;padding:1px 6px;border-radius:6px;background:#e6ebf4;color:#2c4f8e;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.h-tip{flex-shrink:0;display:flex;gap:7px;align-items:flex-start;padding:9px 11px;border-radius:12px;background:#eef0f5;border:1px solid #d3dcea;color:#2f4f86;font-size:12px;line-height:1.45}
+.h-tip svg{width:15px;height:15px;flex-shrink:0;margin-top:1px;color:var(--primary)}
+.h-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 14px 12px;padding-top:10px;border-top:1px dashed var(--line)}
+.h-card.open .h-foot{border-top:0}
+.h-foot-t{font-size:11.5px;color:var(--text-3);line-height:1.4}
+.btn-revoke{flex-shrink:0;display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 12px;border-radius:9px;border:1px solid #f6cdcd;background:#fff5f5;color:#d92d20;font-weight:700;font-size:12.5px;transition:background .15s,transform .12s}
+.btn-revoke svg{width:14px;height:14px}
+.btn-revoke:hover{background:#ffecec}
+.btn-revoke:active{transform:scale(.96);background:#ffe3e3}
+/* 计划卡片底部「新增计划」：向本计划新增一行 */
+.btn-addrow{flex-shrink:0;display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 12px;border-radius:9px;border:1px solid #c3d1ea;background:#eef3fb;color:var(--primary);font-weight:700;font-size:12.5px;transition:background .15s,transform .12s}
+.btn-addrow svg{width:13px;height:13px}
+.btn-addrow:hover{background:#e2ebf9}
+.btn-addrow:active{transform:scale(.96);background:#d8e4f6}
+.h-item-tag.h-item-tag-new{margin-left:0;background:#e4ecfa;color:#2c4f8e}
+
+/* ============ Toast ============ */
+.toast-wrap{position:fixed;left:50%;right:auto;transform:translateX(-50%);width:100%;max-width:var(--shell);top:0;z-index:300;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 16px 0;padding-top:calc(14px + env(safe-area-inset-top,0px));pointer-events:none}
+.toast{pointer-events:auto;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 28px);padding:10px 14px;border-radius:13px;background:rgba(15,23,42,.93);color:#fffefb;font-size:13px;font-weight:500;line-height:1.35;box-shadow:0 12px 32px rgba(15,23,42,.3);backdrop-filter:blur(8px);animation:toastIn .26s ease}
+.toast>svg{width:16px;height:16px;flex-shrink:0;color:#4ade80}
+.toast.info>svg{color:#7cc0ff}
+.toast.warn>svg{color:#fbbf24}
+.toast button{flex-shrink:0;margin-left:2px;padding:3px 6px;border-radius:7px;color:#8ccbff;font-weight:800;font-size:13px}
+.toast button:hover{background:rgba(255,255,255,.1)}
+.toast.out{animation:toastOut .22s ease forwards}
+@keyframes toastIn{from{opacity:0;transform:translateY(-12px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes toastOut{to{opacity:0;transform:translateY(-8px) scale(.98)}}
+
+/* 飞入购物车的小球 */
+.fly-ball{position:fixed;z-index:400;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 35% 30%,#8fcbff,#2c4f8e 70%);box-shadow:0 4px 12px rgba(44,79,142,.5)}
+
+/* ===== 青金月白配色：雾金点缀 ===== */
+.card-title h2::before,.orders-head h2::before{background:linear-gradient(180deg,#e3bd7c,#d1a156)}
+.brand-mark{background:linear-gradient(135deg,#3f66a8,#223e70);box-shadow:0 4px 12px rgba(44,79,142,.32),inset 0 0 0 1px rgba(209,161,86,.42)}
+.date-sub.is-today,button.date-sub .u{color:#a1722b}
+button.date-sub:hover{background:#f6efdf}
+.fab{border-color:#e4d5b8;box-shadow:0 10px 26px rgba(44,79,142,.16),0 2px 6px rgba(44,79,142,.06)}
+.o-add.in,.fab .badge{box-shadow:0 3px 8px rgba(44,79,142,.32)}
+.p-empty-ico{background:linear-gradient(180deg,#f6f7fa,#e9edf4);border-color:#d5dfec}
+.toast button{color:#e6c48c}
+
+/* ============ 开机页（启动画面 · 青金月白 · 分幕入场动画） ============ */
+html.booting,html.booting body{overflow:hidden}
+.boot{position:fixed;inset:0;z-index:500;display:flex;justify-content:center;background:#0d1a33;opacity:1;transition:opacity .55s ease}
+.boot.leave{opacity:0;pointer-events:none}
+.boot-inner{position:relative;width:100%;max-width:var(--shell);height:100%;overflow:hidden;display:flex;flex-direction:column;align-items:center;color:#fff;background:linear-gradient(180deg,#3f66a8 0%,#2d4f8b 30%,#203a6c 55%,#172b52 76%,#0f1e3c 100%);--boot-ease:cubic-bezier(.16,1,.3,1)}
+.boot-bg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transform:scale(1.07);transform-origin:50% 64%}
+.boot-inner.is-ready .boot-bg{animation:bootSceneIn 1.7s var(--boot-ease) forwards}
+.boot-glow{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(60% 34% at 50% 34%,rgba(120,152,214,.34),transparent 70%),radial-gradient(42% 24% at 84% 2%,rgba(209,161,86,.24),transparent 70%)}
+.boot-inner.is-ready .boot-glow{animation:bootFadeIn 2s ease .15s forwards,bootGlowDrift 9s ease-in-out 2.2s infinite alternate}
+.boot-frame{position:absolute;inset:18px;z-index:1;pointer-events:none}
+.boot-frame::before,.boot-frame::after{content:"";position:absolute;width:36px;height:36px;border:1.2px solid rgba(230,196,140,.62);opacity:0}
+.boot-frame::before{top:0;left:0;border-right:0;border-bottom:0;border-top-left-radius:3px}
+.boot-frame::after{bottom:0;right:0;border-left:0;border-top:0;border-bottom-right-radius:3px}
+.boot-inner.is-ready .boot-frame::before{animation:bootCornerIn .9s var(--boot-ease) .18s forwards}
+.boot-inner.is-ready .boot-frame::after{animation:bootCornerIn .9s var(--boot-ease) .34s forwards}
+.boot-content{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;width:100%;padding:0 22px;margin:auto 0;transform:translateY(-2%)}
+.boot-seal{position:relative;width:74px;height:74px;margin-bottom:24px;opacity:0;transform:translateY(14px)}
+.boot-inner.is-ready .boot-seal{animation:bootRise .85s var(--boot-ease) .35s forwards}
+.boot-seal svg{width:100%;height:100%;overflow:visible}
+.boot-seal .draw{fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:100;stroke-dashoffset:100}
+.boot-seal .ring-1{stroke:#e6c48c}
+.boot-seal .ring-2{stroke:#9db6e0;stroke-width:1.1;opacity:.55}
+.boot-seal .cube{stroke:#f0d093;stroke-width:1.7}
+.boot-seal .drop{fill:#e6c48c;opacity:0}
+.boot-inner.is-ready .boot-seal .ring-1{animation:bootDraw 1.1s var(--boot-ease) .5s forwards}
+.boot-inner.is-ready .boot-seal .ring-2{animation:bootDraw 1.2s var(--boot-ease) .62s forwards}
+.boot-inner.is-ready .boot-seal .c1{animation:bootDraw 1.05s var(--boot-ease) 1.05s forwards}
+.boot-inner.is-ready .boot-seal .c2{animation:bootDraw .7s var(--boot-ease) 1.4s forwards}
+.boot-inner.is-ready .boot-seal .c3{animation:bootDraw .6s var(--boot-ease) 1.55s forwards}
+.boot-inner.is-ready .boot-seal .drop{animation:bootFadeIn .9s ease 2.05s forwards}
+.boot-kicker{display:flex;align-items:center;gap:10px;margin-bottom:14px;font-size:12px;font-weight:600;letter-spacing:4px;color:#cdd9ef;opacity:0;transform:translateY(10px)}
+.boot-inner.is-ready .boot-kicker{animation:bootRise .8s var(--boot-ease) .8s forwards}
+.boot-kicker::before,.boot-kicker::after{content:"";width:16px;height:1px;background:rgba(230,196,140,.7)}
+.boot-title{margin:0;display:flex;justify-content:center;font-family:"Noto Serif SC","Songti SC","STSong","SimSun",serif;font-weight:900;font-size:clamp(46px,15vw,64px);line-height:1.14;filter:drop-shadow(0 4px 10px rgba(10,20,40,.45))}
+.boot-title.is-latin{font-family:"Cormorant Garamond","Noto Serif SC","Songti SC","STSong",Georgia,serif;font-size:clamp(72px,23vw,104px);line-height:.98;letter-spacing:.03em}
+.boot-title .char{display:inline-block;padding:0 .05em;opacity:0;transform:translateY(28px) rotateX(-45deg);transform-origin:50% 100%;background:linear-gradient(180deg,#fbeecb 0%,#f0d093 34%,#d1a156 62%,#b07a2e 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.boot-inner.is-ready .boot-title .char{animation:bootCharIn .9s var(--boot-ease) forwards;animation-delay:calc(.95s + var(--i) * .1s)}
+.boot-divider{display:flex;align-items:center;gap:10px;width:min(300px,84%);margin:18px 0 12px}
+.boot-divider i{flex:1;height:1px;transform:scaleX(0);opacity:0;background:linear-gradient(90deg,transparent,rgba(230,196,140,.78));transform-origin:100% 50%}
+.boot-divider i:last-child{background:linear-gradient(90deg,rgba(230,196,140,.78),transparent);transform-origin:0 50%}
+.boot-divider svg{width:36px;height:15px;color:#e6c48c;flex-shrink:0;opacity:0;transform:scale(.5)}
+.boot-inner.is-ready .boot-divider i{animation:bootRuleGrow 1s var(--boot-ease) 1.65s forwards}
+.boot-inner.is-ready .boot-divider svg{animation:bootFadeScale .8s var(--boot-ease) 1.8s forwards}
+.boot-sub{margin:0 0 9px;font-size:12px;font-weight:600;letter-spacing:5px;text-indent:5px;color:#e6c48c;opacity:0;transform:translateY(10px)}
+.boot-inner.is-ready .boot-sub{animation:bootRise .8s var(--boot-ease) 1.9s forwards}
+.boot-slogan{margin:0;text-align:center;font-size:15px;font-weight:500;letter-spacing:2.5px;color:#eef2fb;text-shadow:0 2px 8px rgba(8,16,34,.5);opacity:0;transform:translateY(10px)}
+.boot-inner.is-ready .boot-slogan{animation:bootRise .9s var(--boot-ease) 2.05s forwards}
+.boot-load{width:min(272px,80%);margin-top:40px;padding:12px 16px 11px;border-radius:16px;background:rgba(14,27,52,.62);border:1px solid rgba(209,161,86,.3);box-shadow:0 10px 26px rgba(6,14,30,.35),inset 0 1px 0 rgba(255,255,255,.06);opacity:0;transform:translateY(8px)}
+.boot-inner.is-ready .boot-load{animation:bootRise .65s var(--boot-ease) 1.72s forwards}
+.boot-bar{height:3px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
+.boot-bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#7f9dd2,#e6c48c 70%,#d1a156);box-shadow:0 0 8px rgba(230,196,140,.5);transition:width .12s linear}
+.boot-load-t{margin-top:10px;text-align:center;font-size:11.5px;letter-spacing:3.5px;color:#dfe7f6;font-variant-numeric:tabular-nums}
+.boot-enter{margin-top:24px;height:50px;min-width:186px;padding:0 34px;border-radius:999px;border:1.5px solid #d1a156;background:linear-gradient(180deg,rgba(26,46,86,.8),rgba(15,29,58,.84));color:#f6e3b8;font-size:16px;font-weight:700;letter-spacing:6px;text-indent:6px;opacity:0;transform:translateY(12px) scale(.97);pointer-events:none;transition:opacity .65s var(--boot-ease),transform .55s var(--boot-ease),background .25s,color .25s,box-shadow .25s,letter-spacing .25s,text-indent .25s}
+.boot-enter.show{opacity:1;transform:none;pointer-events:auto}
+.boot-enter.show:not(:disabled){animation:enterBreath 2s ease-in-out .55s infinite}
+.boot-enter.show:not(:disabled):hover{background:linear-gradient(180deg,#e3bd7c,#d1a156);color:#1b2c50;letter-spacing:8px;text-indent:8px}
+.boot-enter.show:not(:disabled):active{transform:scale(.97)}
+.boot-replay{position:absolute;right:22px;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:3;display:inline-flex;align-items:center;gap:5px;font-size:11.5px;letter-spacing:1px;color:rgba(232,216,186,.82);transition:color .25s,opacity .3s}
+.boot-replay svg{width:13px;height:13px}
+.boot-replay:hover{color:#f6e3b8}
+.boot-inner.is-leaving .boot-content,.boot-inner.is-leaving .boot-frame{opacity:0;transform:scale(1.06);transition:opacity .45s ease,transform .65s var(--boot-ease);pointer-events:none}
+.boot-inner.is-leaving .boot-bg{transform:scale(1.08);opacity:.55;transition:transform .7s var(--boot-ease),opacity .5s ease}
+.boot-inner.is-leaving .boot-replay{opacity:0;pointer-events:none}
+@keyframes bootSceneIn{to{opacity:1;transform:none}}
+@keyframes bootFadeIn{to{opacity:1}}
+@keyframes bootCornerIn{from{opacity:0;transform:scale(.55)}to{opacity:1;transform:scale(1)}}
+@keyframes bootRise{to{opacity:1;transform:none}}
+@keyframes bootDraw{to{stroke-dashoffset:0}}
+@keyframes bootCharIn{to{opacity:1;transform:translateY(0) rotateX(0)}}
+@keyframes bootRuleGrow{to{opacity:1;transform:scaleX(1)}}
+@keyframes bootFadeScale{to{opacity:1;transform:scale(1)}}
+@keyframes bootGlowDrift{from{transform:translate(0,0) scale(1)}to{transform:translate(-2%,2%) scale(1.07)}}
+@keyframes enterBreath{0%,100%{box-shadow:0 10px 24px rgba(5,12,28,.45),0 0 0 0 rgba(209,161,86,.4)}50%{box-shadow:0 10px 24px rgba(5,12,28,.45),0 0 0 8px rgba(209,161,86,0)}}
+@media (max-height:680px){.boot-load{margin-top:22px}.boot-slogan{font-size:14px}.boot-seal{width:64px;height:64px;margin-bottom:14px}}
+@media (prefers-reduced-motion:reduce){.boot-inner.is-ready *{animation-duration:.01s!important;animation-delay:0s!important}}
+
+/* ============ 数量变更（排产记录） ============ */
+.h-item-q.changed{background:#fff0d8;color:#9a5600}
+.h-item-q.changed .ar{opacity:.7;margin:0 2px;font-weight:700}
+.qc-btn{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 10px;border-radius:8px;border:1px solid #d9caa6;background:#fbf6e8;color:#8a6420;font-size:11.5px;font-weight:700;white-space:nowrap;transition:background .15s,border-color .15s,transform .12s}
+.qc-btn svg{width:12px;height:12px}
+.qc-btn:hover{background:#f5ebd1;border-color:#c8b384}
+.qc-btn:active{transform:scale(.95)}
+.h-item-qtip{font-size:11px;color:var(--text-3)}
+.h-item-changed-t{font-size:11px;font-weight:700;color:#9a5600}
+.h-item-ops{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-left:26px;margin-top:1px}
+.qc-log{margin:1px 0 0 26px;padding:8px 10px;border-radius:11px;background:#f7f2e5;border:1px dashed #e0d5b8;display:flex;flex-direction:column;gap:7px}
+.qc-log-row{font-size:11.5px;line-height:1.55;color:#495064}
+.qc-log-row s{color:#9a9eab}
+.qc-log-row b{font-weight:800;color:#1b2233}
+.qc-log-row .to{color:#a1722b;font-weight:800}
+.qc-log-meta{display:block;font-size:10.5px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.qc-thumb{display:inline-block;width:40px;height:30px;object-fit:cover;border-radius:6px;border:1px solid #d6cdb5;vertical-align:middle;margin-left:5px;cursor:zoom-in}
+.dr-search{flex-shrink:0;padding:10px 14px 0;background:#fffefb}
+.dr-search input{width:100%;height:38px;border-radius:11px;border:1.5px solid #e2ddcf;background:#fbf9f2;padding:0 11px;font-size:13px;color:var(--text)}
+.dr-search input::placeholder{color:#b5b9c8}
+.dr-search input:focus{outline:none;border-color:var(--primary);background:#fffefb;box-shadow:0 0 0 3px rgba(44,79,142,.13)}
+
+/* 数量变更弹窗 */
+#qtyWrap{z-index:125}
+.qc{padding:18px 16px 16px}
+.qc-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px}
+.qc-head h3{margin:0;font-size:19px;font-weight:800;line-height:1.2}
+.qc-sub{margin:3px 0 0;font-size:12px;color:var(--text-3)}
+.qc-cur{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:12px;background:#f8f5ec;border:1px solid #eae5d8;margin-bottom:11px;font-size:12.5px;color:var(--text-2)}
+.qc-cur b{font-size:16px;font-weight:800;color:#1b2233;font-variant-numeric:tabular-nums}
+.qc-cur small{display:block;font-size:10.5px;color:var(--text-3);font-weight:500}
+.qc-sec{margin-bottom:11px}
+.qc-lab{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;font-size:12px;font-weight:700;color:var(--text-2)}
+.qc-lab em{font-style:normal;font-weight:600;font-size:11px;color:#c0392b}
+.qc-lab small{font-weight:500;font-size:11px;color:var(--text-3)}
+.qc-input{width:100%;height:42px;border-radius:12px;border:1.5px solid #e2ddcf;background:#fbf9f2;padding:0 11px;font-size:15px;font-weight:700;color:#1b2233;font-variant-numeric:tabular-nums;transition:border-color .15s,box-shadow .15s}
+.qc-input::placeholder{color:#b5b9c8;font-weight:500}
+.qc-input:focus{outline:none;border-color:var(--primary);background:#fffefb;box-shadow:0 0 0 3px rgba(44,79,142,.13)}
+.qc-input.err{border-color:#e26a6a;box-shadow:0 0 0 3px rgba(220,38,38,.1)}
+.qc-input.qc-sm{height:40px;font-size:13.5px;font-weight:600}
+.qc-chips{display:flex;flex-wrap:wrap;gap:6px}
+.qc-chip{height:32px;padding:0 12px;border-radius:999px;border:1.5px solid #e2ddcf;background:#fbf9f2;font-size:12.5px;font-weight:700;color:var(--text-2);transition:background .15s,border-color .15s,color .15s}
+.qc-chip:hover{border-color:#cfc9ba}
+.qc-chip.on{background:var(--primary);border-color:var(--primary);color:#fffefb;box-shadow:0 3px 9px rgba(44,79,142,.28)}
+.qc-mt{margin-top:7px}
+.qc-seg{display:flex;gap:6px;margin-bottom:7px}
+.qc-seg button{flex:1;height:34px;border-radius:10px;border:1.5px solid #e2ddcf;background:#fbf9f2;font-size:12.5px;font-weight:700;color:var(--text-2);transition:background .15s,border-color .15s,color .15s}
+.qc-seg button.on{background:var(--primary-50);border-color:var(--primary);color:var(--primary)}
+.qc-up{display:flex;align-items:center;gap:9px}
+.qc-up-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:44px;border-radius:12px;border:1.5px dashed #c9bfa4;background:#fbf8ef;color:#8a6420;font-size:12.5px;font-weight:700;transition:background .15s}
+.qc-up-btn:hover{background:#f6efdc}
+.qc-up-btn svg{width:15px;height:15px}
+.qc-up-prev{position:relative;width:70px;height:44px;border-radius:10px;overflow:hidden;border:1px solid #d9d2be;background:#f2eee3;flex-shrink:0}
+.qc-up-prev img{width:100%;height:100%;object-fit:cover;display:block}
+.qc-up-del{position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;background:rgba(15,23,42,.62);color:#fff;display:grid;place-items:center}
+.qc-up-del svg{width:9px;height:9px}
+.qc-auto{display:flex;flex-direction:column;gap:3px;padding:9px 11px;border-radius:12px;background:#f1f5fb;border:1px solid #d3dded;font-size:12px;line-height:1.5;color:#33518a}
+.qc-auto-t{display:flex;align-items:center;gap:6px;font-weight:700;color:#22406f;margin-bottom:2px}
+.qc-auto-t svg{width:13px;height:13px;flex-shrink:0}
+.qc-auto-r b{font-weight:800;color:#22406f;font-variant-numeric:tabular-nums}
+.qc-auto-r em{margin-left:6px;font-style:normal;font-size:11px;color:#7489b3}
+.qc-err{display:none;margin-top:8px;padding:7px 10px;border-radius:9px;background:#fdecec;border:1px solid #f6c9c9;font-size:12px;font-weight:600;color:#c02b2b;line-height:1.4}
+.qc-err.show{display:block}
+.qc-foot{display:flex;gap:8px;margin-top:14px}
+.qc-foot .btn{flex:1;height:44px;border-radius:13px;font-size:14.5px;font-weight:700}
+
+/* 新增计划弹窗（向已发布计划新增一行） */
+#addRowWrap{z-index:125}
+.ar-list{display:flex;flex-direction:column;gap:6px;max-height:186px;overflow-y:auto;padding:1px 2px 1px 1px}
+.ar-opt{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:8px 10px;border-radius:11px;border:1.5px solid #e6e1d3;background:#fbf9f2;transition:border-color .15s,background .15s}
+.ar-opt.on{border-color:var(--primary);background:#eef3fb;box-shadow:0 0 0 2px rgba(44,79,142,.08)}
+.ar-opt .ar-no{font-weight:800;font-size:12.5px;color:#1b2233;white-space:nowrap}
+.ar-opt .ar-nm{flex:1;min-width:0;font-size:12px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ar-opt .ar-q{font-size:12px;font-weight:800;color:#1b2233;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ar-none{padding:14px 10px;border-radius:11px;background:#f8f5ec;border:1px dashed #ddd5c0;font-size:12.5px;color:var(--text-3);text-align:center;line-height:1.6}
+.ar-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ar-sel{width:100%;height:42px;border-radius:12px;border:1.5px solid #e2ddcf;background:#fbf9f2;padding:0 8px;font-size:14px;font-weight:700;color:#1b2233}
+.ar-sel:focus{outline:none;border-color:var(--primary);background:#fffefb;box-shadow:0 0 0 3px rgba(44,79,142,.13)}
+.ar-warn{display:none;margin-top:2px;padding:7px 10px;border-radius:9px;background:#fff6e5;border:1px solid #f3d9a4;font-size:12px;font-weight:600;color:#94620d;line-height:1.45}
+.ar-warn.show{display:block}
+
+/* 图片预览 */
+#imgWrap{z-index:130}
+.img-prev-body{width:min(440px,100%);padding:10px;background:#0f172a;border-radius:18px}
+.img-prev-body img{display:block;width:100%;max-height:68dvh;object-fit:contain;border-radius:12px;background:#000}
+.img-prev-cap{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 4px 2px;color:#e5e9f2;font-size:12px;line-height:1.4}
+.img-prev-cap button{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12);color:#fff;flex-shrink:0}
+.img-prev-cap button svg{width:14px;height:14px}
+
+/* ============ 视图切换（生产计划 / 编制计划） ============ */
+.view{animation:viewIn .22s ease}
+@keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.pub-search{margin:0 0 10px}
+.pub-search input{width:100%;height:38px;border-radius:11px;border:1.5px solid #e2ddcf;background:#fbf9f2;padding:0 11px;font-size:13px;color:var(--text)}
+.pub-search input::placeholder{color:#b5b9c8}
+.pub-search input:focus{outline:none;border-color:var(--primary);background:#fffefb;box-shadow:0 0 0 3px rgba(44,79,142,.13)}
+.h-list{display:flex;flex-direction:column;gap:10px}
+.h-card.flash{animation:cardFlash 1s ease}
+.fab[hidden]{display:none!important}
+
+/* ============ 窄屏微调 ============ */
+@media (max-width:374.98px){
+  .brand-mark{display:none}
+  .btn-ghost{padding:0 9px;font-size:12.5px}
+  .top-actions{gap:5px}
+  .top-actions .btn{padding:0 8px;font-size:12px;gap:3px}
+  .top-actions .btn svg{width:13px;height:13px}
+  .o-head,.o-row{grid-template-columns:50px minmax(0,1fr) 46px 44px 44px 24px;column-gap:2px}
+  .o-sort,.o-plain{font-size:9.5px;letter-spacing:-.3px}
+  .o-name{font-size:12px}
+  .o-date{font-size:10.5px}
+  .f-no{width:60px}.f-st{width:90px}
+  .p-bottom{grid-template-columns:70px 100px minmax(0,1fr)}
+  .fab{right:max(12px, calc((100% - var(--shell))/2 + 16px))}
+}
+
+</style>
+</head>
+<body data-inspector-id="html:b2543827:7">
+
+<!-- ===== 开机页（启动画面） ===== -->
+<div class="boot" id="boot" role="dialog" aria-modal="true" aria-label="开机页" data-inspector-id="html:b2543827:8">
+  <div class="boot-inner" id="bootStage" data-inspector-id="html:b2543827:9">
+    <svg class="boot-bg" viewBox="0 0 480 900" preserveAspectRatio="none" aria-hidden="true" data-inspector-id="html:b2543827:10">
+      <defs data-inspector-id="html:b2543827:11">
+        <linearGradient id="bw1" x1="0" y1="0" x2="0" y2="1" data-inspector-id="html:b2543827:12"><stop offset="0" stop-color="#7f9dd2" stop-opacity=".55" data-inspector-id="html:b2543827:13"/><stop offset="1" stop-color="#4a6ba8" stop-opacity=".12" data-inspector-id="html:b2543827:14"/></linearGradient>
+        <linearGradient id="bw2" x1="0" y1="0" x2="0" y2="1" data-inspector-id="html:b2543827:15"><stop offset="0" stop-color="#5478b8" stop-opacity=".68" data-inspector-id="html:b2543827:16"/><stop offset="1" stop-color="#2b4a82" stop-opacity=".22" data-inspector-id="html:b2543827:17"/></linearGradient>
+        <linearGradient id="bw3" x1="0" y1="0" x2="0" y2="1" data-inspector-id="html:b2543827:18"><stop offset="0" stop-color="#f5f2e9" data-inspector-id="html:b2543827:19"/><stop offset="1" stop-color="#d8d1bc" data-inspector-id="html:b2543827:20"/></linearGradient>
+        <linearGradient id="bw4" x1="0" y1="0" x2="0" y2="1" data-inspector-id="html:b2543827:21"><stop offset="0" stop-color="#1c3564" data-inspector-id="html:b2543827:22"/><stop offset="1" stop-color="#0e1c3a" data-inspector-id="html:b2543827:23"/></linearGradient>
+      </defs>
+      <path d="M0 0 H480 V52 C420 30 372 64 300 78 C210 96 110 70 0 118 Z" fill="url(#bw1)" data-inspector-id="html:b2543827:24"/>
+      <path d="M0 118 C110 70 210 96 300 78 C372 64 420 30 480 52" fill="none" stroke="#e6c48c" stroke-opacity=".45" stroke-width="1.2" data-inspector-id="html:b2543827:25"/>
+      <path d="M0 150 C90 118 170 138 260 124 C350 110 420 128 480 104 V260 H0 Z" fill="url(#bw2)" opacity=".55" data-inspector-id="html:b2543827:26"/>
+      <path d="M0 150 C90 118 170 138 260 124 C350 110 420 128 480 104" fill="none" stroke="#e6c48c" stroke-opacity=".3" stroke-width="1" data-inspector-id="html:b2543827:27"/>
+      <g fill="none" stroke="#e6c48c" stroke-opacity=".34" stroke-width="1" data-inspector-id="html:b2543827:28">
+        <circle cx="46" cy="222" r="9" data-inspector-id="html:b2543827:29"/><circle cx="72" cy="252" r="5" data-inspector-id="html:b2543827:30"/><circle cx="430" cy="198" r="8" data-inspector-id="html:b2543827:31"/><circle cx="408" cy="228" r="4.5" data-inspector-id="html:b2543827:32"/><circle cx="62" cy="300" r="4" data-inspector-id="html:b2543827:33"/><circle cx="446" cy="276" r="5" data-inspector-id="html:b2543827:34"/>
+      </g>
+      <path d="M0 646 C70 616 150 654 236 638 C330 620 400 572 480 606 V900 H0 Z" fill="url(#bw3)" opacity=".93" data-inspector-id="html:b2543827:35"/>
+      <path d="M0 646 C70 616 150 654 236 638 C330 620 400 572 480 606" fill="none" stroke="#e6c48c" stroke-opacity=".8" stroke-width="1.2" data-inspector-id="html:b2543827:36"/>
+      <path d="M0 716 C92 680 178 726 268 710 C360 694 420 664 480 680 V900 H0 Z" fill="url(#bw4)" opacity=".92" data-inspector-id="html:b2543827:37"/>
+      <path d="M0 716 C92 680 178 726 268 710 C360 694 420 664 480 680" fill="none" stroke="#e6c48c" stroke-opacity=".55" stroke-width="1" data-inspector-id="html:b2543827:38"/>
+      <path d="M0 814 C110 774 210 826 320 804 C392 790 440 802 480 784 V900 H0 Z" fill="#0c1932" opacity=".88" data-inspector-id="html:b2543827:39"/>
+      <g fill="none" stroke="#e6c48c" stroke-opacity=".3" stroke-width="1" data-inspector-id="html:b2543827:40">
+        <circle cx="60" cy="868" r="7" data-inspector-id="html:b2543827:41"/><circle cx="428" cy="852" r="6" data-inspector-id="html:b2543827:42"/><circle cx="412" cy="880" r="3.5" data-inspector-id="html:b2543827:43"/>
+      </g>
+    </svg>
+    <div class="boot-glow" aria-hidden="true" data-inspector-id="html:b2543827:44"></div>
+    <div class="boot-frame" aria-hidden="true" data-inspector-id="html:b2543827:45"></div>
+    <div class="boot-content" data-inspector-id="html:b2543827:46">
+      <div class="boot-seal" aria-hidden="true" data-inspector-id="html:b2543827:47">
+        <svg viewBox="0 0 100 100" fill="none" data-inspector-id="html:b2543827:48">
+          <circle class="draw ring-1" cx="50" cy="50" r="46" pathLength="100" data-inspector-id="html:b2543827:49"/>
+          <circle class="draw ring-2" cx="50" cy="50" r="37" pathLength="100" data-inspector-id="html:b2543827:50"/>
+          <path class="draw cube c1" d="M50 27 75 41v28L50 83 25 69V41Z" pathLength="100" data-inspector-id="html:b2543827:51"/>
+          <path class="draw cube c2" d="M25 41l25 14 25-14" pathLength="100" data-inspector-id="html:b2543827:52"/>
+          <path class="draw cube c3" d="M50 55v28" pathLength="100" data-inspector-id="html:b2543827:53"/>
+          <circle class="drop" cx="50" cy="55" r="3.4" data-inspector-id="html:b2543827:54"/>
+        </svg>
+      </div>
+      <div class="boot-kicker" data-inspector-id="html:b2543827:55">光跃科技 · 生产计划数字化</div>
+      <h1 class="boot-title is-latin" aria-label="GYKJ" data-inspector-id="html:b2543827:56"><span class="char" style="--i:0" data-inspector-id="html:b2543827:57">G</span><span class="char" style="--i:1" data-inspector-id="html:b2543827:58">Y</span><span class="char" style="--i:2" data-inspector-id="html:b2543827:59">K</span><span class="char" style="--i:3" data-inspector-id="html:b2543827:60">J</span></h1>
+      <div class="boot-divider" aria-hidden="true" data-inspector-id="html:b2543827:61">
+        <i data-inspector-id="html:b2543827:62"></i>
+        <svg viewBox="0 0 40 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" data-inspector-id="html:b2543827:63"><path d="M2 13h36" data-inspector-id="html:b2543827:64"/><path d="M13 13c-3.2 0-3.8-4-.6-4.6C12.8 4.6 18 4 19.4 6.8c1.8-2.8 6.6-2.2 6.9 1.4 3 .5 2.4 4.8-.7 4.8" data-inspector-id="html:b2543827:65"/></svg>
+        <i data-inspector-id="html:b2543827:66"></i>
+      </div>
+      <p class="boot-sub" data-inspector-id="html:b2543827:67">青金月白</p>
+      <p class="boot-slogan" data-inspector-id="html:b2543827:68">让每一台机 · 每一张单 · 都清清楚楚</p>
+      <div class="boot-load" data-inspector-id="html:b2543827:69">
+        <div class="boot-bar" data-inspector-id="html:b2543827:70"><i id="bootFill" data-inspector-id="html:b2543827:71"></i></div>
+        <div class="boot-load-t" id="bootLoadT" data-inspector-id="html:b2543827:72">LOADING · 0%</div>
+      </div>
+      <button type="button" class="boot-enter" id="bootEnter" disabled data-inspector-id="html:b2543827:73">进入体验</button>
+    </div>
+    <button type="button" class="boot-replay" id="bootReplay" data-inspector-id="html:b2543827:74">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-inspector-id="html:b2543827:75"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" data-inspector-id="html:b2543827:76"/><path d="M3 3v5h5" data-inspector-id="html:b2543827:77"/></svg>
+      重新播放
+    </button>
+  </div>
+</div>
+
+<!-- ===== 顶栏 ===== -->
+<header class="topbar" data-inspector-id="html:b2543827:78">
+  <div class="topbar-in" data-inspector-id="html:b2543827:79">
+    <div class="brand" data-inspector-id="html:b2543827:80">
+      <span class="brand-mark" aria-hidden="true" data-inspector-id="html:b2543827:81">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" data-inspector-id="html:b2543827:82"><path d="M12 2.5 21 7v10l-9 4.5L3 17V7l9-4.5Z" data-inspector-id="html:b2543827:83"/><path d="M3 7l9 4.5L21 7" data-inspector-id="html:b2543827:84"/><path d="M12 11.5v10" data-inspector-id="html:b2543827:85"/></svg>
+      </span>
+      <h1 data-inspector-id="html:b2543827:86">注塑车间</h1>
+      <span class="brand-sub" data-inspector-id="html:b2543827:87">生产计划</span>
+    </div>
+    <div class="top-actions" data-inspector-id="html:b2543827:88">
+      <button type="button" class="btn btn-ghost" id="syncBtn" data-inspector-id="html:b2543827:89">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-inspector-id="html:b2543827:90"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" data-inspector-id="html:b2543827:91"/><path d="M21 3v5h-5" data-inspector-id="html:b2543827:92"/></svg>
+        <span id="syncLabel" data-inspector-id="html:b2543827:93">同步工单</span>
+      </button>
+      <button type="button" class="btn btn-ghost" id="newPlanBtn" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        <span>编制新计划</span>
+      </button>
+      <button type="button" class="btn btn-ghost" id="undoTodayBtn" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+        <span>一键撤销</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="page" data-inspector-id="html:b2543827:99">
+
+  <!-- ===== 视图：生产计划（当日已发布生产计划，直接展开展示） ===== -->
+  <section class="view" id="viewPublished">
+    <!-- 日期栏：默认今天，可前后切换查看对应日期的生产计划 -->
+    <div class="date-row">
+      <div class="datebar" role="group" aria-label="生产计划日期">
+        <button type="button" class="date-arrow" id="prevPubDate" aria-label="前一天">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div class="date-center">
+          <div class="date-main" id="pubDateMain">—</div>
+          <div id="pubDateSub"></div>
+        </div>
+        <button type="button" class="date-arrow" id="nextPubDate" aria-label="后一天">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="h-list" id="pubList"></div>
+  </section>
+
+  <!-- ===== 视图：编制计划（机台登记 + 待排工单 + 计划草稿） ===== -->
+  <section class="view" id="viewDraft" hidden>
+  <!-- ===== 日期栏 ===== -->
+  <div class="date-row" data-inspector-id="html:b2543827:100">
+    <div class="datebar" role="group" aria-label="排产日期" data-inspector-id="html:b2543827:101">
+      <button type="button" class="date-arrow" id="prevDate" aria-label="前一天" data-inspector-id="html:b2543827:102">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-inspector-id="html:b2543827:103"><polyline points="15 18 9 12 15 6" data-inspector-id="html:b2543827:104"/></svg>
+      </button>
+      <div class="date-center" data-inspector-id="html:b2543827:105">
+        <div class="date-main" id="dateMain" data-inspector-id="html:b2543827:106">—</div>
+        <div id="dateSub" data-inspector-id="html:b2543827:107"></div>
+      </div>
+      <button type="button" class="date-arrow" id="nextDate" aria-label="后一天" data-inspector-id="html:b2543827:108">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-inspector-id="html:b2543827:109"><polyline points="9 18 15 12 9 6" data-inspector-id="html:b2543827:110"/></svg>
+      </button>
+    </div>
+    <div class="date-meta" aria-hidden="true" data-inspector-id="html:b2543827:111">
+      <span class="meta-chip" data-inspector-id="html:b2543827:112">待排工单 <b id="metaPending" data-inspector-id="html:b2543827:113">0</b></span>
+      <span class="meta-chip" data-inspector-id="html:b2543827:114">已登记机台 <b id="metaMachines" data-inspector-id="html:b2543827:115">0</b></span>
+      <span class="meta-chip" data-inspector-id="html:b2543827:116">计划草稿 <b id="metaCart" data-inspector-id="html:b2543827:117">0</b></span>
+    </div>
+  </div>
+
+  <div class="grid" data-inspector-id="html:b2543827:118">
+    <section class="col-main" data-inspector-id="html:b2543827:119">
+
+      <!-- ===== 视图：机台号与状态登记 ===== -->
+      <div class="card" id="machineCard" data-inspector-id="html:b2543827:120">
+        <div class="card-title" data-inspector-id="html:b2543827:121">
+          <h2 data-inspector-id="html:b2543827:122">机台号与状态登记</h2>
+          <span class="card-date" id="machineDateTag" data-inspector-id="html:b2543827:123"></span>
+        </div>
+        <form class="m-form" id="machineForm" autocomplete="off" novalidate data-inspector-id="html:b2543827:124">
+          <div class="field f-no" data-inspector-id="html:b2543827:125">
+            <label for="mNo" data-inspector-id="html:b2543827:126">机台号</label>
+            <input class="ctl" id="mNo" type="text" placeholder="如1#" maxlength="6" list="machineList" enterkeyhint="next" data-inspector-id="html:b2543827:127">
+          </div>
+          <div class="field f-st" data-inspector-id="html:b2543827:128">
+            <label for="mSt" data-inspector-id="html:b2543827:129">机台状态</label>
+            <select class="ctl is-ph" id="mSt" data-inspector-id="html:b2543827:130">
+              <option value="" data-inspector-id="html:b2543827:131">状态</option>
+              <option value="生产" data-inspector-id="html:b2543827:132">生产</option>
+              <option value="流水线" data-inspector-id="html:b2543827:133">流水线</option>
+              <option value="待调机" data-inspector-id="html:b2543827:134">待调机</option>
+              <option value="待换模" data-inspector-id="html:b2543827:135">待换模</option>
+              <option value="待换状态" data-inspector-id="html:b2543827:136">待换状态</option>
+              <option value="待计划" data-inspector-id="html:b2543827:137">待计划</option>
+              <option value="待人" data-inspector-id="html:b2543827:138">待人</option>
+              <option value="修模" data-inspector-id="html:b2543827:139">修模</option>
+              <option value="修模堵孔飞边" data-inspector-id="html:b2543827:140">修模堵孔飞边</option>
+              <option value="修模前膜热流道" data-inspector-id="html:b2543827:141">修模前膜热流道</option>
+            </select>
+          </div>
+          <div class="field f-rm" data-inspector-id="html:b2543827:142">
+            <label for="mRm" data-inspector-id="html:b2543827:143">备注</label>
+            <input class="ctl" id="mRm" type="text" placeholder="选填" maxlength="20" enterkeyhint="done" data-inspector-id="html:b2543827:144">
+          </div>
+          <button class="btn btn-primary m-add" type="submit" data-inspector-id="html:b2543827:145">加入</button>
+        </form>
+        <datalist id="machineList" data-inspector-id="html:b2543827:146">
+          <option value="1#" data-inspector-id="html:b2543827:147"></option><option value="2#" data-inspector-id="html:b2543827:148"></option><option value="3#" data-inspector-id="html:b2543827:149"></option><option value="4#" data-inspector-id="html:b2543827:150"></option>
+          <option value="5#" data-inspector-id="html:b2543827:151"></option><option value="6#" data-inspector-id="html:b2543827:152"></option><option value="7#" data-inspector-id="html:b2543827:153"></option><option value="8#" data-inspector-id="html:b2543827:154"></option>
+        </datalist>
+        <div class="m-list" id="mList" data-inspector-id="html:b2543827:155"></div>
+      </div>
+
+      <!-- ===== 视图：待排工单（已加入编制计划的仍在这里，用右侧 − 标记） ===== -->
+      <div class="card" id="ordersCard" data-inspector-id="html:b2543827:156">
+        <div class="orders-head" data-inspector-id="html:b2543827:157">
+          <h2 data-inspector-id="html:b2543827:158">待排工单 <span class="o-count" id="oCount" data-inspector-id="html:b2543827:159">0 条</span></h2>
+        </div>
+        <p class="orders-hint" data-inspector-id="html:b2543827:160">点击工单加入编制计划 · 点击工单号查看详情</p>
+        <div class="o-head" id="ordersHead" data-inspector-id="html:b2543827:161"></div>
+        <div class="o-table" id="ordersBody" data-inspector-id="html:b2543827:168"></div>
+      </div>
+    </section>
+  </div>
+  </section>
+</main>
+
+<!-- ===== 编制计划 · 购物车式底部抽屉 ===== -->
+<aside class="plan-panel" id="planPanel" aria-label="编制计划" data-inspector-id="html:b2543827:169">
+      <div class="sheet-grip" aria-hidden="true" data-inspector-id="html:b2543827:170"></div>
+      <div class="panel-head" data-inspector-id="html:b2543827:171">
+        <div class="panel-title" data-inspector-id="html:b2543827:172">
+          <h2 data-inspector-id="html:b2543827:173">编制计划</h2>
+          <span class="panel-count zero cart-target" id="panelCount" data-inspector-id="html:b2543827:174">0 条</span>
+        </div>
+        <div class="panel-actions" data-inspector-id="html:b2543827:175">
+          <button type="button" class="btn btn-primary btn-publish" id="publishBtn" disabled data-inspector-id="html:b2543827:176">发布计划</button>
+          <button type="button" class="icon-x panel-close" id="panelClose" aria-label="关闭编制计划" data-inspector-id="html:b2543827:177">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-inspector-id="html:b2543827:178"><path d="M18 6 6 18M6 6l12 12" data-inspector-id="html:b2543827:179"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="panel-sub" data-inspector-id="html:b2543827:180">
+        <span data-inspector-id="html:b2543827:181">排产日期 <b id="panelSubDate" data-inspector-id="html:b2543827:182">—</b> · 机台可直接选，状态默认取自当日登记</span>
+        <button type="button" class="clear-btn" id="clearPlanBtn" hidden data-inspector-id="html:b2543827:183">清空</button>
+      </div>
+      <div class="p-hint-wrap" id="planHint" data-inspector-id="html:b2543827:184"></div>
+      <div class="p-head" id="pHead" hidden aria-hidden="true" data-inspector-id="html:b2543827:185">
+        <span data-inspector-id="html:b2543827:186">序号</span><span data-inspector-id="html:b2543827:187">工单号</span><span data-inspector-id="html:b2543827:188">机台号</span><span data-inspector-id="html:b2543827:189">机台状态</span><span data-inspector-id="html:b2543827:190">品名</span><span data-inspector-id="html:b2543827:191">备注</span><span data-inspector-id="html:b2543827:192"></span>
+      </div>
+      <div class="p-list" id="pList" data-inspector-id="html:b2543827:193"></div>
+      <div class="p-foot" id="pFoot" hidden data-inspector-id="html:b2543827:194"></div>
+    </aside>
+
+<!-- 移动端悬浮「编制计划」按钮（仅编制计划页显示） -->
+<button type="button" class="fab" id="fab" aria-label="打开编制计划" hidden>
+  编制计划 <span class="badge zero cart-target" id="fabBadge">0</span>
+</button>
+
+<div class="scrim" id="planScrim"></div>
+
+<!-- 移动端底部导航 -->
+<nav class="tabbar" aria-label="底部导航" data-inspector-id="html:b2543827:197">
+  <button type="button" class="tab on" id="tabPlan" data-inspector-id="html:b2543827:198">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-inspector-id="html:b2543827:199"><rect x="8" y="2.5" width="8" height="4" rx="1.2" data-inspector-id="html:b2543827:200"/><path d="M16 4.5h2a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2h2" data-inspector-id="html:b2543827:201"/><path d="M12 11h4M12 16h4M8.2 11h.01M8.2 16h.01" data-inspector-id="html:b2543827:202"/></svg>
+    <span data-inspector-id="html:b2543827:203">生产计划</span>
+  </button>
+  <button type="button" class="tab" id="tabDraft" aria-label="打开编制计划">
+    <span class="tab-ico">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/><path d="M15 6.5l2.5 2.5"/></svg>
+      <i class="tab-badge zero" id="tabBadge">0</i>
+    </span>
+    <span>编制计划</span>
+  </button>
+</nav>
+
+<!-- ===== 弹窗：工单详情 ===== -->
+<div class="modal-wrap" id="detailWrap" role="dialog" aria-modal="true" aria-label="工单详情" data-inspector-id="html:b2543827:205">
+  <div class="modal detail" id="detailBody" data-inspector-id="html:b2543827:206"></div>
+</div>
+
+<!-- ===== 弹窗：确认 ===== -->
+<div class="modal-wrap" id="confirmWrap" role="alertdialog" aria-modal="true" data-inspector-id="html:b2543827:207">
+  <div class="modal confirm" id="confirmBody" data-inspector-id="html:b2543827:208"></div>
+</div>
+
+<!-- ===== 抽屉：历史记录 ===== -->
+<div class="drawer-scrim" id="drawerScrim" data-inspector-id="html:b2543827:209"></div>
+<aside class="drawer" id="historyDrawer" role="dialog" aria-modal="true" aria-label="历史记录" data-inspector-id="html:b2543827:210">
+  <div class="dr-head" data-inspector-id="html:b2543827:211">
+    <div data-inspector-id="html:b2543827:212">
+      <h2 data-inspector-id="html:b2543827:213">历史记录</h2>
+      <p id="historyCount" data-inspector-id="html:b2543827:214"></p>
+    </div>
+    <button type="button" class="icon-x" id="closeHistory" aria-label="关闭历史记录" data-inspector-id="html:b2543827:215">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-inspector-id="html:b2543827:216"><path d="M18 6 6 18M6 6l12 12" data-inspector-id="html:b2543827:217"/></svg>
+    </button>
+  </div>
+  <div class="dr-search"><input type="search" id="recSearch" placeholder="搜索工单号 / 品名 / 机台号，找到对应排产记录" autocomplete="off" aria-label="搜索排产记录"></div>
+  <div class="dr-body" id="historyBody" data-inspector-id="html:b2543827:218"></div>
+</aside>
+
+<!-- ===== 弹窗：数量变更 ===== -->
+<div class="modal-wrap" id="qtyWrap" role="dialog" aria-modal="true" aria-label="数量变更">
+  <div class="modal qc" id="qtyBody"></div>
+</div>
+
+<!-- ===== 弹窗：新增计划（向已发布计划新增一行） ===== -->
+<div class="modal-wrap" id="addRowWrap" role="dialog" aria-modal="true" aria-label="新增计划">
+  <div class="modal qc" id="addRowBody"></div>
+</div>
+
+<!-- ===== 弹窗：变更依据截图预览 ===== -->
+<div class="modal-wrap" id="imgWrap" role="dialog" aria-modal="true" aria-label="变更依据截图">
+  <div class="modal img-prev-body" id="imgPrevBody"></div>
+</div>
+
+<div class="toast-wrap" id="toastWrap" aria-live="polite" data-inspector-id="html:b2543827:219"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ============================================================
+ * 工具
+ * ============================================================ */
+const $ = id => document.getElementById(id);
+const pad2 = n => String(n).padStart(2,'0');
+const iso = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+const parseISO = s => { const p = s.split('-').map(Number); return new Date(p[0], p[1]-1, p[2]); };
+const addDays = (s, n) => { const d = parseISO(s); d.setDate(d.getDate()+n); return iso(d); };
+const shortDate = s => s.slice(5);
+const compactDate = s => s.replace(/-/g,'');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* 纯手机端页面：始终使用移动端交互（底部抽屉 + 悬浮按钮 + 底部导航） */
+const desktopMQ = { matches: false };
+
+const TODAY = iso(new Date());
+const WEEK = ['周日','周一','周二','周三','周四','周五','周六'];
+function dateLabel(s){
+  const diff = Math.round((parseISO(s) - parseISO(TODAY)) / 86400000);
+  if(diff === 0) return '今天';
+  if(diff === -1) return '昨天';
+  if(diff === 1) return '明天';
+  if(diff === -2) return '前天';
+  if(diff === 2) return '后天';
+  return WEEK[parseISO(s).getDay()];
+}
+
+const svg = (inner, sw = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+const ICON = {
+  plus: svg('<path d="M12 5v14M5 12h14"/>', 2.6),
+  minus: svg('<path d="M5 12h14"/>', 2.6),
+  check: svg('<polyline points="20 6 9 17 4 12"/>', 2.8),
+  x: svg('<path d="M18 6 6 18M6 6l12 12"/>', 2.4),
+  trash: svg('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>', 1.9),
+  alert: svg('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>', 2),
+  warn: svg('<path d="M12 5v9"/><path d="M12 18.5h.01"/>', 2.8),
+  inbox: svg('<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z"/>', 1.8),
+  cart: svg('<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h2.5l2.6 12.2a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 2-1.6L21 7H6"/>', 2),
+  help: svg('<circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.9c0 1.8-2.7 2.3-2.7 3.9"/><path d="M12 17.5h.01"/>', 2),
+  chevronDown: svg('<polyline points="6 9 12 15 18 9"/>', 2.4),
+  undo: svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>', 2.2),
+  checkCircle: svg('<circle cx="12" cy="12" r="9"/><polyline points="8.3 12.2 10.9 14.8 15.7 9.6"/>', 2),
+  info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>', 2),
+  edit: svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 2),
+  upload: svg('<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 20h16"/>', 2),
+  lock: svg('<rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>', 1.9)
+};
+
+/* 当前操作人：原型无登录，默认记为「车间主管」；接入登录后取登录人即可 */
+const OPERATOR = { name: '车间主管', role: '车间主管' };
+/* 数量变更原因候选项 */
+const QTY_REASONS = ['销售临时通知', '物料不足', '客户分批', '其他'];
+
+/* 机台状态（与车间系统一致）：机台号字段只存机台号，机台状态字段只存状态 */
+const STATUS_LIST = ['生产','流水线','待调机','待换模','待换状态','待计划','待人','修模','修模堵孔飞边','修模前膜热流道'];
+const STATUS = {
+  '生产':           {cls:'st-green',  dot:'dot-green'},
+  '流水线':         {cls:'st-blue',   dot:'dot-blue'},
+  '待调机':         {cls:'st-amber',  dot:'dot-amber'},
+  '待换模':         {cls:'st-orange', dot:'dot-orange'},
+  '待换状态':       {cls:'st-violet', dot:'dot-violet'},
+  '待计划':         {cls:'st-gray',   dot:'dot-blue'},
+  '待人':           {cls:'st-amber',  dot:'dot-amber'},
+  '修模':           {cls:'st-red',    dot:'dot-red'},
+  '修模堵孔飞边':   {cls:'st-red',    dot:'dot-red'},
+  '修模前膜热流道': {cls:'st-red',    dot:'dot-red'}
+};
+/* 修模类状态：发布前需要二次确认 */
+const FAULT_STATUS = ['修模','修模堵孔飞边','修模前膜热流道'];
+
+/* ============================================================
+ * 模拟数据
+ * ============================================================ */
+function buildOrders(){
+  const T = TODAY;
+  return [
+    { id:'WO-2026', name:'美的北美大通量-堵头', qty:1100, orderDate:addDays(T,-4), startDate:T,
+      material:'PP-K8003（本色）', product:'美的北美大通量净水器-滤芯总成（已审核）', spec:'MD-NA-2210 / φ36×28.5',
+      customer:'美的集团（顺德）', sales:'陈立', mold:'M-045', planRemark:'优先排产，本周内交付', status:'pending' },
+    { id:'WO-2027', name:'美的北美大通量-主体', qty:2400, orderDate:addDays(T,-3), startDate:T,
+      material:'PP-T20（黑色）', product:'美的北美大通量净水器-滤芯总成（已审核）', spec:'MD-NA-2211 / φ62×118',
+      customer:'美的集团（顺德）', sales:'陈立', mold:'M-046', planRemark:'与 WO-2026 配套生产', status:'pending' },
+    { id:'WO-2028', name:'美的北美大通量-滤芯座', qty:1800, orderDate:addDays(T,-3), startDate:addDays(T,1),
+      material:'ABS-757K（白）', product:'美的北美大通量净水器-滤芯总成（已审核）', spec:'MD-NA-2212 / φ58×42',
+      customer:'美的集团（顺德）', sales:'陈立', mold:'M-047', planRemark:'需加白色色母', status:'pending' },
+    { id:'WO-2029', name:'小米即热饮水机-出水嘴', qty:3200, orderDate:addDays(T,-2), startDate:addDays(T,1),
+      material:'食品级 PP-1120', product:'小米米家即热饮水机 S1（已审核）', spec:'XM-S1-032 / φ18×26',
+      customer:'小米生态链·云米', sales:'林晓峰', mold:'M-052', planRemark:'首件需全检', status:'pending' },
+    { id:'WO-2030', name:'沁园台下式净水器-底座', qty:900, orderDate:addDays(T,-1), startDate:addDays(T,2),
+      material:'ABS 121H（灰）', product:'沁园 KRL-3860 净水器（已审核）', spec:'QY-3860-B / 210×96×34',
+      customer:'沁园集团', sales:'赵敏', mold:'M-038', planRemark:'模具需先保养确认', status:'pending' }
+  ];
+}
+function buildIncoming(){
+  const T = TODAY;
+  return [
+    { id:'WO-2031', name:'安吉尔净水器-端盖', qty:1600, orderDate:T, startDate:addDays(T,2),
+      material:'PP-R200（蓝）', product:'安吉尔 A6 Pro 净水器（已审核）', spec:'AJ-A6P-021 / φ54×22',
+      customer:'安吉尔', sales:'林晓峰', mold:'M-061', planRemark:'', status:'pending' },
+    { id:'WO-2032', name:'美的北美大通量-卡扣', qty:5000, orderDate:T, startDate:addDays(T,3),
+      material:'POM-M90（本色）', product:'美的北美大通量净水器-滤芯总成（已审核）', spec:'MD-NA-2215 / 12×8×5',
+      customer:'美的集团（顺德）', sales:'陈立', mold:'M-049', planRemark:'小件，可与其他工单合模', status:'pending' }
+  ];
+}
+function tsOf(dateISO, h, m){ const d = parseISO(dateISO); d.setHours(h, m, 0, 0); return d.getTime(); }
+function buildHistory(){
+  const T = TODAY;
+  return [
+    { planNo:`JH-${compactDate(addDays(T,-1))}-01`, date:addDays(T,-1), publishedAt:tsOf(addDays(T,-1),17,42), items:[
+      {orderId:'WO-2022', name:'美的北美大通量-弯头', machineNo:'1#', machineStatus:'生产', remark:'已完成首件确认', qty:1200, planQty:1200, origQty:1200, changes:[]},
+      {orderId:'WO-2023', name:'美的北美大通量-O型圈座', machineNo:'2#', machineStatus:'生产', remark:'夜班续产', qty:1500, planQty:1500, origQty:1500, changes:[]}
+    ]},
+    { planNo:`JH-${compactDate(addDays(T,-2))}-01`, date:addDays(T,-2), publishedAt:tsOf(addDays(T,-2),16,5), items:[
+      {orderId:'WO-2019', name:'小米即热饮水机-上盖', machineNo:'1#', machineStatus:'生产', remark:'', qty:2600, planQty:2600, origQty:2600, changes:[]},
+      {orderId:'WO-2020', name:'沁园台下式净水器-中框', machineNo:'3#', machineStatus:'待计划', remark:'待料 14:00 到', qty:800, planQty:600, origQty:600, changes:[]}
+    ]},
+    { planNo:`JH-${compactDate(addDays(T,-3))}-01`, date:addDays(T,-3), publishedAt:tsOf(addDays(T,-3),17,20), items:[
+      {orderId:'WO-2015', name:'美的北美大通量-端盖', machineNo:'1#', machineStatus:'生产', remark:'', qty:900, planQty:900, origQty:900, changes:[]},
+      {orderId:'WO-2016', name:'美的北美大通量-堵头', machineNo:'2#', machineStatus:'流水线', remark:'加急', qty:1500, planQty:1500, origQty:1500, changes:[]},
+      {orderId:'WO-2017', name:'安吉尔净水器-底座', machineNo:'3#', machineStatus:'生产', remark:'', qty:3000, planQty:3000, origQty:3000, changes:[]}
+    ]}
+  ];
+}
+
+const state = {
+  date: TODAY,
+  orders: buildOrders(),
+  machines: {
+    [TODAY]: [
+      {no:'1#', status:'生产', remark:''}, /* 已录入的机台记录：机台号 1 → 1#，状态按实际运行补全为「生产」，备注无；同号去重更新 */
+      {no:'2#', status:'流水线', remark:'夜班'},
+      {no:'5#', status:'修模', remark:'加热圈更换'}
+    ],
+    [addDays(TODAY,-1)]: [
+      {no:'1#', status:'生产', remark:''},
+      {no:'2#', status:'生产', remark:''},
+      {no:'3#', status:'待换模', remark:'等原料'}
+    ],
+    [addDays(TODAY,1)]: [
+      {no:'1#', status:'生产', remark:''},
+      {no:'2#', status:'待换模', remark:'换 M-047'}
+    ]
+  },
+  cart: [],                 // {orderId, machineNo, machineStatus, remark}
+  history: buildHistory(),  // 最新在前
+  expandedRecs: new Set(),
+  newIds: [],
+  updatedIds: [],
+  flashChip: null,
+  syncBusy: false,
+  syncCursor: 0,
+  incoming: buildIncoming(),
+  updatedOnce: false,
+  lastPublished: null,      // {planNo, date, count}
+  openDetailId: null,
+  view: 'plan',             // 'plan' 生产计划（发布后的生产计划） | 'draft' 编制计划（机台登记 + 待排工单 + 购物车式草稿抽屉）
+  openCart: false,          // 编制计划购物车抽屉是否打开
+  openHistory: false,
+  confirm: null,
+  qtyEdit: null,            // {planNo, orderId, curQty, newQty, reason, reasonText, basisType, basisText, basisImg}
+  addRow: null,             // {planNo, orderId, machineNo, machineStatus, planQty, remark} 向已发布计划新增一行
+  imgPreview: null,         // {src, cap}
+  pubDate: TODAY,           // 「生产计划」页当前查看的日期（默认今天，可用日期栏前后切换）
+  collapsedRecs: new Set(), // 「生产计划」页被手动折叠的计划号（默认全部展开）
+  recQuery: '',             // 排产记录搜索词
+  sort: { key: null, dir: 'asc' } // 待排工单排序：key = id | qty | orderDate | startDate；dir = asc | desc
+};
+
+/* ============================================================
+ * DOM 引用
+ * ============================================================ */
+const dateMain = $('dateMain'), dateSub = $('dateSub'), dateRow = document.querySelector('#viewDraft .date-row');
+const metaPending = $('metaPending'), metaMachines = $('metaMachines'), metaCart = $('metaCart');
+const syncBtn = $('syncBtn'), syncLabel = $('syncLabel'), newPlanBtn = $('newPlanBtn'), undoTodayBtn = $('undoTodayBtn');
+const machineForm = $('machineForm'), mNo = $('mNo'), mSt = $('mSt'), mRm = $('mRm'), mList = $('mList'), machineDateTag = $('machineDateTag');
+const ordersHead = $('ordersHead'), ordersBody = $('ordersBody'), oCount = $('oCount'), ordersCard = $('ordersCard'), machineCard = $('machineCard');
+const planPanel = $('planPanel'), panelCount = $('panelCount'), publishBtn = $('publishBtn'), panelClose = $('panelClose');
+const clearPlanBtn = $('clearPlanBtn'), panelSubDate = $('panelSubDate'), planHint = $('planHint'), pHeadEl = $('pHead'), pList = $('pList'), pFoot = $('pFoot');
+const fab = $('fab'), fabBadge = $('fabBadge'), tabPlan = $('tabPlan'), tabDraft = $('tabDraft'), tabBadge = $('tabBadge');
+const planScrim = $('planScrim');
+const viewPublished = $('viewPublished'), viewDraft = $('viewDraft'), pubList = $('pubList');
+const pubDateMain = $('pubDateMain'), pubDateSub = $('pubDateSub'), prevPubDate = $('prevPubDate'), nextPubDate = $('nextPubDate');
+const detailWrap = $('detailWrap'), detailBody = $('detailBody'), confirmWrap = $('confirmWrap'), confirmBody = $('confirmBody');
+const drawerScrim = $('drawerScrim'), historyDrawer = $('historyDrawer'), historyBody = $('historyBody'), historyCount = $('historyCount'), closeHistoryBtn = $('closeHistory'), recSearch = $('recSearch');
+const qtyWrap = $('qtyWrap'), qtyBody = $('qtyBody'), imgWrap = $('imgWrap'), imgPrevBody = $('imgPrevBody');
+const addRowWrap = $('addRowWrap'), addRowBody = $('addRowBody');
+const toastWrap = $('toastWrap');
+
+/* ============================================================
+ * 小工具
+ * ============================================================ */
+const orderById = id => state.orders.find(o => o.id === id);
+const getMachines = date => (state.machines[date] || (state.machines[date] = []));
+/* 当日还没随计划发布的机台登记：每条都会作为单独一条计划出现在编制计划列表里 */
+const draftMachines = () => getMachines(state.date).filter(m => !m.planNo);
+const isInCart = id => state.cart.some(c => c.orderId === id);
+const pendingCount = () => state.orders.filter(o => o.status === 'pending').length;
+
+/* 车间机台号基础清单（与首页机台号输入框的候选项一致） */
+const BASE_MACHINE_NOS = ['1#','2#','3#','4#','5#','6#','7#','8#'];
+function machineNoSort(a, b){
+  const na = parseInt(a, 10), nb = parseInt(b, 10);
+  const fa = Number.isFinite(na), fb = Number.isFinite(nb);
+  if(fa && fb && na !== nb) return na - nb;
+  if(fa !== fb) return fa ? -1 : 1;
+  return String(a).localeCompare(String(b), 'zh-Hans-CN');
+}
+/* 编制计划「机台号」下拉候选：基础清单 + 各日期已登记过的机台 + 草稿里已选的机台，去重按编号排序；
+   选机台不要求先在「机台号与状态登记」里登记 */
+function machineNoOptions(){
+  const set = new Set(BASE_MACHINE_NOS);
+  Object.keys(state.machines).forEach(d => getMachines(d).forEach(m => { if(m.no) set.add(m.no); }));
+  state.cart.forEach(c => { if(c.machineNo) set.add(c.machineNo); });
+  return [...set].filter(Boolean).sort(machineNoSort);
+}
+
+function fmtPublished(ts){
+  const d = new Date(ts);
+  const ds = iso(d);
+  const hm = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  const diff = Math.round((parseISO(TODAY) - parseISO(ds)) / 86400000);
+  if(diff === 0) return `今天 ${hm}`;
+  if(diff === 1) return `昨天 ${hm}`;
+  return `${shortDate(ds)} ${hm}`;
+}
+
+/* 当天发布的计划可撤销：排产日期为今天，或发布时间在今天 */
+const isRevocable = rec => !!rec && (rec.date === TODAY || iso(new Date(rec.publishedAt)) === TODAY);
+
+let toastTimer = null;
+function toast(msg, type = 'ok', action){
+  if(toastTimer) clearTimeout(toastTimer);
+  toastWrap.innerHTML = '';
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  const ico = type === 'warn' ? ICON.alert : type === 'info' ? ICON.info : ICON.checkCircle;
+  el.innerHTML = `${ico}<span>${esc(msg)}</span>${action ? `<button type="button" data-toast-act>${esc(action.label)}</button>` : ''}`;
+  toastWrap.appendChild(el);
+  if(action){
+    el.querySelector('[data-toast-act]').addEventListener('click', () => {
+      el.remove();
+      if(action.onClick) action.onClick();
+    });
+  }
+  const dur = action ? 4500 : 2500;
+  toastTimer = setTimeout(() => {
+    el.classList.add('out');
+    setTimeout(() => { if(el.parentNode) el.remove(); }, 230);
+  }, dur);
+}
+
+function popBadge(){
+  [fabBadge, panelCount, tabBadge].forEach(el => {
+    if(!el) return;
+    el.classList.remove('pop');
+    void el.offsetWidth;
+    el.classList.add('pop');
+  });
+}
+
+function visibleCartTarget(){
+  for(const el of [fabBadge, panelCount]){
+    if(!el || !el.offsetParent) continue;
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    if(r.width > 4 && r.height > 4 && cs.visibility !== 'hidden' && r.top < innerHeight && r.bottom > 0 && r.right > 0 && r.left < innerWidth) return el;
+  }
+  if(tabBadge){ const r = tabBadge.getBoundingClientRect(); if(r.width > 4 && r.height > 4) return tabBadge; }
+  return null;
+}
+
+function flyToCart(fromEl){
+  popBadge();
+  if(reduceMotion || !fromEl) return;
+  const target = visibleCartTarget();
+  if(!target) return;
+  const s = fromEl.getBoundingClientRect();
+  const t = target.getBoundingClientRect();
+  if(!s.width || !t.width) return;
+  const sx = s.left + s.width/2, sy = s.top + s.height/2;
+  const tx = t.left + t.width/2, ty = t.top + t.height/2;
+  const ball = document.createElement('div');
+  ball.className = 'fly-ball';
+  ball.style.left = sx + 'px';
+  ball.style.top = sy + 'px';
+  document.body.appendChild(ball);
+  const dx = tx - sx, dy = ty - sy;
+  const anim = ball.animate([
+    {transform:'translate(0,0) scale(1.15)', opacity:1},
+    {transform:`translate(${dx*0.55}px, ${dy*0.4 - 46}px) scale(1)`, opacity:1, offset:.55},
+    {transform:`translate(${dx}px, ${dy}px) scale(.35)`, opacity:.55}
+  ], {duration:560, easing:'cubic-bezier(.3,.2,.3,1)'});
+  anim.onfinish = () => { ball.remove(); popBadge(); };
+  anim.oncancel = () => { ball.remove(); };
+}
+
+/* ============================================================
+ * 渲染：日期栏
+ * ============================================================ */
+function renderDateBar(){
+  const d = state.date;
+  dateMain.textContent = d;
+  if(d === TODAY){
+    dateSub.innerHTML = `<span class="date-sub is-today">今天</span>`;
+  } else {
+    dateSub.innerHTML = `<button type="button" class="date-sub" id="backToday" title="回到今天"><span>${esc(dateLabel(d))}</span><span class="sep">·</span><span class="u">回今天</span></button>`;
+  }
+  metaPending.textContent = pendingCount();
+  metaMachines.textContent = getMachines(d).length;
+  metaCart.textContent = state.cart.length + getMachines(d).filter(m => !m.planNo).length;
+  panelSubDate.textContent = `${d}${d === TODAY ? '（今天）' : '（' + dateLabel(d) + '）'}`;
+}
+
+/* ============================================================
+ * 渲染：机台登记
+ * ============================================================ */
+function renderMachines(){
+  const d = state.date;
+  machineDateTag.textContent = `${d} · ${dateLabel(d)}`;
+  const list = getMachines(d);
+  if(!list.length){
+    mList.innerHTML = `<div class="m-empty">${esc(dateLabel(d))}暂无机台登记，填写上方信息后点「加入」</div>`;
+    return;
+  }
+  mList.innerHTML = `<span class="m-list-label">已登记机台 <b>${list.length}</b> 台</span>` + list.map(m => {
+    const cfg = STATUS[m.status] || {cls:'st-gray', dot:'dot-blue'};
+    const flash = state.flashChip === m.no ? ' new' : '';
+    return `<span class="m-chip${flash}" title="${m.remark ? '备注：' + esc(m.remark) : esc(m.no)}">
+      <i class="dot ${cfg.dot}"></i><b>${esc(m.no)}</b>
+      <span class="st ${cfg.cls}">${esc(m.status)}</span>
+      ${m.remark ? `<span class="m-rm">${esc(m.remark)}</span>` : ''}
+      <button type="button" class="m-del" data-del-machine="${esc(m.no)}" aria-label="移除机台 ${esc(m.no)}">${ICON.x}</button>
+    </span>`;
+  }).join('');
+  if(state.flashChip){
+    const no = state.flashChip;
+    state.flashChip = null;
+    setTimeout(() => {
+      const chip = mList.querySelector(`[data-chip="${CSS.escape(no)}"]`);
+      if(chip) chip.classList.remove('new');
+    }, 650);
+  }
+}
+
+/* ============================================================
+ * 计划单号（按当天序号顺延）
+ * ============================================================ */
+function nextPlanNo(date){
+  /* 序号按当日已有计划的最大序号 +1，避免撤销后重发产生重复单号 */
+  const usedSeqs = state.history.filter(h => h.date === date).map(h => parseInt(String(h.planNo).slice(-2), 10) || 0);
+  const seq = (usedSeqs.length ? Math.max.apply(null, usedSeqs) : 0) + 1;
+  return `JH-${compactDate(date)}-${pad2(seq)}`;
+}
+
+/* ============================================================
+ * 渲染：待排工单（加入编制计划的工单仍留在列表里，右侧变为 −）
+ * ============================================================ */
+const ORDER_SORTS = [
+  {key:'id', label:'工单号', sortable:true},
+  {key:'name', label:'品名'},
+  {key:'qty', label:'需求数量', c:true, sortable:true},
+  {key:'orderDate', label:'下单日期', c:true, sortable:true},
+  {key:'startDate', label:'开工日期', c:true, sortable:true}
+];
+const SORT_ICON = '<svg class="o-sicon" viewBox="0 0 8 12" aria-hidden="true"><path class="up" d="M4 1 7.3 4.9H.7Z"/><path class="down" d="M4 11 .7 7.1h6.6Z"/></svg>';
+function renderOrdersHead(){
+  if(!ordersHead) return;
+  const s = state.sort || {};
+  ordersHead.innerHTML = ORDER_SORTS.map(c => {
+    if(!c.sortable) return `<span class="o-plain${c.c ? ' c' : ''}" aria-hidden="true">${c.label}</span>`;
+    const on = s.key === c.key;
+    const tip = on
+      ? `当前${s.dir === 'asc' ? '升序' : '降序'}，点击切换为${s.dir === 'asc' ? '降序' : '升序'}`
+      : `点击按${c.label}升序排序`;
+    return `<button type="button" class="o-sort${c.c ? ' c' : ''}${on ? ' on ' + s.dir : ''}" data-sort="${c.key}" aria-label="按${c.label}排序" aria-pressed="${on}" title="${tip}">${c.label}${SORT_ICON}</button>`;
+  }).join('') + '<span></span>';
+}
+function sortOrders(list){
+  const s = state.sort || {};
+  if(!s.key) return list;
+  const mul = s.dir === 'desc' ? -1 : 1;
+  return list.slice().sort((a, b) => {
+    let r;
+    if(s.key === 'qty') r = a.qty - b.qty;
+    else if(s.key === 'orderDate' || s.key === 'startDate') r = a[s.key] < b[s.key] ? -1 : a[s.key] > b[s.key] ? 1 : 0;
+    else r = String(a[s.key]).localeCompare(String(b[s.key]), 'zh-Hans-CN', {numeric:true});
+    r *= mul;
+    if(r === 0) r = a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    return r;
+  });
+}
+function toggleSort(key){
+  const col = ORDER_SORTS.find(c => c.key === key && c.sortable);
+  if(!col) return;
+  if(state.sort.key === key) state.sort.dir = state.sort.dir === 'asc' ? 'desc' : 'asc';
+  else state.sort = { key, dir: 'asc' };
+  renderOrders();
+}
+
+function renderOrders(){
+  renderOrdersHead();
+  const pend = state.orders.filter(o => o.status === 'pending');
+  oCount.textContent = `${pend.length} 条`;
+  if(!pend.length){
+    ordersBody.innerHTML = `<div class="empty">${ICON.inbox}<p>待排工单已全部排产完成</p><button type="button" class="btn btn-ghost btn-sm" data-act="toplan">查看当日生产计划</button></div>`;
+    return;
+  }
+  ordersBody.innerHTML = sortOrders(pend).map(o => {
+    const inCart = isInCart(o.id);
+    const isNew = state.newIds.includes(o.id);
+    const isUpd = state.updatedIds.includes(o.id);
+    return `<div class="o-row${isNew ? ' is-new' : ''}${isUpd ? ' is-upd' : ''}" data-order="${o.id}">
+      <button type="button" class="o-wo" data-detail="${o.id}" title="查看 ${o.id} 详情">${o.id}</button>
+      <div class="o-name" title="${esc(o.name)}">${isNew ? '<span class="mini-tag new">新</span>' : ''}${isUpd ? '<span class="mini-tag upd">更新</span>' : ''}${esc(o.name)}</div>
+      <div class="o-qty" title="需求数量">${o.qty.toLocaleString('en-US')}</div>
+      <div class="o-date" title="下单日期 ${o.orderDate}"><span class="d-short">${shortDate(o.orderDate)}</span><span class="d-full">${o.orderDate}</span></div>
+      <div class="o-date" title="开工日期 ${o.startDate}"><span class="d-short">${shortDate(o.startDate)}</span><span class="d-full">${o.startDate}</span></div>
+      <button type="button" class="o-add${inCart ? ' in' : ''}" data-add="${o.id}" aria-label="${inCart ? '移出编制计划' : '加入编制计划'}" title="${inCart ? '已加入，点击移出' : '加入编制计划'}">${inCart ? ICON.minus : ICON.plus}</button>
+    </div>`;
+  }).join('');
+}
+
+/* ============================================================
+ * 渲染：编制计划面板 + 徽标
+ * 计划列表 = 工单行（state.cart）+ 机台登记行（当日已登记、未随计划发布的机台），
+ * 每条机台登记单独成一条计划，统一编号、一起发布
+ * ============================================================ */
+function renderPlan(){
+  const machines = getMachines(state.date);
+  const dm = draftMachines();
+  const orderCount = state.cart.length;
+  const machineCount = dm.length;
+  const count = orderCount + machineCount;
+  const has = count > 0;
+
+  panelCount.textContent = `${count} 条`;
+  panelCount.classList.toggle('zero', !has);
+  if(fabBadge){ fabBadge.textContent = count; fabBadge.classList.toggle('zero', !has); }
+  if(tabBadge){ tabBadge.textContent = count; tabBadge.classList.toggle('zero', !has); }
+  publishBtn.disabled = !has;
+  clearPlanBtn.hidden = !orderCount;
+  pHeadEl.hidden = !has;
+  pFoot.hidden = !has;
+  metaCart.textContent = count;
+  panelSubDate.textContent = `${state.date}${state.date === TODAY ? '（今天）' : '（' + dateLabel(state.date) + '）'}`;
+
+  if(!has){
+    planHint.innerHTML = '';
+    if(state.lastPublished){
+      const lp = state.lastPublished;
+      const mc = lp.machineCount || 0;
+      const parts = [];
+      if(lp.count) parts.push(`工单 ${lp.count} 条`);
+      if(mc) parts.push(`机台登记 ${mc} 条`);
+      pList.innerHTML = `<div class="p-empty">
+        <div class="p-empty-ico ok">${ICON.check}</div>
+        <p class="p-empty-t">计划已发布</p>
+        <p class="p-empty-d"><b>${esc(lp.planNo)}</b><br>共 ${lp.count + mc} 条计划${parts.length ? `（${parts.join(' + ')}）` : ''}<br>排产日期 ${esc(lp.date)}</p>
+        <div class="p-empty-btns">
+          <button type="button" class="btn btn-ghost btn-sm" data-act="viewrec">查看记录</button>
+          <button type="button" class="btn btn-primary btn-sm" data-act="pick">继续编制</button>
+        </div>
+        ${(() => { const rec = state.history.find(h => h.planNo === lp.planNo); return isRevocable(rec) ? `<button type="button" class="btn-revoke p-empty-undo" data-act="revokelast">${ICON.undo}撤销本次计划</button>` : ''; })()}
+      </div>`;
+    } else {
+      pList.innerHTML = `<div class="p-empty">
+        <div class="p-empty-ico">${ICON.cart}</div>
+        <p class="p-empty-t">编制计划还是空的</p>
+        <p class="p-empty-d">点击工单右侧的 <b>＋</b>，或直接点整行工单，像加购物车一样把工单加入计划</p>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="pick">去选工单</button>
+      </div>`;
+    }
+    return;
+  }
+
+  planHint.innerHTML = '';
+
+  /* 工单行的机台号下拉 = 车间机台清单（不要求当日已登记）；机台状态下拉只列机台状态 */
+  const machineNos = machineNoOptions();
+  const orderRows = state.cart.map((c, i) => {
+    const o = orderById(c.orderId);
+    if(!o) return '';
+    const opts = machineNos.map(no => `<option value="${esc(no)}"${c.machineNo === no ? ' selected' : ''}>${esc(no)}</option>`).join('');
+    const stOpts = STATUS_LIST.map(s => `<option value="${s}"${c.machineStatus === s ? ' selected' : ''}>${s}</option>`).join('');
+    const rm = (c.remark || '');
+    const incomplete = !c.machineNo || !c.machineStatus;
+    return `<div class="p-row${incomplete ? ' missing' : ''}" data-row="${o.id}">
+      <div class="p-top">
+        <span class="p-seq">${i + 1}</span>
+        <span class="p-wo">${o.id}</span>
+        <div class="p-cell p-n"><label>品名</label><span class="p-name" title="${esc(o.name)}">${esc(o.name)}</span></div>
+        <button type="button" class="p-del" data-remove="${o.id}" aria-label="移除 ${o.id}" title="移出计划">${ICON.trash}</button>
+      </div>
+      <div class="p-bottom">
+        <div class="p-cell p-m"><label>机台号</label>
+          <select class="${c.machineNo ? '' : 'unset'}" data-machine="${o.id}" aria-label="为 ${o.id} 选择机台号">
+            <option value="">选机台</option>${opts}
+          </select>
+        </div>
+        <div class="p-cell p-s"><label>机台状态</label>
+          <select class="${c.machineStatus ? '' : 'unset'}" data-mstatus="${o.id}" aria-label="为 ${o.id} 选择机台状态" title="${esc(c.machineStatus || '')}">
+            <option value="">—</option>${stOpts}
+          </select>
+        </div>
+        <div class="p-cell p-q"><label>计划数量</label>
+          <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="7" data-plqty="${o.id}" value="${c.planQty == null ? o.qty : c.planQty}" placeholder="需求 ${o.qty}" title="计划数量（默认等于需求数量 ${o.qty.toLocaleString('en-US')}）" aria-label="${o.id} 计划数量">
+        </div>
+        <div class="p-cell p-r"><label>备注</label><input type="text" data-remark="${o.id}" value="${esc(rm)}" placeholder="选填" maxlength="30" aria-label="${o.id} 备注"></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  /* 机台登记行：每条登记单独成一条计划，序号接在工单行之后；结构与工单行一致，可直接改机台号 / 状态 / 备注 */
+  const machineRows = dm.map((m, i) => {
+    const mNoOpts = machines.map(x => `<option value="${esc(x.no)}"${m.no === x.no ? ' selected' : ''}>${esc(x.no)}</option>`).join('');
+    const mStOpts = STATUS_LIST.map(s => `<option value="${s}"${m.status === s ? ' selected' : ''}>${s}</option>`).join('');
+    return `<div class="p-row p-mrow" data-mrow="${esc(m.no)}">
+      <div class="p-top">
+        <span class="p-seq">${orderCount + i + 1}</span>
+        <span class="p-wo">机台状态</span>
+        <button type="button" class="p-del" data-mremove="${esc(m.no)}" aria-label="移除机台 ${esc(m.no)}" title="移除机台登记">${ICON.trash}</button>
+      </div>
+      <div class="p-bottom">
+        <div class="p-cell p-m"><label>机台号</label>
+          <select data-mmachine="${esc(m.no)}" aria-label="机台号">${mNoOpts}</select>
+        </div>
+        <div class="p-cell p-s"><label>机台状态</label>
+          <select data-mmstatus="${esc(m.no)}" aria-label="机台状态">${mStOpts}</select>
+        </div>
+        <div class="p-cell p-q"><label>计划数量</label>
+          <div class="p-noprod">不打产品</div>
+        </div>
+        <div class="p-cell p-r"><label>备注</label><input type="text" data-mremark="${esc(m.no)}" value="${esc(m.remark || '')}" placeholder="状态说明，选填" maxlength="30" aria-label="机台 ${esc(m.no)} 状态说明"></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  pList.innerHTML = orderRows + machineRows;
+
+  const sum = state.cart.reduce((a, c) => { const o = orderById(c.orderId); return a + (o ? o.qty : 0); }, 0);
+  const planSum = state.cart.reduce((a, c) => { const o = orderById(c.orderId); const n = parseInt(c.planQty, 10); return a + (Number.isFinite(n) && n > 0 ? n : (o ? o.qty : 0)); }, 0);
+  const used = new Set(state.cart.filter(c => c.machineNo).map(c => c.machineNo)).size;
+  if(orderCount){
+    pFoot.innerHTML = `<span>计划数量 <b>${planSum.toLocaleString('en-US')}</b>${planSum !== sum ? ` <i class="pf-sub">/ 需求 ${sum.toLocaleString('en-US')}</i>` : ''}</span><span>已分配机台 <b>${used}</b> 台 · 机台登记 <b>${machineCount}</b> 条</span>`;
+  } else {
+    pFoot.innerHTML = `<span>机台登记 <b>${machineCount}</b> 条 · 随计划一起发布</span><span></span>`;
+  }
+}
+
+function renderSyncBtn(){
+  syncBtn.disabled = state.syncBusy;
+  syncBtn.classList.toggle('syncing', state.syncBusy);
+  syncLabel.textContent = state.syncBusy ? '同步中…' : '同步工单';
+}
+
+function renderAll(){
+  renderDateBar();
+  renderMachines();
+  renderOrders();
+  renderPlan();
+  renderPublished();
+}
+
+/* ============================================================
+ * 渲染：工单详情
+ * ============================================================ */
+function renderDetail(){
+  const id = state.openDetailId;
+  const o = orderById(id);
+  if(!o) return;
+  let chip, foot;
+  if(o.status === 'published'){
+    chip = `<span class="chip chip-green">已排产</span>`;
+    foot = `<button type="button" class="btn btn-ghost" data-daction="viewplan">查看计划 ${esc(o.planNo || '')}</button>`;
+  } else if(isInCart(id)){
+    chip = `<span class="chip chip-amber">已加入编制计划</span>`;
+    foot = `<button type="button" class="btn btn-ghost" data-daction="remove">移出计划</button><button type="button" class="btn btn-primary" data-daction="viewcart">查看编制计划</button>`;
+  } else {
+    chip = `<span class="chip chip-blue">待排产</span>`;
+    foot = `<button type="button" class="btn btn-primary" data-daction="add">${ICON.plus} 加入编制计划</button>`;
+  }
+  detailBody.innerHTML = `
+    <div class="d-head">
+      <div>
+        <div class="d-kicker">工单详情 · 来源：金蝶云星空</div>
+        <div class="d-title"><h3>${esc(o.id)}</h3>${chip}</div>
+      </div>
+      <button type="button" class="d-close" data-close aria-label="关闭">${ICON.x}</button>
+    </div>
+    <div class="d-grid">
+      <div class="d-f"><label>品名</label><div class="v">${esc(o.name)}</div></div>
+      <div class="d-f"><label>用料</label><div class="v">${esc(o.material)}</div></div>
+      <div class="d-f"><label>对应成品（状态）</label><div class="v">${esc(o.product)}</div></div>
+      <div class="d-f"><label>客户料号 / 规格</label><div class="v">${esc(o.spec)}</div></div>
+      <div class="d-f"><label>客户</label><div class="v">${esc(o.customer)}</div></div>
+      <div class="d-f"><label>销售代表</label><div class="v">${esc(o.sales)}</div></div>
+      <div class="d-f"><label>模具号</label><div class="v">${esc(o.mold)}</div></div>
+      <div class="d-f"><label>需求数量</label><div class="v qty">${o.qty.toLocaleString('en-US')}</div></div>
+      ${o.status === 'published' && o.planQty != null ? `<div class="d-f"><label>排产数量${o.planQty !== o.qty ? '（已变更）' : ''}</label><div class="v qty">${Number(o.planQty).toLocaleString('en-US')}</div></div>` : ''}
+      <div class="d-f span2"><label>计划备注</label><div class="v${o.planRemark ? '' : ' muted'}">${o.planRemark ? esc(o.planRemark) : '无'}</div></div>
+      <div class="d-f"><label>下单日期</label><div class="v">${o.orderDate}</div></div>
+      <div class="d-f"><label>开工日期</label><div class="v">${o.startDate}</div></div>
+    </div>
+    <div class="d-foot">${foot}</div>`;
+}
+
+function fmtChangeTime(ts){
+  const d = new Date(ts);
+  return `${iso(d)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+function changeReasonText(c){
+  return c.reason === '其他' ? (c.reasonText || '其他') : c.reason;
+}
+function changeRowHTML(rec, it, c){
+  const changed = (it.changes || []).length > 1;
+  const thumb = (c.basisType === '截图' && c.basisImg)
+    ? `<img class="qc-thumb" src="${c.basisImg}" alt="变更依据截图" data-zoom="${esc(rec.planNo)}|${esc(it.orderId)}|${esc(c.id)}" title="点击查看截图">` : '';
+  const basis = c.basisType === '截图'
+    ? `群消息截图${thumb}`
+    : `通知人 <b>${esc(c.basisText || '—')}</b>`;
+  return `<div class="qc-log-row">
+    <div>第 ${it.changes.length - it.changes.indexOf(c)} 次 · 数量 <s>${Number(c.from).toLocaleString('en-US')}</s><span class="to"> → </span><b>${Number(c.to).toLocaleString('en-US')}</b> · 原因：<b>${esc(changeReasonText(c))}</b></div>
+    <div>依据：${basis}</div>
+    <span class="qc-log-meta">${fmtChangeTime(c.time)} · 操作人 ${esc(c.operator || '—')}（系统自动记录）</span>
+  </div>`;
+}
+
+/* ============================================================
+ * 渲染：已发布的生产计划（「生产计划」页主体 + 历史记录抽屉共用）
+ * ============================================================ */
+/* scope = 'pub'：取「生产计划」页当前日期（state.pubDate，默认今天）的已发布计划，默认全部展开；
+   'all'：全部记录（历史记录抽屉用） */
+function todayRecords(){
+  return state.history.filter(h => h.date === TODAY);
+}
+function pubRecords(){
+  return state.history.filter(h => h.date === state.pubDate);
+}
+function buildRecordsHTML(scope){
+  const pubOnly = scope === 'pub';
+  const recs = pubOnly ? pubRecords() : state.history;
+  const anyRevokable = recs.some(isRevocable);
+  const q = (state.recQuery || '').trim().toLowerCase();
+  const hit = (rec) => !q
+    || rec.planNo.toLowerCase().includes(q)
+    || rec.date.includes(q)
+    || rec.items.some(it => it.orderId.toLowerCase().includes(q) || String(it.name || '').toLowerCase().includes(q) || String(it.machineNo || '').toLowerCase().includes(q))
+    || (rec.machines || []).some(m => String(m.no || '').toLowerCase().includes(q));
+  const shown = recs.filter(hit);
+  const countText = !recs.length ? '' : (q ? `筛选到 ${shown.length} / ${recs.length} 条排产记录` : `共 ${recs.length} 条已发布的生产计划`);
+  if(!recs.length){
+    if(pubOnly){
+      const dayName = state.pubDate === TODAY ? '今天' : dateLabel(state.pubDate);
+      return { countText, html:`<div class="empty">${ICON.inbox}<p>${esc(dayName)}（${esc(state.pubDate)}）还没有已发布的生产计划</p>${state.pubDate === TODAY ? `<button type="button" class="btn btn-primary btn-sm" data-newplan>${ICON.plus} 编制新计划</button>` : '<p>可点击上方日期栏切换其他日期，或回到今天查看</p>'}</div>` };
+    }
+    return { countText, html:`<div class="empty">${ICON.inbox}<p>还没有发布过生产计划</p></div>` };
+  }
+  if(!shown.length){
+    return { countText, html:`<div class="empty">${ICON.inbox}<p>没有找到包含「${esc(state.recQuery.trim())}」的排产记录</p></div>` };
+  }
+  const html = (anyRevokable && !q && !pubOnly ? `<div class="h-tip">${ICON.info}<span>当天发布的计划支持撤销：点「撤销计划」并确认后，该计划的工单会退回待排工单列表，机台登记退回编制计划草稿，可重新编制发布；更早日期的历史计划不可撤销。排产数量有调整时，点工单行下方「数量变更」可修改并留痕。</span></div>` : '') + shown.map(rec => {
+    const open = pubOnly ? !state.collapsedRecs.has(rec.planNo) : (state.expandedRecs.has(rec.planNo) || !!q);
+    const canRevoke = isRevocable(rec);
+    const recMachines = rec.machines || [];
+    const itemPreview = rec.items.slice(0, 3).map(it => `${it.machineNo} · ${it.orderId}`).join('，') + (rec.items.length > 3 ? ` 等 ${rec.items.length} 条` : '');
+    const machPreview = recMachines.slice(0, 3).map(m => `${m.no} ${m.status}`).join('，') + (recMachines.length > 3 ? ` 等 ${recMachines.length} 条` : '');
+    const preview = [itemPreview, machPreview ? `机台登记：${machPreview}` : ''].filter(Boolean).join(' ｜ ');
+    const metaParts = [];
+    if(rec.items.length) metaParts.push(`${rec.items.length} 条工单`);
+    if(recMachines.length) metaParts.push(`${recMachines.length} 条机台登记`);
+    const footNote = `共 ${rec.items.length + recMachines.length} 行，可从待排工单继续新增一行`;
+    return `<div class="h-card${open ? ' open' : ''}" data-rec="${esc(rec.planNo)}">
+      <button type="button" class="h-sum" data-rec-toggle="${esc(rec.planNo)}" aria-expanded="${open}">
+        <div class="h-top">
+          <span class="h-no">${esc(rec.planNo)}</span>
+          <span class="chip chip-green">已发布</span>
+          ${canRevoke ? '<span class="chip chip-amber">当天可撤销</span>' : ''}
+          <span class="h-arrow">${ICON.chevronDown}</span>
+        </div>
+        <div class="h-meta">排产日期 ${esc(rec.date)} · ${metaParts.join(' + ') || '0 条'} · 发布于 ${esc(fmtPublished(rec.publishedAt))}</div>
+        <div class="h-preview">${esc(preview)}</div>
+      </button>
+      <div class="h-detail">
+        ${rec.items.map((it, i) => {
+          const cfg = STATUS[it.machineStatus];
+          const changes = it.changes || [];
+          const curQty = itemCurQty(it);
+          const origQty = changes.length && it.origQty != null ? it.origQty : curQty;
+          const qtyBadge = changes.length
+            ? `<span class="h-item-q changed" title="原数量 ${Number(origQty).toLocaleString('en-US')}，现数量 ${Number(curQty).toLocaleString('en-US')}（需求数量 ${it.qty ? it.qty.toLocaleString('en-US') : '—'}）">原 ${Number(origQty).toLocaleString('en-US')}<span class="ar">→</span>现 ${Number(curQty).toLocaleString('en-US')}</span>`
+            : `<span class="h-item-q" title="计划数量（需求数量 ${it.qty ? it.qty.toLocaleString('en-US') : '—'}）">计划 ${Number(curQty).toLocaleString('en-US')}</span>`;
+          return `<div class="h-item">
+            <div class="h-item-l1">
+              <span class="h-item-seq">${i + 1}</span>
+              <span class="h-item-wo">${esc(it.orderId)}</span>
+              <span class="h-item-m">${esc(it.machineNo)}</span>
+              <span class="st ${cfg ? cfg.cls : 'st-gray'}">${esc(it.machineStatus || '—')}</span>
+              ${it.addedAt ? '<span class="h-item-tag h-item-tag-new">新增</span>' : ''}
+              ${qtyBadge}
+            </div>
+            <div class="h-item-name">${esc(it.name)}</div>
+            ${it.remark ? `<div class="h-item-rm">备注：${esc(it.remark)}</div>` : ''}
+            <div class="h-item-ops">
+              <button type="button" class="qc-btn" data-qc="${esc(rec.planNo)}|${esc(it.orderId)}" title="修改 ${esc(it.orderId)} 的排产数量并留痕">${ICON.edit}数量变更</button>
+              ${changes.length
+                ? `<span class="h-item-changed-t">已变更 ${changes.length} 次 · 原数量 ${Number(origQty).toLocaleString('en-US')} 已保留</span>`
+                : `<span class="h-item-qtip">当前排产 ${Number(curQty).toLocaleString('en-US')} / 需求 ${it.qty ? it.qty.toLocaleString('en-US') : '—'}</span>`}
+            </div>
+            ${changes.length ? `<div class="qc-log">${changes.map(c => changeRowHTML(rec, it, c)).join('')}</div>` : ''}
+          </div>`;
+        }).join('')}
+        ${recMachines.map((m, i) => {
+          const mc = STATUS[m.status] || {cls:'st-gray'};
+          return `<div class="h-item h-item-machine">
+            <div class="h-item-l1">
+              <span class="h-item-seq">${rec.items.length + i + 1}</span>
+              <span class="h-item-wo">${esc(m.no)}</span>
+              <span class="st ${mc.cls}">${esc(m.status)}</span>
+              <span class="h-item-tag">机台登记</span>
+            </div>
+            ${m.remark ? `<div class="h-item-rm">备注：${esc(m.remark)}</div>` : ''}
+          </div>`;
+        }).join('')}
+      </div>
+      <div class="h-foot">
+        <span class="h-foot-t">${footNote}</span>
+        <button type="button" class="btn-addrow" data-addrow="${esc(rec.planNo)}" title="从待排工单中选择一条工单，向本计划新增一行">${ICON.plus}新增计划</button>
+      </div>
+    </div>`;
+  }).join('');
+  return { html, countText };
+}
+/* 「生产计划」页日期栏：默认今天，可前后切换查看任意日期的已发布计划 */
+function renderPubDateBar(){
+  const d = state.pubDate;
+  if(pubDateMain) pubDateMain.textContent = d;
+  if(pubDateSub){
+    if(d === TODAY){
+      pubDateSub.innerHTML = `<span class="date-sub is-today">今天</span>`;
+    } else {
+      pubDateSub.innerHTML = `<button type="button" class="date-sub" id="pubBackToday" title="回到今天"><span>${esc(dateLabel(d))}</span><span class="sep">·</span><span class="u">回今天</span></button>`;
+    }
+  }
+  /* 顶栏「一键撤销」：只针对今日可撤销的计划 */
+  if(undoTodayBtn){
+    const revs = state.history.filter(isRevocable);
+    undoTodayBtn.disabled = !revs.length;
+    undoTodayBtn.title = revs.length ? `撤销今日已发布的 ${revs.length} 条生产计划：工单退回待排、机台登记退回草稿` : '今天还没有可撤销的生产计划';
+  }
+}
+function shiftPubDate(n){
+  state.pubDate = addDays(state.pubDate, n);
+  renderPublished();
+  window.scrollTo({top:0, behavior:'auto'});
+}
+/* 「生产计划」页：按日期展示已发布生产计划，默认全部展开（点卡片头部可折叠） */
+function renderPublished(){
+  renderPubDateBar();
+  const r = buildRecordsHTML('pub');
+  if(pubList) pubList.innerHTML = r.html;
+}
+/* 「历史记录」抽屉：全部已发布计划 */
+function renderHistory(){
+  const r = buildRecordsHTML('all');
+  historyCount.textContent = r.countText;
+  historyBody.innerHTML = r.html;
+}
+function refreshRecords(){
+  renderHistory();
+  renderPublished();
+}
+
+/* ============================================================
+ * 浮层开关与滚动锁
+ * ============================================================ */
+function updateScrollLock(){
+  const locked = !!state.confirm || !!state.openDetailId || state.openHistory || !!state.qtyEdit || !!state.addRow || !!state.imgPreview || state.openCart;
+  document.body.classList.toggle('no-scroll', locked);
+}
+/* 编制计划购物车抽屉（底部上滑，与之前一致） */
+function setCartOpen(open){
+  state.openCart = !!open && state.view === 'draft';
+  planPanel.classList.toggle('open', state.openCart);
+  planScrim.classList.toggle('show', state.openCart);
+  if(state.openCart) renderPlan();
+  updateScrollLock();
+}
+/* 底部导航切换页面：生产计划（发布后的生产计划） / 编制计划（机台登记 + 待排工单，购物车抽屉编制） */
+function setView(v, keepScroll){
+  const next = v === 'draft' ? 'draft' : 'plan';
+  const changed = state.view !== next;
+  state.view = next;
+  const isDraft = state.view === 'draft';
+  if(state.openCart) setCartOpen(false);
+  viewPublished.hidden = isDraft;
+  viewDraft.hidden = !isDraft;
+  if(fab) fab.hidden = !isDraft;
+  /* 顶栏按钮：编制计划页 = 同步工单；生产计划页 = 编制新计划 + 一键撤销 */
+  if(syncBtn) syncBtn.hidden = !isDraft;
+  if(newPlanBtn) newPlanBtn.hidden = isDraft;
+  if(undoTodayBtn) undoTodayBtn.hidden = isDraft;
+  if(tabPlan) tabPlan.classList.toggle('on', !isDraft);
+  if(tabDraft) tabDraft.classList.toggle('on', isDraft);
+  if(isDraft) renderPlan(); else renderPublished();
+  updateScrollLock();
+  if(changed && !keepScroll) window.scrollTo({top:0, behavior:'auto'});
+}
+function openDetail(id){
+  state.openDetailId = id;
+  renderDetail();
+  detailWrap.classList.add('show');
+  updateScrollLock();
+}
+function closeDetail(){
+  if(!state.openDetailId) return;
+  state.openDetailId = null;
+  detailWrap.classList.remove('show');
+  updateScrollLock();
+}
+function openHistory(focusNo){
+  state.openHistory = true;
+  if(focusNo) state.expandedRecs.add(focusNo);
+  renderHistory();
+  historyDrawer.classList.add('open');
+  drawerScrim.classList.add('show');
+  updateScrollLock();
+  if(focusNo){
+    requestAnimationFrame(() => {
+      const el = historyBody.querySelector(`[data-rec="${CSS.escape(focusNo)}"]`);
+      if(el) el.scrollIntoView({block:'nearest', behavior: reduceMotion ? 'auto' : 'smooth'});
+    });
+  }
+}
+function closeHistory(){
+  if(!state.openHistory) return;
+  state.openHistory = false;
+  historyDrawer.classList.remove('open');
+  drawerScrim.classList.remove('show');
+  updateScrollLock();
+}
+function openConfirm(cfg){
+  state.confirm = cfg;
+  const tone = cfg.tone === 'warn' ? 'warn' : 'primary';
+  confirmBody.className = `modal confirm t-${tone}`;
+  confirmBody.innerHTML = `
+    <div class="c-ico">${tone === 'warn' ? ICON.alert : ICON.help}</div>
+    <h3>${esc(cfg.title)}</h3>
+    <ul class="c-lines">${cfg.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>
+    <div class="c-actions">
+      <button type="button" class="btn btn-ghost" id="confirmCancel">${esc(cfg.cancelText || '取消')}</button>
+      <button type="button" class="btn ${cfg.okClass || 'btn-primary'}" id="confirmOk">${esc(cfg.okText || '确定')}</button>
+    </div>`;
+  confirmWrap.classList.add('show');
+  updateScrollLock();
+}
+function closeConfirm(){
+  if(!state.confirm) return;
+  state.confirm = null;
+  confirmWrap.classList.remove('show');
+  updateScrollLock();
+}
+
+/* ============================================================
+ * 业务动作
+ * ============================================================ */
+function addToCart(id, srcEl){
+  const o = orderById(id);
+  if(!o || o.status !== 'pending') return;
+  if(isInCart(id)){ toast(`${id} 已在编制计划中`, 'info'); return; }
+  /* 计划数量默认等于需求数量，可在编制计划里修改 */
+  state.cart.push({orderId:id, machineNo:'', machineStatus:'', remark: o.planRemark || '', planQty: o.qty});
+  state.lastPublished = null;
+  flyToCart(srcEl);
+  toast(`已加入编制计划：${o.name}`, 'ok');
+  renderAll();
+  if(state.openDetailId) renderDetail();
+}
+function removeFromCart(id, silent){
+  const i = state.cart.findIndex(c => c.orderId === id);
+  if(i < 0) return;
+  state.cart.splice(i, 1);
+  if(!silent) toast(`已移出编制计划：${id}`, 'info');
+  renderAll();
+  if(state.openDetailId) renderDetail();
+}
+function toggleCart(id, el){
+  if(isInCart(id)) removeFromCart(id);
+  else addToCart(id, el);
+}
+function setMachine(id, no){
+  const it = state.cart.find(c => c.orderId === id);
+  if(!it) return;
+  it.machineNo = no || '';
+  /* 选机台号后，机台状态自动带出该机台当日登记的状态（可再手动调整）；
+     当日未登记的机台也能直接选，状态保留已选值，未选过则为空待选 */
+  const m = no ? getMachines(state.date).find(x => x.no === no) : null;
+  if(!no) it.machineStatus = '';
+  else if(m) it.machineStatus = m.status;
+  renderPlan();
+}
+function setMachineStatus(id, st){
+  const it = state.cart.find(c => c.orderId === id);
+  if(!it) return;
+  it.machineStatus = st || '';
+  renderPlan();
+}
+/* 机台登记有变动时，把计划里已选该机台的工单状态同步为登记状态；
+   未登记的机台保留工单上已选的机台号和状态（选机台不依赖登记） */
+function syncCartMachines(){
+  const list = getMachines(state.date);
+  state.cart.forEach(c => {
+    if(!c.machineNo) return;
+    const m = list.find(x => x.no === c.machineNo);
+    if(m) c.machineStatus = m.status;
+  });
+}
+function shiftDate(n){ setDate(addDays(state.date, n)); }
+function setDate(d){
+  if(d === state.date) return;
+  state.date = d;
+  syncCartMachines();
+  renderAll();
+  if(!reduceMotion && dateMain.animate){
+    dateMain.animate([{transform:'translateY(-5px)', opacity:.35},{transform:'none', opacity:1}], {duration:180, easing:'ease-out'});
+  }
+  if(state.cart.length) toast(`排产日期已切换为 ${d}`, 'info');
+}
+function normalizeMachineNo(raw){
+  let s = String(raw || '').trim().replace(/\s+/g, '').replace(/＃/g, '#').replace(/号$/, '#');
+  if(/^\d+$/.test(s)) s = String(parseInt(s, 10)) + '#';
+  return s.slice(0, 6);
+}
+function removeMachine(no){
+  const list = getMachines(state.date);
+  const i = list.findIndex(m => m.no === no);
+  if(i < 0) return;
+  list.splice(i, 1);
+  const used = state.cart.filter(c => c.machineNo === no).length;
+  syncCartMachines();
+  renderAll();
+  toast(used ? `已移除机台 ${no} 登记，计划里 ${used} 条工单仍保留该机台` : `已移除机台 ${no} 登记`, 'info');
+}
+/* 编制计划「机台状态」行内直接改状态 / 改机台号 / 改备注 */
+function setMachineRowStatus(no, st){
+  const m = getMachines(state.date).find(x => x.no === no);
+  if(!m || !st || m.status === st) return;
+  m.status = st;
+  syncCartMachines();
+  renderAll();
+  toast(`机台 ${no} 状态已更新为「${st}」`, 'ok');
+}
+function moveMachineRow(fromNo, toNo){
+  const list = getMachines(state.date);
+  const from = list.find(x => x.no === fromNo);
+  if(!from || !toNo || fromNo === toNo) return;
+  const target = list.find(x => x.no === toNo);
+  if(!target){ renderPlan(); return; }
+  /* 目标机台已有登记：按「同号更新」合并，原机台登记移出 */
+  target.status = from.status;
+  target.remark = from.remark;
+  delete target.planNo;
+  list.splice(list.indexOf(from), 1);
+  syncCartMachines();
+  renderAll();
+  toast(`机台 ${fromNo} 已改为 ${toNo}，状态「${from.status}」`, 'ok');
+}
+
+/* ---- 同步工单 ---- */
+async function handleSync(){
+  if(state.syncBusy) return;
+  state.syncBusy = true;
+  renderSyncBtn();
+  await sleep(1100);
+  state.syncBusy = false;
+  const batch = state.incoming.slice(state.syncCursor, state.syncCursor + 2);
+  if(batch.length){
+    state.syncCursor += batch.length;
+    batch.slice().reverse().forEach(o => state.orders.unshift(o));
+    state.newIds = batch.map(o => o.id);
+    let upd = 0;
+    if(!state.updatedOnce){
+      state.updatedOnce = true;
+      const t = orderById('WO-2027');
+      if(t && t.status === 'pending'){ t.qty += 200; state.updatedIds = ['WO-2027']; upd = 1; }
+    }
+    renderSyncBtn();
+    renderAll();
+    toast(`同步完成：新增 ${batch.length} 条工单${upd ? '，更新 1 条需求数量' : ''}`, 'ok');
+    setTimeout(() => {
+      state.newIds = [];
+      state.updatedIds = [];
+      renderOrders();
+    }, 4500);
+  } else {
+    renderSyncBtn();
+    toast(`已是最新：当前待排工单 ${pendingCount()} 条`, 'info');
+  }
+}
+
+/* ---- 发布计划 ---- */
+function markMissingShake(){
+  pList.querySelectorAll('.p-row.missing').forEach(el => {
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+  });
+}
+function publishPlan(){
+  if(state.syncBusy) return;
+  const dm = draftMachines();
+  const orderCount = state.cart.length;
+  const machineCount = dm.length;
+  if(!orderCount && !machineCount) return;
+  const missing = state.cart.filter(c => !c.machineNo || !c.machineStatus).length;
+  if(missing){
+    markMissingShake();
+    toast(`还有 ${missing} 条工单未填完机台号 / 机台状态`, 'warn');
+    const first = pList.querySelector('.p-row.missing');
+    if(first) first.scrollIntoView({block:'nearest', behavior: reduceMotion ? 'auto' : 'smooth'});
+    return;
+  }
+  const lines = [];
+  const byMachine = {};
+  state.cart.forEach(c => { (byMachine[c.machineNo] = byMachine[c.machineNo] || []).push(c.orderId); });
+  Object.keys(byMachine).forEach(no => {
+    if(byMachine[no].length > 1) lines.push(`机台 ${no} 同时分配了 ${byMachine[no].length} 条工单（${byMachine[no].join('、')}）`);
+  });
+  state.cart.forEach(c => {
+    if(FAULT_STATUS.includes(c.machineStatus)) lines.push(`机台 ${c.machineNo} 当前状态为「${c.machineStatus}」（${c.orderId}）`);
+  });
+  const totalQty = state.cart.reduce((a, c) => a + orderById(c.orderId).qty, 0);
+  /* 计划数量兜底：为空 / 非法时按需求数量 */
+  const totalPlan = state.cart.reduce((a, c) => c.planQty && c.planQty > 0 ? a + c.planQty : a + orderById(c.orderId).qty, 0);
+  const machLine = machineCount ? `机台登记 ${machineCount} 条（${dm.map(m => `${m.no} ${m.status}`).join('、')}）` : '';
+  if(lines.length){
+    if(machLine) lines.push(`${machLine}，将随计划一起发布`);
+    openConfirm({ title:'发布前请确认', tone:'warn', lines, okText:'仍然发布', cancelText:'返回修改', okClass:'btn-primary', onOk: doPublish });
+  } else {
+    const out = [`排产日期：${state.date}（${dateLabel(state.date)}）`];
+    if(orderCount) out.push(`共 ${orderCount} 条工单，需求合计 ${totalQty.toLocaleString('en-US')}，计划数量合计 ${totalPlan.toLocaleString('en-US')}`);
+    if(machineCount) out.push(`${machLine}，单独成条随计划一起发布`);
+    openConfirm({
+      title:'确认发布计划', tone:'primary',
+      lines: out,
+      okText:'发布计划', cancelText:'再检查一下', okClass:'btn-primary', onOk: doPublish
+    });
+  }
+}
+function doPublish(){
+  const date = state.date;
+  const planNo = nextPlanNo(date);
+  const items = state.cart.map(c => {
+    const o = orderById(c.orderId);
+    const pq = parseInt(c.planQty, 10);
+    const planQty = (Number.isFinite(pq) && pq > 0 ? pq : o.qty);
+    o.planQty = planQty;
+    /* origQty 记录发布时的原始排产数量；changes 记录后续每一次「数量变更」 */
+    return {orderId:o.id, name:o.name, machineNo:c.machineNo, machineStatus:c.machineStatus, remark:(c.remark || '').trim(), qty:o.qty, planQty, origQty: planQty, changes: []};
+  });
+  /* 未发布的机台登记每条单独成一条计划，随计划一起发布并记下计划号 */
+  const dm = draftMachines();
+  const machines = dm.map(m => ({no:m.no, status:m.status, remark:m.remark || ''}));
+  dm.forEach(m => { m.planNo = planNo; });
+  state.history.unshift({planNo, date, publishedAt: Date.now(), items, machines});
+  state.cart.forEach(c => {
+    const o = orderById(c.orderId);
+    o.status = 'published';
+    o.planNo = planNo;
+  });
+  state.cart = [];
+  state.lastPublished = {planNo, date, count: items.length, machineCount: machines.length};
+  state.expandedRecs.add(planNo);
+  closeDetail();
+  /* 发布后收起购物车并切到「生产计划」页：日期切到该计划的排产日期、卡片展开并闪一下，直接看到刚发布的计划 */
+  setCartOpen(false);
+  state.pubDate = date;
+  state.collapsedRecs.delete(planNo);
+  state.expandedRecs.add(planNo);
+  renderAll();
+  setView('plan');
+  if(!state.openHistory) popBadge();
+  const revealNew = () => {
+    const el = pubList.querySelector(`[data-rec="${CSS.escape(planNo)}"]`);
+    if(el){
+      if(el.scrollIntoView) el.scrollIntoView({block:'start', behavior: reduceMotion ? 'auto' : 'smooth'});
+      flashCard(el);
+    }
+  };
+  revealNew();
+  toast(`计划 ${planNo} 已发布，共 ${items.length + machines.length} 条（排产日期 ${date}）`, 'ok', {
+    label:'查看', onClick: () => { state.pubDate = date; setView('plan'); revealNew(); }
+  });
+}
+function askRevoke(planNo){
+  const rec = state.history.find(h => h.planNo === planNo);
+  if(!rec || !isRevocable(rec)) return;
+  const mCount = (rec.machines || []).length;
+  const backParts = [];
+  if(rec.items.length) backParts.push(`该计划的 ${rec.items.length} 条工单将退回「待排工单」`);
+  if(mCount) backParts.push(`${mCount} 条机台登记退回「编制计划」草稿`);
+  openConfirm({
+    title:'撤销该计划？', tone:'warn',
+    lines:[
+      `计划号：${rec.planNo}（排产日期 ${rec.date}）`,
+      `撤销后，${backParts.join('，') || '计划内容退回草稿'}，可重新编制后再次发布`,
+      '更早日期的历史计划仍保留'
+    ],
+    okText:'确认撤销', cancelText:'再想想', okClass:'btn-danger',
+    onOk: () => doRevoke(planNo)
+  });
+}
+/* 撤销单条可撤销计划：从历史移除、工单退回待排、机台登记退回草稿；返回 {back, mBack}，不弹 toast（供单条撤销与一键撤销复用） */
+function revokeOne(planNo){
+  const idx = state.history.findIndex(h => h.planNo === planNo);
+  if(idx < 0) return null;
+  const rec = state.history[idx];
+  if(!isRevocable(rec)) return null;
+  state.history.splice(idx, 1);
+  let back = 0;
+  rec.items.forEach(it => {
+    const o = orderById(it.orderId);
+    if(o && o.status === 'published' && o.planNo === planNo){
+      o.status = 'pending';
+      delete o.planNo;
+      back++;
+    }
+  });
+  /* 该计划里的机台登记退回编制计划草稿（若之后又被修改过则保持草稿状态） */
+  let mBack = 0;
+  (rec.machines || []).forEach(sm => {
+    const cur = getMachines(rec.date).find(x => x.no === sm.no);
+    if(cur && cur.planNo === planNo){ delete cur.planNo; mBack++; }
+  });
+  state.expandedRecs.delete(planNo);
+  state.collapsedRecs.delete(planNo);
+  if(state.lastPublished && state.lastPublished.planNo === planNo) state.lastPublished = null;
+  return {back, mBack};
+}
+function doRevoke(planNo){
+  const r = revokeOne(planNo);
+  if(!r) return;
+  setCartOpen(false);
+  renderAll();
+  refreshRecords();
+  if(state.openDetailId) renderDetail();
+  toast(`计划 ${planNo} 已撤销${r.back ? `，${r.back} 条工单已退回待排` : ''}${r.mBack ? `，${r.mBack} 条机台登记退回草稿` : ''}`, 'ok', {
+    label:'查看工单',
+    onClick: () => {
+      closeHistory();
+      setView('draft');
+      ordersCard.scrollIntoView({behavior: reduceMotion ? 'auto' : 'smooth', block:'start'});
+      flashCard(ordersCard);
+    }
+  });
+}
+/* 顶栏「一键撤销」：撤销今天全部可撤销计划（0 条时按钮禁用；1 条直接走确认弹窗；多条先确认再依次撤销） */
+function revokeTodayPlans(){
+  const revs = state.history.filter(isRevocable);
+  if(!revs.length){ toast('今天还没有可撤销的生产计划', 'warn'); return; }
+  if(revs.length === 1){ askRevoke(revs[0].planNo); return; }
+  openConfirm({
+    title:`撤销今天的 ${revs.length} 条计划？`, tone:'warn',
+    lines:[
+      ...revs.map(r => `计划号：${r.planNo}（排产日期 ${r.date}）`),
+      '撤销后，这些计划的工单全部退回「待排工单」，机台登记退回「编制计划」草稿，可重新编制后再次发布',
+      '更早日期的历史计划仍保留'
+    ],
+    okText:`确认撤销 ${revs.length} 条`, cancelText:'再想想', okClass:'btn-danger',
+    onOk: () => {
+      let back = 0, mBack = 0, n = 0;
+      revs.forEach(r => { const res = revokeOne(r.planNo); if(res){ n++; back += res.back; mBack += res.mBack; } });
+      setCartOpen(false);
+      renderAll();
+      refreshRecords();
+      if(state.openDetailId) renderDetail();
+      toast(`已撤销 ${n} 条计划${back ? `，${back} 条工单已退回待排` : ''}${mBack ? `，${mBack} 条机台登记退回草稿` : ''}`, 'ok', {
+        label:'查看工单',
+        onClick: () => {
+          closeHistory();
+          setView('draft');
+          ordersCard.scrollIntoView({behavior: reduceMotion ? 'auto' : 'smooth', block:'start'});
+          flashCard(ordersCard);
+        }
+      });
+    }
+  });
+}
+function askClearPlan(){
+  if(!state.cart.length) return;
+  openConfirm({
+    title:'清空编制计划？', tone:'warn',
+    lines:[`将移出草稿中的 ${state.cart.length} 条工单，已登记的机台不受影响`],
+    okText:'清空', cancelText:'保留', okClass:'btn-danger',
+    onOk: () => {
+      const n = state.cart.length;
+      state.cart = [];
+      state.lastPublished = null;
+      renderAll();
+      if(state.openDetailId) renderDetail();
+      toast(`已清空编制计划（${n} 条）`, 'info');
+    }
+  });
+}
+function flashCard(card){
+  if(!card) return;
+  card.classList.remove('flash');
+  void card.offsetWidth;
+  card.classList.add('flash');
+  setTimeout(() => card.classList.remove('flash'), 1100);
+}
+
+/* ============================================================
+ * 数量变更（排产记录 → 某条工单 → 「数量变更」）
+ * 记录：新数量 / 变更原因 / 变更依据（截图或通知人）/ 变更时间 / 操作人，并保留原数量
+ * ============================================================ */
+function findPlanItem(planNo, orderId){
+  const rec = state.history.find(h => h.planNo === planNo);
+  if(!rec) return {};
+  const item = rec.items.find(x => x.orderId === orderId);
+  return { rec, item };
+}
+/* 某条排产记录当前的排产数量（历史种子数据也兼容） */
+function itemCurQty(it){
+  if(!it) return 0;
+  if(it.planQty != null) return it.planQty;
+  if(it.qty != null) return it.qty;
+  if(it.origQty != null) return it.origQty;
+  return 0;
+}
+function renderQtyModal(){
+  const q = state.qtyEdit;
+  if(!q) return;
+  const { rec, item } = findPlanItem(q.planNo, q.orderId);
+  if(!rec || !item){ closeQtyModal(); return; }
+  const changes = item.changes || [];
+  const origQty = changes.length && item.origQty != null ? item.origQty : q.curQty;
+  const reasonChips = QTY_REASONS.map(r => `<button type="button" class="qc-chip${q.reason === r ? ' on' : ''}" data-reason="${r}">${r}</button>`).join('');
+  const basisPanel = q.basisType === '通知人'
+    ? `<input class="qc-input qc-sm" id="qcBasisPerson" type="text" maxlength="20" placeholder="填写通知人，如：销售 陈立 / 计划 王敏" value="${esc(q.basisText || '')}">`
+    : `<div class="qc-up">
+        ${q.basisImg ? `<div class="qc-up-prev"><img src="${q.basisImg}" alt="变更依据截图预览"><button type="button" class="qc-up-del" id="qcImgDel" aria-label="删除截图">${ICON.x}</button></div>` : ''}
+        <button type="button" class="qc-up-btn" id="qcUpload">${ICON.upload}${q.basisImg ? '重新选择截图' : '上传群消息截图'}</button>
+        <input type="file" id="qcFile" accept="image/*" hidden>
+      </div>`;
+  qtyBody.innerHTML = `
+    <div class="qc-head">
+      <div>
+        <div class="d-kicker">排产记录 · ${esc(rec.planNo)} · ${esc(rec.date)}</div>
+        <h3>${esc(item.orderId)} 数量变更</h3>
+        <p class="qc-sub">${esc(item.name)} · 机台 ${esc(item.machineNo)}</p>
+      </div>
+      <button type="button" class="d-close" data-qc-close aria-label="关闭">${ICON.x}</button>
+    </div>
+    <div class="qc-cur">
+      <span>当前排产数量（原数量）<small>${changes.length ? `最初数量 ${Number(origQty).toLocaleString('en-US')} · 已变更 ${changes.length} 次` : `需求数量 ${item.qty ? Number(item.qty).toLocaleString('en-US') : '—'}`}</small></span>
+      <b>${Number(q.curQty).toLocaleString('en-US')}</b>
+    </div>
+    <div class="qc-sec">
+      <div class="qc-lab"><span>新数量 <em>*</em></span><small>变更后原数量自动保留</small></div>
+      <input class="qc-input" id="qcNewQty" type="text" inputmode="numeric" maxlength="7" placeholder="输入新的排产数量" value="${esc(q.newQty)}">
+    </div>
+    <div class="qc-sec">
+      <div class="qc-lab"><span>变更原因 <em>*</em></span></div>
+      <div class="qc-chips">${reasonChips}</div>
+      ${q.reason === '其他' ? `<input class="qc-input qc-sm qc-mt" id="qcReasonText" type="text" maxlength="24" placeholder="填写具体原因" value="${esc(q.reasonText || '')}">` : ''}
+    </div>
+    <div class="qc-sec">
+      <div class="qc-lab"><span>变更依据 <em>*</em></span><small>二选一：群消息截图 或 通知人</small></div>
+      <div class="qc-seg">
+        <button type="button" class="${q.basisType === '通知人' ? 'on' : ''}" data-basis-type="通知人">通知人</button>
+        <button type="button" class="${q.basisType === '截图' ? 'on' : ''}" data-basis-type="截图">群消息截图</button>
+      </div>
+      ${basisPanel}
+    </div>
+    <div class="qc-auto">
+      <div class="qc-auto-t">${ICON.lock}<span>以下信息由系统自动记录，不可修改</span></div>
+      <div class="qc-auto-r">变更时间：<b>${fmtChangeTime(Date.now())}</b><em>提交时以系统时间为准</em></div>
+      <div class="qc-auto-r">操作人：<b>${esc(OPERATOR.name)}</b><em>当前登录身份，自动带出</em></div>
+    </div>
+    <div class="qc-err" id="qcErr"></div>
+    <div class="qc-foot">
+      <button type="button" class="btn btn-ghost" id="qcCancel">取消</button>
+      <button type="button" class="btn btn-primary" id="qcOk">确认变更</button>
+    </div>`;
+}
+function openQtyChange(planNo, orderId){
+  const { rec, item } = findPlanItem(planNo, orderId);
+  if(!rec || !item) return;
+  const curQty = itemCurQty(item);
+  state.qtyEdit = { planNo, orderId, curQty, newQty: '', reason: '', reasonText: '', basisType: '通知人', basisText: '', basisImg: '' };
+  renderQtyModal();
+  qtyWrap.classList.add('show');
+  updateScrollLock();
+  setTimeout(() => { const inp = $('qcNewQty'); if(inp) inp.focus(); }, 240);
+}
+function closeQtyModal(){
+  if(!state.qtyEdit) return;
+  state.qtyEdit = null;
+  qtyWrap.classList.remove('show');
+  updateScrollLock();
+}
+function qtyFormError(msg){
+  const el = $('qcErr');
+  if(el){ el.textContent = msg; el.classList.add('show'); }
+  const inp = $('qcNewQty');
+  if(inp && /新数量/.test(msg)) inp.classList.add('err');
+  toast(msg, 'warn');
+}
+function submitQtyChange(){
+  const q = state.qtyEdit;
+  if(!q) return;
+  const { rec, item } = findPlanItem(q.planNo, q.orderId);
+  if(!rec || !item){ closeQtyModal(); return; }
+  const n = parseInt(String(q.newQty).replace(/[^\d]/g, ''), 10);
+  if(!Number.isFinite(n) || n <= 0) return qtyFormError('请填写有效的新数量（正整数）');
+  if(n === q.curQty) return qtyFormError('新数量与原数量相同，无需变更');
+  if(!q.reason) return qtyFormError('请选择变更原因');
+  const reasonText = String(q.reasonText || '').trim();
+  if(q.reason === '其他' && !reasonText) return qtyFormError('请填写具体变更原因');
+  const basisText = String(q.basisText || '').trim();
+  if(q.basisType === '通知人' && !basisText) return qtyFormError('请填写通知人');
+  if(q.basisType === '截图' && !q.basisImg) return qtyFormError('请上传群消息截图作为变更依据');
+  const prevQty = itemCurQty(item);
+  if(item.origQty == null) item.origQty = prevQty;
+  item.planQty = n;
+  item.changes = item.changes || [];
+  item.changes.unshift({
+    id: 'QC' + Date.now().toString(36) + Math.floor(Math.random() * 900 + 100),
+    from: prevQty, to: n,
+    reason: q.reason, reasonText: q.reason === '其他' ? reasonText : '',
+    basisType: q.basisType,
+    basisText: q.basisType === '通知人' ? basisText : '',
+    basisImg: q.basisType === '截图' ? q.basisImg : '',
+    time: Date.now(),
+    operator: OPERATOR.name
+  });
+  const o = orderById(item.orderId);
+  if(o) o.planQty = n;
+  state.expandedRecs.add(q.planNo);
+  state.collapsedRecs.delete(q.planNo);
+  closeQtyModal();
+  const keepScroll = historyBody.scrollTop;
+  refreshRecords();
+  historyBody.scrollTop = keepScroll;
+  if(state.openDetailId) renderDetail();
+  toast(`${item.orderId} 排产数量已由 ${Number(prevQty).toLocaleString('en-US')} 变更为 ${n.toLocaleString('en-US')}，原数量已保留`, 'ok');
+}
+
+/* 变更依据截图预览 */
+function openImgPreview(planNo, orderId, changeId){
+  const { item } = findPlanItem(planNo, orderId);
+  const c = item && (item.changes || []).find(x => x.id === changeId);
+  if(!c || !c.basisImg) return;
+  state.imgPreview = { src: c.basisImg, cap: `${item.orderId} · 变更依据截图 · ${fmtChangeTime(c.time)} · ${c.operator || ''}` };
+  imgPrevBody.innerHTML = `<img src="${c.basisImg}" alt="变更依据截图"><div class="img-prev-cap"><span>${esc(state.imgPreview.cap)}</span><button type="button" data-img-close aria-label="关闭">${ICON.x}</button></div>`;
+  imgWrap.classList.add('show');
+  updateScrollLock();
+}
+function closeImgPreview(){
+  if(!state.imgPreview) return;
+  state.imgPreview = null;
+  imgWrap.classList.remove('show');
+  imgPrevBody.innerHTML = '';
+  updateScrollLock();
+}
+
+/* ============================================================
+ * 新增计划：向某条已发布计划里新增一行
+ * 从「待排工单」中选一条工单，填写机台号 / 机台状态 / 计划数量 / 备注后追加到该计划，
+ * 工单随即变为已发布并挂到该计划号下；系统自动记录新增时间与操作人
+ * ============================================================ */
+function pendingOrdersForAdd(){
+  return state.orders.filter(o => o.status === 'pending');
+}
+function addRowMachineOptions(rec){
+  const nos = [];
+  getMachines(rec.date).forEach(m => { if(!nos.includes(m.no)) nos.push(m.no); });
+  (rec.machines || []).forEach(m => { if(!nos.includes(m.no)) nos.push(m.no); });
+  rec.items.forEach(it => { if(it.machineNo && !nos.includes(it.machineNo)) nos.push(it.machineNo); });
+  return nos;
+}
+function addRowWarnings(rec){
+  const a = state.addRow;
+  if(!a) return [];
+  const w = [];
+  const no = normalizeMachineNo(a.machineNo);
+  if(no){
+    const dup = rec.items.filter(it => it.machineNo === no);
+    if(dup.length) w.push(`机台 ${no} 在本计划中已有 ${dup.length} 条工单（${dup.map(x => x.orderId).join('、')}），同一机台重复排产请确认`);
+  }
+  if(a.machineStatus && FAULT_STATUS.includes(a.machineStatus)) w.push(`机台状态为「${a.machineStatus}」（修模类），仍要排产请确认`);
+  return w;
+}
+function updateAddRowWarn(){
+  const a = state.addRow;
+  const w = $('arWarn');
+  if(!a || !w) return;
+  const rec = state.history.find(h => h.planNo === a.planNo);
+  const ws = rec ? addRowWarnings(rec) : [];
+  w.textContent = ws.join('；');
+  w.classList.toggle('show', ws.length > 0);
+}
+function renderAddRow(){
+  const a = state.addRow;
+  if(!a) return;
+  const rec = state.history.find(h => h.planNo === a.planNo);
+  if(!rec){ closeAddRow(); return; }
+  const list = pendingOrdersForAdd();
+  const selOrder = list.find(o => o.id === a.orderId);
+  const opts = list.length
+    ? list.map(o => `<button type="button" class="ar-opt${a.orderId === o.id ? ' on' : ''}" data-ar-order="${esc(o.id)}">
+        <span class="ar-no">${esc(o.id)}</span>
+        <span class="ar-nm">${esc(o.name)}</span>
+        <span class="ar-q">需求 ${Number(o.qty).toLocaleString('en-US')}</span>
+      </button>`).join('')
+    : `<div class="ar-none">待排工单已全部排产，暂时没有可新增的工单<br>可先到「编制计划」同步新工单后再来新增</div>`;
+  const nos = addRowMachineOptions(rec);
+  const dlId = 'arMachineOpts';
+  const stOpts = `<option value="">请选择机台状态</option>` + STATUS_LIST.map(s => `<option value="${s}"${a.machineStatus === s ? ' selected' : ''}>${s}</option>`).join('');
+  const warms = addRowWarnings(rec);
+  addRowBody.innerHTML = `
+    <div class="qc-head">
+      <div>
+        <div class="d-kicker">已发布计划 · ${esc(rec.planNo)} · 排产日期 ${esc(rec.date)}</div>
+        <h3>新增计划</h3>
+        <p class="qc-sub">向本计划新增一行：从待排工单中选一条工单，填写机台号与机台状态</p>
+      </div>
+      <button type="button" class="d-close" data-ar-close aria-label="关闭">${ICON.x}</button>
+    </div>
+    <div class="qc-sec">
+      <div class="qc-lab"><span>选择待排工单 <em>*</em></span><small>${list.length ? `待排 ${list.length} 条` : '无待排工单'}</small></div>
+      <div class="ar-list">${opts}</div>
+    </div>
+    <div class="qc-sec">
+      <div class="qc-lab"><span>机台号 <em>*</em></span><small>可选本计划已登记机台，也可输入新机台号</small></div>
+      <input class="qc-input" id="arMachine" type="text" maxlength="6" list="${dlId}" placeholder="选择或输入机台号，如 1#" value="${esc(a.machineNo)}" autocomplete="off">
+      <datalist id="${dlId}">${nos.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+    </div>
+    <div class="qc-sec">
+      <div class="qc-lab"><span>机台状态 <em>*</em></span></div>
+      <select class="ar-sel" id="arStatus">${stOpts}</select>
+    </div>
+    <div class="qc-sec ar-row">
+      <div>
+        <div class="qc-lab"><span>计划数量 <em>*</em></span></div>
+        <input class="qc-input" id="arQty" type="text" inputmode="numeric" maxlength="7" placeholder="${selOrder ? `默认 ${Number(selOrder.qty).toLocaleString('en-US')}` : '正整数'}" value="${esc(a.planQty)}">
+      </div>
+      <div>
+        <div class="qc-lab"><span>备注</span></div>
+        <input class="qc-input" id="arRemark" type="text" maxlength="30" placeholder="选填" value="${esc(a.remark)}">
+      </div>
+    </div>
+    <div class="ar-warn${warms.length ? ' show' : ''}" id="arWarn">${warms.map(esc).join('；')}</div>
+    <div class="qc-auto">
+      <div class="qc-auto-t">${ICON.lock}<span>以下信息由系统自动记录，不可修改</span></div>
+      <div class="qc-auto-r">新增时间：<b>${fmtChangeTime(Date.now())}</b><em>提交时以系统时间为准</em></div>
+      <div class="qc-auto-r">操作人：<b>${esc(OPERATOR.name)}</b><em>当前登录身份，自动带出</em></div>
+    </div>
+    <div class="qc-err" id="arErr"></div>
+    <div class="qc-foot">
+      <button type="button" class="btn btn-ghost" data-ar-close>取消</button>
+      <button type="button" class="btn btn-primary" id="arOk"${list.length ? '' : ' disabled'}>确认新增</button>
+    </div>`;
+}
+function openAddRow(planNo){
+  const rec = state.history.find(h => h.planNo === planNo);
+  if(!rec) return;
+  state.addRow = { planNo, orderId: '', machineNo: '', machineStatus: '', planQty: '', remark: '' };
+  renderAddRow();
+  addRowWrap.classList.add('show');
+  updateScrollLock();
+}
+function closeAddRow(){
+  if(!state.addRow) return;
+  state.addRow = null;
+  addRowWrap.classList.remove('show');
+  updateScrollLock();
+}
+function addRowError(msg){
+  const el = $('arErr');
+  if(el){ el.textContent = msg; el.classList.add('show'); }
+  toast(msg, 'warn');
+}
+function submitAddRow(){
+  const a = state.addRow;
+  if(!a) return;
+  const rec = state.history.find(h => h.planNo === a.planNo);
+  if(!rec){ closeAddRow(); return; }
+  const o = a.orderId ? orderById(a.orderId) : null;
+  if(!o) return addRowError('请先选择一条待排工单');
+  if(o.status !== 'pending') return addRowError(`${o.id} 已不在待排工单中，请重新选择`);
+  if(rec.items.some(it => it.orderId === o.id)) return addRowError(`${o.id} 已在本计划中`);
+  const no = normalizeMachineNo(a.machineNo);
+  if(!no) return addRowError('请填写机台号');
+  if(!a.machineStatus) return addRowError('请选择机台状态');
+  const pq = parseInt(String(a.planQty || '').replace(/[^\d]/g, ''), 10);
+  const planQty = Number.isFinite(pq) && pq > 0 ? pq : o.qty;
+  rec.items.push({
+    orderId: o.id, name: o.name, machineNo: no, machineStatus: a.machineStatus,
+    remark: String(a.remark || '').trim(), qty: o.qty, planQty, origQty: planQty,
+    changes: [], addedAt: Date.now(), addedBy: OPERATOR.name
+  });
+  o.status = 'published';
+  o.planNo = rec.planNo;
+  o.planQty = planQty;
+  state.addRow = null;
+  addRowWrap.classList.remove('show');
+  /* 展开该计划；若当前在「生产计划」页，顺便切到该计划的排产日期并定位到新增的那一行 */
+  state.collapsedRecs.delete(rec.planNo);
+  state.expandedRecs.add(rec.planNo);
+  if(state.view === 'plan') state.pubDate = rec.date;
+  updateScrollLock();
+  renderAll();
+  refreshRecords();
+  if(state.openDetailId) renderDetail();
+  if(state.view === 'plan'){
+    const el = pubList.querySelector(`[data-rec="${CSS.escape(rec.planNo)}"]`);
+    if(el){
+      requestAnimationFrame(() => {
+        const rows = el.querySelectorAll('.h-item');
+        const row = rows[rec.items.length - 1];
+        if(row && row.scrollIntoView) row.scrollIntoView({block:'center', behavior: reduceMotion ? 'auto' : 'smooth'});
+        flashCard(el);
+      });
+    }
+  }
+  toast(`已向计划 ${rec.planNo} 新增一行：${o.id}（机台 ${no}），本计划共 ${rec.items.length + (rec.machines || []).length} 行`, 'ok');
+}
+
+/* ============================================================
+ * 事件绑定
+ * ============================================================ */
+/* 顶栏：编制计划页 = 同步工单；生产计划页 = 编制新计划 + 一键撤销今日计划 */
+syncBtn.addEventListener('click', handleSync);
+if(newPlanBtn) newPlanBtn.addEventListener('click', () => setView('draft'));
+if(undoTodayBtn) undoTodayBtn.addEventListener('click', revokeTodayPlans);
+
+/* 「生产计划」页日期栏：前后切换日期 / 回今天 */
+if(prevPubDate) prevPubDate.addEventListener('click', () => shiftPubDate(-1));
+if(nextPubDate) nextPubDate.addEventListener('click', () => shiftPubDate(1));
+if(pubDateSub) pubDateSub.addEventListener('click', e => {
+  if(e.target.closest('#pubBackToday')){ state.pubDate = TODAY; renderPublished(); }
+});
+
+/* 日期 */
+dateRow.addEventListener('click', e => {
+  if(e.target.closest('#prevDate')){ shiftDate(-1); return; }
+  if(e.target.closest('#nextDate')){ shiftDate(1); return; }
+  if(e.target.closest('#backToday')){ setDate(TODAY); return; }
+});
+
+/* 机台登记（首页表单与编制计划面板内的表单共用）：同号即更新状态，新号即新增 */
+function registerMachine(rawNo, status, remark, formEl, fields){
+  const no = normalizeMachineNo(rawNo);
+  const fail = (msg, el) => {
+    toast(msg, 'warn');
+    if(formEl){
+      formEl.classList.remove('shake');
+      void formEl.offsetWidth;
+      formEl.classList.add('shake');
+    }
+    if(el) el.focus();
+  };
+  if(!no) return fail('请填写机台号', fields.no);
+  if(!status) return fail('请选择机台状态', fields.st);
+  const list = getMachines(state.date);
+  const exist = list.find(m => m.no === no);
+  if(exist){
+    const wasPublished = !!exist.planNo;
+    exist.status = status;
+    exist.remark = remark;
+    /* 状态 / 备注有变更：若之前已随计划发布，重新作为一条计划进入编制计划草稿 */
+    delete exist.planNo;
+    syncCartMachines();
+    toast(wasPublished ? `机台 ${no} 状态已更新为「${status}」，已重新加入编制计划` : `机台 ${no} 状态已更新为「${status}」`, 'ok');
+  } else {
+    list.push({no, status, remark});
+    toast(`已登记机台 ${no}（${status}），已单独成一条计划`, 'ok');
+  }
+  state.flashChip = no;
+  fields.no.value = ''; fields.st.value = ''; fields.rm.value = '';
+  fields.st.classList.add('is-ph');
+  renderAll();
+  fields.no.focus();
+}
+
+/* 机台登记（首页） */
+mSt.addEventListener('change', () => mSt.classList.toggle('is-ph', !mSt.value));
+machineForm.addEventListener('submit', e => {
+  e.preventDefault();
+  registerMachine(mNo.value, mSt.value, mRm.value.trim(), machineForm, {no:mNo, st:mSt, rm:mRm});
+});
+
+mList.addEventListener('click', e => {
+  const btn = e.target.closest('[data-del-machine]');
+  if(btn) removeMachine(btn.dataset.delMachine);
+});
+
+/* 待排工单表头排序：点列名在升序 / 降序间切换 */
+ordersHead.addEventListener('click', e => {
+  const btn = e.target.closest('[data-sort]');
+  if(btn) toggleSort(btn.dataset.sort);
+});
+
+/* 待排工单 */
+ordersBody.addEventListener('click', e => {
+  if(e.target.closest('[data-act="toplan"]')){ state.pubDate = TODAY; setView('plan'); window.scrollTo({top:0, behavior:'auto'}); return; }
+  const row = e.target.closest('.o-row');
+  if(!row) return;
+  const id = row.dataset.order;
+  if(e.target.closest('[data-detail]')){ openDetail(id); return; }
+  const addBtn = e.target.closest('[data-add]');
+  if(addBtn){ toggleCart(id, addBtn); return; }
+  /* 整行点击 = 加入购物车 */
+  if(isInCart(id)){ toast(`${id} 已在编制计划中`, 'info'); popBadge(); return; }
+  addToCart(id, row.querySelector('[data-add]') || row);
+});
+
+/* 编制计划面板 */
+pList.addEventListener('click', e => {
+  const rm = e.target.closest('[data-remove]');
+  if(rm){ removeFromCart(rm.dataset.remove); return; }
+  const mrm = e.target.closest('[data-mremove]');
+  if(mrm){ removeMachine(mrm.dataset.mremove); return; }
+  const act = e.target.closest('[data-act]');
+  if(!act) return;
+  if(act.dataset.act === 'pick'){
+    setCartOpen(false);
+    ordersCard.scrollIntoView({behavior: reduceMotion ? 'auto' : 'smooth', block:'center'});
+    flashCard(ordersCard);
+  } else if(act.dataset.act === 'viewrec'){
+    const pno = state.lastPublished ? state.lastPublished.planNo : null;
+    const rec = pno ? state.history.find(h => h.planNo === pno) : null;
+    setCartOpen(false);
+    /* 切到「生产计划」页该计划对应的排产日期（不一定是今天），展开并定位到该计划 */
+    if(rec) state.pubDate = rec.date;
+    if(pno){ state.collapsedRecs.delete(pno); state.expandedRecs.add(pno); }
+    setView('plan');
+    if(pno){
+      requestAnimationFrame(() => {
+        const el = pubList.querySelector(`[data-rec="${CSS.escape(pno)}"]`);
+        if(el){ el.scrollIntoView({block:'start', behavior: reduceMotion ? 'auto' : 'smooth'}); flashCard(el); }
+      });
+    }
+  } else if(act.dataset.act === 'revokelast'){
+    if(state.lastPublished) askRevoke(state.lastPublished.planNo);
+  }
+});
+pList.addEventListener('change', e => {
+  const pq = e.target.closest('[data-plqty]');
+  if(pq){
+    const id = pq.dataset.plqty;
+    const it = state.cart.find(c => c.orderId === id);
+    const o = orderById(id);
+    let n = parseInt(String(pq.value).replace(/[^\d]/g, ''), 10);
+    if(!Number.isFinite(n) || n < 1){
+      n = o ? o.qty : 1;
+      toast(`计划数量需为正整数，已恢复为需求数量 ${n.toLocaleString('en-US')}`, 'warn');
+    }
+    if(it) it.planQty = n;
+    renderPlan();
+    return;
+  }
+  const sel = e.target.closest('[data-machine]');
+  if(sel){ setMachine(sel.dataset.machine, sel.value); return; }
+  const ss = e.target.closest('[data-mstatus]');
+  if(ss){ setMachineStatus(ss.dataset.mstatus, ss.value); return; }
+  const ms = e.target.closest('[data-mmstatus]');
+  if(ms){ setMachineRowStatus(ms.dataset.mmstatus, ms.value); return; }
+  const mm = e.target.closest('[data-mmachine]');
+  if(mm){ moveMachineRow(mm.dataset.mmachine, mm.value); return; }
+});
+pList.addEventListener('input', e => {
+  const mrm = e.target.closest('[data-mremark]');
+  if(mrm){
+    const m = getMachines(state.date).find(x => x.no === mrm.dataset.mremark);
+    if(m) m.remark = mrm.value;
+    return;
+  }
+  const pq = e.target.closest('[data-plqty]');
+  if(pq){
+    const id = pq.dataset.plqty;
+    const it = state.cart.find(c => c.orderId === id);
+    const o = orderById(id);
+    const digits = String(pq.value).replace(/[^\d]/g, '');
+    if(digits !== pq.value) pq.value = digits;
+    const n = parseInt(digits, 10);
+    if(it) it.planQty = Number.isFinite(n) && n > 0 ? n : (o ? o.qty : 1);
+    return;
+  }
+  const inp = e.target.closest('[data-remark]');
+  if(!inp) return;
+  const it = state.cart.find(c => c.orderId === inp.dataset.remark);
+  if(it) it.remark = inp.value;
+});
+publishBtn.addEventListener('click', publishPlan);
+clearPlanBtn.addEventListener('click', askClearPlan);
+/* 底部导航：切换「生产计划」/「编制计划」；已在编制计划页时再点「编制计划」打开购物车抽屉 */
+tabDraft.addEventListener('click', () => {
+  if(state.view === 'draft'){
+    if(state.cart.length || draftMachines().length) setCartOpen(true);
+    else window.scrollTo({top:0, behavior: reduceMotion ? 'auto' : 'smooth'});
+    return;
+  }
+  setView('draft');
+});
+tabPlan.addEventListener('click', () => {
+  if(state.view === 'plan'){ window.scrollTo({top:0, behavior: reduceMotion ? 'auto' : 'smooth'}); return; }
+  setView('plan');
+});
+/* 编制计划购物车抽屉 */
+if(panelClose) panelClose.addEventListener('click', () => setCartOpen(false));
+if(planScrim) planScrim.addEventListener('click', () => setCartOpen(false));
+if(fab) fab.addEventListener('click', () => setCartOpen(true));
+
+/* 工单详情弹窗 */
+detailWrap.addEventListener('click', e => {
+  if(e.target === detailWrap || e.target.closest('[data-close]')){ closeDetail(); return; }
+  const btn = e.target.closest('[data-daction]');
+  if(!btn) return;
+  const id = state.openDetailId;
+  const o = orderById(id);
+  const act = btn.dataset.daction;
+  if(act === 'add'){
+    addToCart(id, btn);
+  } else if(act === 'remove'){
+    removeFromCart(id);
+  } else if(act === 'viewcart'){
+    closeDetail();
+    setView('draft', true);
+    setCartOpen(true);
+  } else if(act === 'viewplan'){
+    closeDetail();
+    const pno = o && o.planNo ? o.planNo : null;
+    const rec = pno ? state.history.find(h => h.planNo === pno) : null;
+    /* 切到「生产计划」页该计划对应的排产日期（不一定是今天），展开并定位到该计划 */
+    if(rec) state.pubDate = rec.date;
+    if(pno){ state.collapsedRecs.delete(pno); state.expandedRecs.add(pno); }
+    setView('plan');
+    if(pno){
+      requestAnimationFrame(() => {
+        const el = pubList.querySelector(`[data-rec="${CSS.escape(pno)}"]`);
+        if(el){ el.scrollIntoView({block:'start', behavior: reduceMotion ? 'auto' : 'smooth'}); flashCard(el); }
+      });
+    }
+  }
+});
+
+/* 确认弹窗 */
+confirmWrap.addEventListener('click', e => {
+  if(e.target === confirmWrap){ closeConfirm(); return; }
+  if(e.target.closest('#confirmCancel')){ closeConfirm(); return; }
+  if(e.target.closest('#confirmOk')){
+    const cfg = state.confirm;
+    closeConfirm();
+    if(cfg && cfg.onOk) cfg.onOk();
+  }
+});
+
+/* 历史记录抽屉（界面已无入口，代码保留备用） */
+closeHistoryBtn.addEventListener('click', closeHistory);
+drawerScrim.addEventListener('click', closeHistory);
+/* 排产记录交互：「生产计划」页与「历史记录」抽屉共用 */
+function handleRecordClick(e){
+  if(e.target.closest('[data-newplan]')){ setView('draft'); return; }
+  const zoom = e.target.closest('[data-zoom]');
+  if(zoom){
+    const p = String(zoom.dataset.zoom).split('|');
+    openImgPreview(p[0], p[1], p[2]);
+    return;
+  }
+  const qc = e.target.closest('[data-qc]');
+  if(qc){
+    const p = String(qc.dataset.qc).split('|');
+    openQtyChange(p[0], p[1]);
+    return;
+  }
+  const ar = e.target.closest('[data-addrow]');
+  if(ar){ openAddRow(ar.dataset.addrow); return; }
+  const btn = e.target.closest('[data-rec-toggle]');
+  if(!btn) return;
+  const no = btn.dataset.recToggle;
+  const box = e.currentTarget;
+  /* 「生产计划」页默认全部展开，点卡片头可折叠 / 再点展开（记在 collapsedRecs）；历史记录抽屉沿用 expandedRecs */
+  if(box === pubList){
+    if(state.collapsedRecs.has(no)) state.collapsedRecs.delete(no);
+    else state.collapsedRecs.add(no);
+  } else {
+    if(state.expandedRecs.has(no)) state.expandedRecs.delete(no);
+    else state.expandedRecs.add(no);
+  }
+  const st = box ? box.scrollTop : 0;
+  const wy = window.scrollY;
+  refreshRecords();
+  if(box) box.scrollTop = st;
+  if(box === pubList) window.scrollTo({top: wy, behavior:'auto'});
+}
+historyBody.addEventListener('click', handleRecordClick);
+pubList.addEventListener('click', handleRecordClick);
+
+/* 排产记录搜索（历史记录抽屉用） */
+function applyRecordSearch(val){
+  state.recQuery = val;
+  if(recSearch) recSearch.value = val;
+  refreshRecords();
+  if(historyBody) historyBody.scrollTop = 0;
+}
+recSearch.addEventListener('input', () => applyRecordSearch(recSearch.value));
+
+/* 数量变更弹窗 */
+qtyWrap.addEventListener('click', e => {
+  if(e.target === qtyWrap || e.target.closest('[data-qc-close]') || e.target.closest('#qcCancel')){ closeQtyModal(); return; }
+  if(e.target.closest('#qcOk')){ submitQtyChange(); return; }
+  const q = state.qtyEdit;
+  if(!q) return;
+  const rc = e.target.closest('[data-reason]');
+  if(rc){
+    q.reason = rc.dataset.reason;
+    if(q.reason !== '其他') q.reasonText = '';
+    renderQtyModal();
+    return;
+  }
+  const bt = e.target.closest('[data-basis-type]');
+  if(bt){
+    q.basisType = bt.dataset.basisType;
+    renderQtyModal();
+    return;
+  }
+  if(e.target.closest('#qcUpload')){ const f = $('qcFile'); if(f) f.click(); return; }
+  if(e.target.closest('#qcImgDel')){ q.basisImg = ''; renderQtyModal(); return; }
+});
+qtyBody.addEventListener('input', e => {
+  const q = state.qtyEdit;
+  if(!q) return;
+  if(e.target.id === 'qcNewQty'){
+    const digits = String(e.target.value).replace(/[^\d]/g, '');
+    if(digits !== e.target.value) e.target.value = digits;
+    q.newQty = digits;
+    e.target.classList.remove('err');
+    const errEl = $('qcErr'); if(errEl) errEl.classList.remove('show');
+  } else if(e.target.id === 'qcReasonText'){
+    q.reasonText = e.target.value;
+  } else if(e.target.id === 'qcBasisPerson'){
+    q.basisText = e.target.value;
+  }
+});
+qtyBody.addEventListener('change', e => {
+  const q = state.qtyEdit;
+  if(!q || e.target.id !== 'qcFile') return;
+  const file = e.target.files && e.target.files[0];
+  if(!file) return;
+  if(!/^image\//.test(file.type)){ toast('请选择图片文件（群消息截图）', 'warn'); e.target.value = ''; return; }
+  if(file.size > 5 * 1024 * 1024){ toast('截图超过 5MB，请压缩后再上传', 'warn'); e.target.value = ''; return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    if(state.qtyEdit !== q) return;
+    q.basisImg = String(reader.result || '');
+    renderQtyModal();
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+});
+qtyBody.addEventListener('keydown', e => {
+  if(e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'file'){ e.preventDefault(); submitQtyChange(); }
+});
+
+/* 新增计划弹窗 */
+addRowWrap.addEventListener('click', e => {
+  if(e.target === addRowWrap || e.target.closest('[data-ar-close]')){ closeAddRow(); return; }
+  if(e.target.closest('#arOk')){ submitAddRow(); return; }
+  const a = state.addRow;
+  if(!a) return;
+  const opt = e.target.closest('[data-ar-order]');
+  if(opt){
+    /* 切换选中的工单前，先把已填的机台号 / 状态 / 数量 / 备注存回状态，重渲染不丢 */
+    const m = $('arMachine'), s = $('arStatus'), q = $('arQty'), r = $('arRemark');
+    if(m) a.machineNo = m.value;
+    if(s) a.machineStatus = s.value;
+    if(q) a.planQty = q.value;
+    if(r) a.remark = r.value;
+    a.orderId = opt.dataset.arOrder;
+    const err = $('arErr'); if(err) err.classList.remove('show');
+    renderAddRow();
+    return;
+  }
+});
+addRowBody.addEventListener('input', e => {
+  const a = state.addRow;
+  if(!a) return;
+  if(e.target.id === 'arMachine'){ a.machineNo = e.target.value; e.target.classList.remove('err'); updateAddRowWarn(); }
+  else if(e.target.id === 'arQty'){
+    const digits = String(e.target.value).replace(/[^\d]/g, '');
+    if(digits !== e.target.value) e.target.value = digits;
+    a.planQty = digits; e.target.classList.remove('err');
+  }
+  else if(e.target.id === 'arRemark'){ a.remark = e.target.value; }
+  const err = $('arErr'); if(err) err.classList.remove('show');
+});
+addRowBody.addEventListener('change', e => {
+  const a = state.addRow;
+  if(!a) return;
+  if(e.target.id === 'arStatus'){ a.machineStatus = e.target.value; const err = $('arErr'); if(err) err.classList.remove('show'); updateAddRowWarn(); }
+});
+addRowBody.addEventListener('keydown', e => {
+  if(e.key === 'Enter' && e.target.tagName === 'INPUT'){ e.preventDefault(); submitAddRow(); }
+});
+
+/* 变更依据截图预览 */
+imgWrap.addEventListener('click', e => {
+  if(e.target === imgWrap || e.target.closest('[data-img-close]')) closeImgPreview();
+});
+
+/* 键盘 Esc 逐层关闭 */
+document.addEventListener('keydown', e => {
+  if(e.key !== 'Escape') return;
+  if(state.imgPreview) closeImgPreview();
+  else if(state.addRow) closeAddRow();
+  else if(state.qtyEdit) closeQtyModal();
+  else if(state.confirm) closeConfirm();
+  else if(state.openDetailId) closeDetail();
+  else if(state.openHistory) closeHistory();
+  else if(state.openCart) setCartOpen(false);
+});
+
+/* 浮层关闭后恢复页面滚动 */
+
+/* ============================================================
+ * 开机页（启动画面 · 分幕入场动画）：
+ *   ① 背景山峦淡入 + 金色四角边饰弹出
+ *   ② 圆环徽标升起，金环 → 内环 → 立方体 依次描线成形
+ *   ③ 副标题、大标题「注/塑/车/间」逐字翻起，云纹分割线向两侧展开
+ *   ④ 青金月白、标语、LOADING 面板依次浮现，进度 0→100%
+ *   ⑤ 进度走完「进入体验」上浮并可点；点后整屏放大淡出，进入主页面
+ * ============================================================ */
+const bootEl = $('boot'), bootStage = $('bootStage'), bootFill = $('bootFill'), bootLoadT = $('bootLoadT'), bootEnter = $('bootEnter'), bootReplay = $('bootReplay');
+let bootRaf = 0;
+function bootSetProgress(p){
+  const v = Math.max(0, Math.min(100, Math.round(p)));
+  bootFill.style.width = v + '%';
+  bootLoadT.textContent = `LOADING · ${v}%`;
+  const done = v >= 100;
+  bootEnter.disabled = !done;
+  bootEnter.classList.toggle('show', done);
+}
+function bootPlay(){
+  if(!bootStage) return;
+  if(bootRaf) cancelAnimationFrame(bootRaf);
+  const delay = reduceMotion ? 0 : 300;
+  const dur = reduceMotion ? 300 : 1750;
+  /* 先复位再强制回流，让每一幕入场动画都从头播放 */
+  bootStage.classList.remove('is-ready','is-leaving');
+  bootSetProgress(0);
+  void bootStage.offsetWidth;
+  bootStage.classList.add('is-ready');
+  const t0 = performance.now() + delay;
+  const tick = now => {
+    const k = Math.max(0, Math.min(1, (now - t0) / dur));
+    bootSetProgress((1 - Math.pow(1 - k, 2.1)) * 100);
+    if(k < 1) bootRaf = requestAnimationFrame(tick);
+    else { bootRaf = 0; bootSetProgress(100); }
+  };
+  bootRaf = requestAnimationFrame(tick);
+}
+function bootClose(){
+  if(!bootEl || bootEl.hidden || bootEl.classList.contains('leave')) return;
+  if(bootRaf){ cancelAnimationFrame(bootRaf); bootRaf = 0; }
+  bootStage.classList.add('is-leaving');
+  bootEl.classList.add('leave');
+  document.documentElement.classList.remove('booting');
+  setTimeout(() => { bootEl.hidden = true; }, reduceMotion ? 0 : 680);
+}
+if(bootEl){
+  if(new URLSearchParams(location.search).has('noboot')){
+    /* 测试 / 直达链接可用 ?noboot=1 跳过开机页 */
+    bootEl.hidden = true;
+    document.documentElement.classList.remove('booting');
+  } else {
+    bootEnter.addEventListener('click', bootClose);
+    bootReplay.addEventListener('click', bootPlay);
+    bootPlay();
+  }
+}
+
+/* ============================================================
+ * 启动
+ * ============================================================ */
+renderSyncBtn();
+setView(state.view, true);   /* 同步顶栏按钮 / 悬浮按钮 / 视图 / 底部 tab 的初始显示状态 */
+renderAll();
+renderHistory();
+
+})();
+</script>
+</body>
+</html>

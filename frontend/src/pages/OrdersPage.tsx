@@ -313,7 +313,7 @@ export default function OrdersPage() {
   const doExport = () => {
     if (!filteredRows.length) return message.info('暂无工单可导出');
     exportExcel(filteredRows.map((r) => ({
-      工单号: r.orderNo, 产品名称: r.name, 物料规格: r.model, 原料: r.material, 需求数量: r.reqQty,
+      工单号: r.orderNo, 产品名称: r.name, 物料规格: r.model, 用料: r.feedMaterial || '', 需求数量: r.reqQty,
       下达日期: r.orderDate, 实际开工日期: r.actualStartDate, 完工日期: r.finishDate, 状态: r.status, 客户: r.customer,
     })), `工单列表-${dayjs().format('YYYYMMDD')}`, '工单');
   };
@@ -378,7 +378,7 @@ export default function OrdersPage() {
           dataSource={filteredRows}
           pagination={{ pageSize: 12, size: 'small', showSizeChanger: false }}
           locale={{ emptyText: <Empty description="暂无工单" /> }}
-          scroll={{ x: 1620 }}
+          scroll={{ x: 1780 }}
           columns={[
             {
               title: '工单号', dataIndex: 'orderNo', width: 210, fixed: 'left', ellipsis: true,
@@ -405,7 +405,7 @@ export default function OrdersPage() {
             },
             { title: '产品名称', dataIndex: 'name', width: 220, render: (v) => <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v}</span> },
             { title: '物料规格', dataIndex: 'model', width: 110, ellipsis: true },
-            { title: '原料', dataIndex: 'material', width: 120, ellipsis: true },
+            { title: '用料', dataIndex: 'feedMaterial', width: 260, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.5 }}>{v || '—'}</span> },
             { title: '需求数量', dataIndex: 'reqQty', width: 84, align: 'right' },
             { title: '下达日期', dataIndex: 'orderDate', width: 112, sorter: (a, b) => compareDate(a.orderDate, b.orderDate), sortDirections: ['ascend', 'descend'], render: (v) => fmtDate(v) },
             { title: '实际开工日期', dataIndex: 'actualStartDate', width: 124, sorter: (a, b) => compareDate(a.actualStartDate, b.actualStartDate), sortDirections: ['ascend', 'descend'], render: (v) => fmtDate(v) },
@@ -516,8 +516,11 @@ export default function OrdersPage() {
             <Form.Item name="model" label="物料规格">
               <Input placeholder="物料规格" />
             </Form.Item>
-            <Form.Item name="material" label="原料">
-              <Input placeholder="如 ABS / POM" />
+            <Form.Item name="material" label="物料编码">
+              <Input placeholder="物料编码" />
+            </Form.Item>
+            <Form.Item name="feedMaterial" label="用料">
+              <Input placeholder="从金蝶派工单自动带出，可手工调整" />
             </Form.Item>
             <Form.Item name="mold" label="模具号">
               <Input placeholder="如 M-OA30-05" />

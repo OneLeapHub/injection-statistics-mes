@@ -128,29 +128,29 @@ echo "[deploy] env=$ENV_NAME branch=$BRANCH commit=${COMMIT_ARG:-<branch-head>} 
 if [ "$ENV_NAME" = "prod" ] && [ -z "$COMMIT_ARG" ]; then
   fail git "prod 部署必须传 --commit <sha> 锁定 commit"
 fi
-run_step git-fetch git fetch origin "$BRANCH"
+run_step git-fetch timeout 60 git fetch origin "$BRANCH"
 if [ -n "$COMMIT_ARG" ]; then
   if ! git cat-file -e "${COMMIT_ARG}^{commit}" 2>/dev/null; then
-    git fetch origin "$COMMIT_ARG" >/dev/null 2>&1 || true
+    timeout 30 git fetch origin "$COMMIT_ARG" >/dev/null 2>&1 || true
   fi
   if ! git cat-file -e "${COMMIT_ARG}^{commit}" 2>/dev/null; then
     fail git-reset "目标 commit 不存在：$COMMIT_ARG"
   fi
-  run_step git-reset git reset --hard "$COMMIT_ARG"
+  run_step git-reset timeout 30 git reset --hard "$COMMIT_ARG"
 else
-  run_step git-reset git reset --hard "origin/$BRANCH"
+  run_step git-reset timeout 30 git reset --hard "origin/$BRANCH"
 fi
 COMMIT_FULL="$(git rev-parse HEAD 2>/dev/null || true)"
 [ -n "$COMMIT_FULL" ] || fail git "读不到当前 commit"
 echo "[deploy] commit=$COMMIT_FULL"
 
 # 2. 契约锚点自检：落后或语义失效则 exit 1，不部署
-run_step check:hub npm run check:hub
+run_step check:hub timeout 30 npm run check:hub
 CONTRACT_VERSION="$(node -p "require('./contracts/package.json').contractVersion" 2>/dev/null || true)"
 [ -n "$CONTRACT_VERSION" ] || fail check:hub "读不到 contracts/package.json 的 contractVersion"
 
 # 3. 构建并启动（docker compose 一次完成镜像构建与服务启动；后端镜像由 backend/Dockerfile 多阶段打包 jar；前端静态包已随仓库提交）
-run_step up docker compose up -d --build
+run_step up timeout 780 docker compose up -d --build
 docker compose ps 2>&1 | tail -n 20 || true
 
 # 5. 回调 deploy-report（成功）

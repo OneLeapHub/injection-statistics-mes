@@ -38,7 +38,7 @@ if (metaArg) {
   }
 } else if (hubBase) {
   try {
-    const res = await fetch(`${hubBase.replace(/\/+$/, '')}/meta`);
+    const res = await fetch(`${hubBase.replace(/\/+$/, '')}/meta`, { signal: AbortSignal.timeout(10000) });
     if (!res.ok) fail(`平台 meta 端点返回 HTTP ${res.status}`);
     meta = await res.json();
   } catch (e) {

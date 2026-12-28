@@ -1,10 +1,11 @@
+# syntax=docker/dockerfile:1
 FROM eclipse-temurin:21-jdk AS build
 WORKDIR /app
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
-RUN chmod +x mvnw && ./mvnw -q -B -DskipTests dependency:go-offline
+RUN chmod +x mvnw && ./mvnw -q -B -s .mvn/settings.xml -DskipTests dependency:go-offline
 COPY src ./src
-RUN ./mvnw -q -B -DskipTests package
+RUN ./mvnw -q -B -s .mvn/settings.xml -DskipTests package
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app

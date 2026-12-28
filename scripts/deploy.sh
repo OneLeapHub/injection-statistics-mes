@@ -149,10 +149,7 @@ run_step check:hub npm run check:hub
 CONTRACT_VERSION="$(node -p "require('./contracts/package.json').contractVersion" 2>/dev/null || true)"
 [ -n "$CONTRACT_VERSION" ] || fail check:hub "读不到 contracts/package.json 的 contractVersion"
 
-# 3. 构建（后端镜像由 backend/Dockerfile 多阶段打包 jar；前端静态包已随仓库提交）
-run_step build npm run build
-
-# 4. 启动（无 ports:，应用容器监听 3000 并接入 hub-edge 供 Caddy 反代）
+# 3. 构建并启动（docker compose 一次完成镜像构建与服务启动；后端镜像由 backend/Dockerfile 多阶段打包 jar；前端静态包已随仓库提交）
 run_step up docker compose up -d --build
 docker compose ps 2>&1 | tail -n 20 || true
 

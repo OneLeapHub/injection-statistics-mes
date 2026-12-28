@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.injection.statistics.mes.common.ApiResponse;
 import com.injection.statistics.mes.common.BusinessException;
+import com.injection.statistics.mes.integration.FeishuContactArchiveService;
 import com.injection.statistics.mes.integration.FeishuEmployeeArchiveService;
 import com.injection.statistics.mes.integration.HubClient;
 import com.injection.statistics.mes.sync.SyncLog;
@@ -28,6 +29,7 @@ public class ArchiveController {
     private final SyncLogMapper syncLogMapper;
     private final ObjectMapper objectMapper;
     private final FeishuEmployeeArchiveService feishuEmployeeArchiveService;
+    private final FeishuContactArchiveService feishuContactArchiveService;
 
     @GetMapping
     public ApiResponse<List<JsonNode>> list(@RequestParam(defaultValue = "person") String seg,
@@ -122,11 +124,18 @@ public class ArchiveController {
     @PreAuthorize("hasAnyRole('SUPERVISOR','ADMIN')")
     public ApiResponse<Map<String, Object>> sync(@RequestParam(defaultValue = "person") String type) {
         if (FeishuEmployeeArchiveService.SEG.equals(type)) {
-            // 人员档案：从集成中心拉取飞书员工（集成中心每日 24:00 从飞书同步组织成员）
+            // 人员档案：优先读取系统「飞书集成」凭证，通过飞书通讯录生成员工档案
             try {
-                return ApiResponse.ok(feishuEmployeeArchiveService.pullFromHub());
-            } catch (HubClient.HubApiException e) {
-                throw new BusinessException(e.getStatus(), e.getBizCode(), e.getMessage());
+                return ApiResponse.ok(feishuContactArchiveService.pullFromFeishuContacts());
+            } catch (BusinessException e) {
+                if (e.getMessage() != null && e.getMessage().contains("请先在系统管理")) {
+                    try {
+                        return ApiResponse.ok(feishuEmployeeArchiveService.pullFromHub());
+                    } catch (HubClient.HubApiException hubEx) {
+                        throw new BusinessException(hubEx.getStatus(), hubEx.getBizCode(), hubEx.getMessage());
+                    }
+                }
+                throw e;
             }
         }
         SyncLog log = new SyncLog();

@@ -27,7 +27,7 @@ const PAGE_TITLES: Record<string, string> = {
 type NavItem = { key: string; label: string; icon: React.ReactNode; roles?: string[] };
 
 export default function MobileShell() {
-  const { user, logout, hasRole } = useAuth();
+  const { user, actualRole, role, switchRole, logout, hasRole } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -285,13 +285,60 @@ export default function MobileShell() {
             <div>
               <div className="m-sheet-title">你好，{user?.displayName}</div>
               <div className="m-sheet-sub">
-                {ROLE_LABEL[user?.role || ''] || user?.role} · {user?.department || '注塑车间'}
+                {ROLE_LABEL[role || ''] || role} · {user?.department || '注塑车间'}
               </div>
             </div>
             <button type="button" className="m-sheet-close" onClick={() => setMoreOpen(false)}>
               <CloseOutlined />
             </button>
           </div>
+          {actualRole === 'ADMIN' && (
+            <div style={{ padding: '0 18px 14px' }}>
+              <div style={{ fontSize: 12, color: '#7a8d9a', marginBottom: 8 }}>切换角色视角</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {['SUPERVISOR', 'STAT', 'MANAGER', 'ADMIN', 'SALES', 'EMPLOYEE', 'VIEWER'].map((r) => {
+                  const active = r === role;
+                  return (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={async () => {
+                        if (r === role) return;
+                        if (!(await confirmNavigation())) return;
+                        switchRole(r);
+                        setMoreOpen(false);
+                        message.success(`已切换为「${ROLE_LABEL[r] || r}」视角`);
+                        const nextHome = r === 'SUPERVISOR'
+                          ? '/plans'
+                          : r === 'STAT'
+                            ? '/worklogs'
+                            : r === 'MANAGER' || r === 'VIEWER'
+                              ? '/injection-reports'
+                              : r === 'SALES'
+                                ? '/reports'
+                                : r === 'EMPLOYEE'
+                                  ? '/employee'
+                                  : '/dashboard';
+                        navigate(nextHome, { replace: true });
+                      }}
+                      style={{
+                        border: '1px solid ' + (active ? '#6366f1' : '#e5e9f2'),
+                        background: active ? '#eef0ff' : '#fff',
+                        color: active ? '#4f46e5' : '#56637b',
+                        borderRadius: 999,
+                        padding: '6px 12px',
+                        fontSize: 12,
+                        fontWeight: active ? 600 : 500,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {ROLE_LABEL[r] || r}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <div className="m-more-grid">
             {allowedItems.map((it) => (
               <button

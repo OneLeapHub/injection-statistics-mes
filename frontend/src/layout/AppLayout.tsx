@@ -1,11 +1,11 @@
 import { beijingToday } from '../beijingDate';
 import React, { useEffect, useState } from 'react';
-import { Layout, Menu, Dropdown, Avatar, Tag, Space, Button, Grid } from 'antd';
+import { Layout, Menu, Dropdown, Avatar, Tag, Space, Button, Grid, message } from 'antd';
 import {
   DashboardOutlined, ScheduleOutlined, ProjectOutlined, BarChartOutlined,
   FormOutlined, CalendarOutlined, ProfileOutlined, DatabaseOutlined,
   SettingOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, UserOutlined,
-  FileTextOutlined,
+  FileTextOutlined, CheckOutlined, DownOutlined,
 } from '@ant-design/icons';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, ROLE_LABEL } from '../auth';
@@ -23,8 +23,10 @@ export default function AppLayout() {
   return <DesktopLayout />;
 }
 
+const SWITCHABLE_ROLES = ['SUPERVISOR', 'STAT', 'MANAGER', 'ADMIN', 'SALES', 'EMPLOYEE', 'VIEWER'];
+
 function DesktopLayout() {
-  const { user, logout, hasRole } = useAuth();
+  const { user, actualRole, role, switchRole, logout, hasRole } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const screens = useBreakpoint();
@@ -110,6 +112,32 @@ function DesktopLayout() {
   const selectedKeys = location.pathname === '/reports'
     ? ['report-group']
     : [location.pathname];
+  const canSwitchRole = actualRole === 'ADMIN';
+  const roleLabel = ROLE_LABEL[role] || role;
+  const roleTagStyle = role === 'STAT'
+    ? { background: '#e9f8f1', color: '#168064' }
+    : role === 'ADMIN'
+      ? { background: '#f1ebff', color: '#7b4ce0' }
+      : role === 'SUPERVISOR'
+        ? { background: '#eaf2ff', color: '#2f6fe4' }
+        : role === 'SALES'
+          ? { background: '#fff2e2', color: '#b96814' }
+          : { background: '#eef1ff', color: '#5563e8' };
+
+  const switchRoleView = async (nextRole: string) => {
+    if (!canSwitchRole || nextRole === role) return;
+    if (!(await confirmNavigation())) return;
+    switchRole(nextRole);
+    message.success(`已切换为「${ROLE_LABEL[nextRole] || nextRole}」视角`);
+    const home = nextRole === 'MANAGER' || nextRole === 'VIEWER'
+      ? '/injection-reports'
+      : nextRole === 'SALES'
+        ? '/reports'
+        : nextRole === 'EMPLOYEE'
+          ? '/employee'
+          : '/dashboard';
+    navigate(home, { replace: true });
+  };
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
@@ -164,20 +192,42 @@ function DesktopLayout() {
           <Space size={12}>
             <span style={{ color: '#8590a6', fontSize: 13 }} className="hide-mobile">{user?.department}</span>
             <Dropdown
+              trigger={['click']}
               menu={{
                 items: [
-                  { key: 'role', label: `角色：${ROLE_LABEL[user?.role || ''] || user?.role}`, disabled: true },
-                  { type: 'divider' },
+                  { key: 'role', label: `当前视角：${roleLabel}${canSwitchRole && role !== 'ADMIN' ? '（系统管理员）' : ''}`, disabled: true },
+                  ...(canSwitchRole ? [
+                    { type: 'divider' as const },
+                    { key: 'switch-title', label: '切换角色视角', disabled: true },
+                    ...SWITCHABLE_ROLES.map((r) => ({
+                      key: `switch-${r}`,
+                      label: ROLE_LABEL[r] || r,
+                      icon: r === role ? <CheckOutlined /> : undefined,
+                    })),
+                  ] : []),
+                  { type: 'divider' as const },
                   { key: 'logout', icon: <LogoutOutlined />, label: '退出登录', onClick: async () => { if (await confirmNavigation()) { logout(); navigate('/login'); } } },
                 ],
+                onClick: ({ key }) => {
+                  if (key.startsWith('switch-')) switchRoleView(key.slice('switch-'.length));
+                },
               }}
             >
               <Space style={{ cursor: 'pointer' }}>
                 <Avatar size={32} style={{ background: 'linear-gradient(135deg,#5b6cff,#9b5cff)', boxShadow: '0 4px 10px rgba(99,102,241,.22)' }} icon={<UserOutlined />} />
                 <span style={{ fontWeight: 600, fontSize: 14, color: '#26324c' }}>{user?.displayName}</span>
-                <Tag style={{ marginInlineEnd: 0, borderRadius: 999, border: 'none', background: user?.role === 'STAT' ? '#e9f8f1' : user?.role === 'ADMIN' ? '#f1ebff' : '#eef1ff', color: user?.role === 'STAT' ? '#168064' : user?.role === 'ADMIN' ? '#7b4ce0' : '#5563e8' }}>
-                  {ROLE_LABEL[user?.role || ''] || user?.role}
-                </Tag>
+                {canSwitchRole ? (
+                  <Tag
+                    title="点击切换角色视角"
+                    style={{ ...roleTagStyle, marginInlineEnd: 0, borderRadius: 999, border: 'none', cursor: 'pointer', userSelect: 'none' }}
+                  >
+                    {roleLabel} <DownOutlined style={{ fontSize: 10 }} />
+                  </Tag>
+                ) : (
+                  <Tag style={{ ...roleTagStyle, marginInlineEnd: 0, borderRadius: 999, border: 'none' }}>
+                    {roleLabel}
+                  </Tag>
+                )}
               </Space>
             </Dropdown>
           </Space>

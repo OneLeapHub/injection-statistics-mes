@@ -176,7 +176,7 @@ export default function DashboardPage() {
               { title: '机台状态', dataIndex: 'machineState', width: 90, render: (v) => <Tag>{v || '—'}</Tag> },
               { title: '工单号', dataIndex: 'woNo', width: 140 },
               { title: '产品名称', dataIndex: 'name', width: 200, render: (v) => <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v}</span> },
-              { title: '原料', dataIndex: 'material', width: 86 },
+              { title: '用料', dataIndex: 'material', width: 86 },
               { title: '需求数量', dataIndex: 'reqQty', width: 86, align: 'right' },
               { title: '当前数量', dataIndex: 'qty', width: 86, align: 'right', render: (v, r) => <b style={{ color: v !== r.reqQty ? '#c2413b' : undefined }}>{v}</b> },
               { title: '客户', dataIndex: 'customer', width: 130, ellipsis: true },

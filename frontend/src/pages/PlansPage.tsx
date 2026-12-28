@@ -180,7 +180,7 @@ export default function PlansPage() {
       机台状态: i.machineState,
       工单号: i.woNo,
       产品名称: i.name,
-      原料: i.material,
+      用料: i.material,
       规格: i.spec,
       需求数量: i.reqQty,
       当前数量: i.qty,
@@ -251,7 +251,7 @@ export default function PlansPage() {
                 ) : <span style={{ color: '#94a3b8' }}>机台登记</span>),
               },
               { title: '产品名称', dataIndex: 'name', width: 220, render: (v) => <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v}</span> },
-              { title: '原料', dataIndex: 'material', width: 160, render: (v) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.6 }}>{v || '—'}</span> },
+              { title: '用料', dataIndex: 'material', width: 160, render: (v) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.6 }}>{v || '—'}</span> },
               { title: '规格', dataIndex: 'spec', width: 190, render: (v) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.6 }}>{v || '—'}</span> },
               { title: '需求数量', dataIndex: 'reqQty', width: 84, align: 'right' },
               { title: '当前数量', dataIndex: 'qty', width: 84, align: 'right', render: (v) => <b>{v}</b> },
@@ -365,7 +365,7 @@ export default function PlansPage() {
               <Descriptions bordered size="small" column={2} labelStyle={{ width: 108, whiteSpace: 'nowrap' }}>
                 <Descriptions.Item label="工单号">{detailItem.woNo || '—'}</Descriptions.Item>
                 <Descriptions.Item label="产品名称">{detailWo?.name || detailItem.name || '—'}</Descriptions.Item>
-                <Descriptions.Item label="原料 / 物料">{detailWo?.material || detailItem.material || '—'}</Descriptions.Item>
+                <Descriptions.Item label="用料 / 物料">{detailWo?.material || detailItem.material || '—'}</Descriptions.Item>
                 <Descriptions.Item label="规格">{detailWo?.spec || detailItem.spec || '—'}</Descriptions.Item>
                 <Descriptions.Item label="需求数量">{detailWo?.qty != null ? num(detailWo.qty).toLocaleString() : num(detailItem.reqQty).toLocaleString()}</Descriptions.Item>
                 <Descriptions.Item label="完工状态">{detailWo?.finished || detailItem.finishedState || '—'}</Descriptions.Item>

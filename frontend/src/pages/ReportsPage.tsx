@@ -220,7 +220,7 @@ export default function ReportsPage() {
         机台: r.machine,
         状态: r.state,
         作业者: r.operator,
-        原料: r.material,
+        用料: r.material,
         产品名称: r.product,
         下单日期: r.orderDate,
         计划数量: r.planQty,
@@ -261,7 +261,7 @@ export default function ReportsPage() {
     { title: '机台', dataIndex: 'machine', width: 58, fixed: 'left' },
     { title: '状态', dataIndex: 'state', width: 74, render: (v: string) => <Tag color={v === '生产' ? 'green' : v === '流水线' ? 'blue' : 'default'}>{v || '—'}</Tag> },
     { title: '作业者', dataIndex: 'operator', width: 70 },
-    { title: '原料', dataIndex: 'material', width: 160, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.6 }}>{v || '—'}</span> },
+    { title: '用料', dataIndex: 'material', width: 160, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.6 }}>{v || '—'}</span> },
     { title: '产品名称', dataIndex: 'product', width: 200, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.6 }}>{v || '—'}</span> },
     {
       title: <Tooltip title="同一机台+产品累积多张下单；生产数量按日期先后依次抵扣，差额=0 自动完工并从下单日期中删除"><span>下单日期</span></Tooltip>,

@@ -78,6 +78,8 @@ export default function ReportsPage() {
       const pd = plan.date || plan.planDate || '';
       if (pd < monthStart || pd > date) continue;
       for (const it of plan.items || []) {
+        // 前日未完工自动带入的草稿行不重复计入当月计划数量合计
+        if (String((it as any).rowId || '').startsWith('carry_')) continue;
         const key = `${it.name}|${it.material || ''}`;
         const cur = map.get(key) || { planQty: 0, changeQty: 0, effectiveQty: 0, changeCount: 0 };
         cur.planQty += num(it.reqQty);
@@ -109,8 +111,18 @@ export default function ReportsPage() {
     return map;
   }, [rows, currentDay]);
 
+  // 产品累计数量支持人工编辑：编辑后的值优先于 1 日至报表日的日产量合计
+  const manualCumMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const r of rows) {
+      if (r.productCumQty != null) map.set(`${r.product}|${r.material || ''}`, num(r.productCumQty));
+    }
+    return map;
+  }, [rows]);
+
   const mergedRows: MergedRow[] = useMemo(() => rows.map((r) => {
-    const group = groupMap.get(`${r.product}|${r.material || ''}`);
+    const key = `${r.product}|${r.material || ''}`;
+    const group = groupMap.get(key);
     const planQty = group ? group.planQty : num(r.orderQty);
     const changeQty = group ? group.changeQty : 0;
     const effectiveQty = planQty + changeQty;
@@ -123,9 +135,9 @@ export default function ReportsPage() {
       diff: effectiveQty - todayQty,
       rate: effectiveQty > 0 ? Math.round((todayQty / effectiveQty) * 1000) / 10 : 0,
       changeCount: group?.changeCount || 0,
-      productCumQty: productCumMap.get(`${r.product}|${r.material || ''}`) || 0,
+      productCumQty: manualCumMap.has(key) ? manualCumMap.get(key)! : (productCumMap.get(key) || 0),
     };
-  }), [rows, groupMap, productCumMap]);
+  }), [rows, groupMap, productCumMap, manualCumMap]);
 
   const summary = useMemo(() => {
     const unique = new Map<string, GroupCalc>();
@@ -142,6 +154,14 @@ export default function ReportsPage() {
 
   const updateToday = (idx: number, v: number | null) => {
     setRows((prev) => prev.map((r, i) => i === idx ? { ...r, today: num(v), daily: { ...(r.daily || {}), [currentDay]: num(v) } } : r));
+    setDirty(true);
+  };
+
+  const updateProductCum = (idx: number, v: number | null) => {
+    const target = rows[idx];
+    if (!target) return;
+    const key = `${target.product}|${target.material || ''}`;
+    setRows((prev) => prev.map((r) => `${r.product}|${r.material || ''}` === key ? { ...r, productCumQty: v == null ? null : num(v) } : r));
     setDirty(true);
   };
 
@@ -207,7 +227,6 @@ export default function ReportsPage() {
         变更数量: r.changeQty,
         变更后的数量: r.effectiveQty,
         变更次数: r.changeCount,
-        今日累积: r.today,
         产品累计数量: r.productCumQty,
         差额: r.diff,
         达成率: `${r.rate}%`,
@@ -275,24 +294,21 @@ export default function ReportsPage() {
         : <span style={{ color: '#94a3b8' }}>0</span>,
     },
     {
-      title: '今日累积', width: 90, align: 'center',
-      render: (_: any, __: MergedRow, idx: number) => (
+      title: <Tooltip title="默认按同一产品 + 同一用料 1 日至所选日期的日产量合计；可直接修改，修改后的值随报表保存"><span>产品累计数量</span></Tooltip>,
+      dataIndex: 'productCumQty',
+      width: 118,
+      align: 'center',
+      render: (v: number, _r: MergedRow, idx: number) => (
         <InputNumber
           size="small"
+          controls={false}
           disabled={!canEdit}
-          value={rows[idx]?.today ?? 0}
-          style={{ width: 76 }}
+          value={v}
+          style={{ width: 88 }}
           min={0}
-          onChange={(v) => updateToday(idx, v)}
+          onChange={(val) => updateProductCum(idx, val)}
         />
       ),
-    },
-    {
-      title: <Tooltip title="同一产品 + 同一用料，白班与夜班 1 日至所选日期的生产数量之和"><span>产品累计数量</span></Tooltip>,
-      dataIndex: 'productCumQty',
-      width: 112,
-      align: 'right',
-      render: (v: number) => <b style={{ color: '#4338ca' }}>{v.toLocaleString()}</b>,
     },
     {
       title: '差额', dataIndex: 'diff', width: 78, align: 'right',

@@ -52,8 +52,9 @@ app:
   business-date: ${APP_BUSINESS_DATE:2026-12-22}
   attendance-month: ${APP_ATTENDANCE_MONTH:2026-12}
   auth:
-    # 飞书登录主入口开关：集成中心飞书 OAuth 已就绪，默认开启；需要临时关闭走账密兜底时可设 FEISHU_LOGIN_ENABLED=false
-    feishu-login-enabled: ${FEISHU_LOGIN_ENABLED:true}
+    # 飞书登录主入口开关：凭据到位后在 .env / 部署机环境变量设 FEISHU_LOGIN_ENABLED=true 开启；
+    # 默认关闭，当前使用账号密码兜底登录
+    feishu-login-enabled: ${FEISHU_LOGIN_ENABLED:false}
   feishu:
     app-id: ${FEISHU_APP_ID:}
     app-secret: ${FEISHU_APP_SECRET:}

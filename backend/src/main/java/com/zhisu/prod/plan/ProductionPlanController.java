@@ -3,6 +3,7 @@ package com.zhisu.prod.plan;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.zhisu.prod.common.ApiResponse;
 import com.zhisu.prod.common.BusinessException;
+import com.zhisu.prod.report.CarryForwardService;
 import com.zhisu.prod.report.ReportBuilderService;
 import com.zhisu.prod.worklog.WorkLog;
 import com.zhisu.prod.worklog.WorkLogMapper;
@@ -28,6 +29,7 @@ public class ProductionPlanController {
     private final PlanItemMapper itemMapper;
     private final PlanQtyChangeMapper changeMapper;
     private final ReportBuilderService reportBuilderService;
+    private final CarryForwardService carryForwardService;
     private final PlanWorkOrderSyncService planWorkOrderSyncService;
     private final WorkLogMapper workLogMapper;
 
@@ -70,6 +72,13 @@ public class ProductionPlanController {
             return ApiResponse.ok(empty);
         }
         return ApiResponse.ok(toView(plan));
+    }
+
+    /** 排产编制自动带入：前一日未完工且当日计划未更新机台的工单行 */
+    @GetMapping("/carry-over")
+    public ApiResponse<List<PlanItem>> carryOver(@RequestParam(required = false) String date) {
+        LocalDate d = (date == null || date.isBlank()) ? com.zhisu.prod.common.BusinessDate.todayDate() : LocalDate.parse(date);
+        return ApiResponse.ok(carryForwardService.buildCarryOverPlanItems(d));
     }
 
     @GetMapping("/list")

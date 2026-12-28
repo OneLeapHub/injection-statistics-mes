@@ -51,6 +51,29 @@ function DesktopLayout() {
   const isManager = hasRole('MANAGER');
   const isViewer = hasRole('VIEWER');
   const isSales = hasRole('SALES');
+  const dashboardItem = { key: '/dashboard', icon: <DashboardOutlined />, label: '工作台' };
+  const reportItem = canStat
+    ? {
+        key: 'report-group',
+        icon: <BarChartOutlined />,
+        label: '生产报表',
+        onTitleClick: async () => {
+          if (location.pathname === '/reports') return;
+          if (await confirmNavigation()) navigate('/reports');
+        },
+        children: [
+          { key: '/worklogs', icon: <FormOutlined />, label: '报工记录' },
+          ...(hasRole('STAT') ? [
+            { key: '/injection-reports', icon: <FileTextOutlined />, label: '注塑车间工作明细' },
+          ] : []),
+        ],
+      }
+    : { key: '/reports', icon: <BarChartOutlined />, label: '生产报表' };
+  const planItem = { key: '/plans', icon: <ScheduleOutlined />, label: '生产计划' };
+  const planningItems = hasRole('SUPERVISOR', 'ADMIN')
+    ? [{ key: '/planning', icon: <ProjectOutlined />, label: '排产编制' }]
+    : [];
+  const archiveItem = { key: '/archives', icon: <DatabaseOutlined />, label: '基础档案' };
   const menuItems: any[] = isSales ? [
     { key: '/reports', icon: <BarChartOutlined />, label: '生产报表' },
   ] : isEmployee ? [
@@ -59,25 +82,16 @@ function DesktopLayout() {
     { key: '/injection-reports', icon: <FileTextOutlined />, label: '注塑报工管理' },
   ] : isViewer ? [
     { key: '/injection-reports', icon: <FileTextOutlined />, label: '注塑车间工作明细' },
+  ] : hasRole('SUPERVISOR') ? [
+    // 车间主管端菜单顺序：生产计划 → 排产编制 → 生产报表 → 基础档案
+    dashboardItem,
+    planItem,
+    ...planningItems,
+    reportItem,
+    archiveItem,
   ] : [
-    { key: '/dashboard', icon: <DashboardOutlined />, label: '工作台' },
-    canStat
-      ? {
-          key: 'report-group',
-          icon: <BarChartOutlined />,
-          label: '生产报表',
-          onTitleClick: async () => {
-            if (location.pathname === '/reports') return;
-            if (await confirmNavigation()) navigate('/reports');
-          },
-          children: [
-            { key: '/worklogs', icon: <FormOutlined />, label: '报工记录' },
-            ...(hasRole('STAT') ? [
-              { key: '/injection-reports', icon: <FileTextOutlined />, label: '注塑车间工作明细' },
-            ] : []),
-          ],
-        }
-      : { key: '/reports', icon: <BarChartOutlined />, label: '生产报表' },
+    dashboardItem,
+    reportItem,
     ...(canStat ? [
       { key: '/attendance', icon: <CalendarOutlined />, label: '考勤管理' },
       { key: '/orders', icon: <ProfileOutlined />, label: '工单管理' },
@@ -85,11 +99,9 @@ function DesktopLayout() {
     ...(hasRole('ADMIN') ? [
       { key: '/injection-reports', icon: <FileTextOutlined />, label: '注塑报工管理' },
     ] : []),
-    { key: '/plans', icon: <ScheduleOutlined />, label: '生产计划' },
-    ...(hasRole('SUPERVISOR', 'ADMIN') ? [
-      { key: '/planning', icon: <ProjectOutlined />, label: '排产编制' },
-    ] : []),
-    { key: '/archives', icon: <DatabaseOutlined />, label: '基础档案' },
+    planItem,
+    ...planningItems,
+    archiveItem,
     ...(hasRole('ADMIN') ? [
       { type: 'divider' as const },
       { key: '/admin', icon: <SettingOutlined />, label: '系统管理' },

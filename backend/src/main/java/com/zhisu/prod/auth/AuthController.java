@@ -31,8 +31,8 @@ public class AuthController {
     @Value("${app.hub.base-url:http://8.136.125.31:3100}")
     private String hubBaseUrl;
 
-    /** 飞书登录主入口开关：集成中心飞书 OAuth 已就绪，默认开启；需要临时关闭走账密兜底时设 FEISHU_LOGIN_ENABLED=false */
-    @Value("${app.auth.feishu-login-enabled:${FEISHU_LOGIN_ENABLED:true}}")
+    /** 飞书登录主入口开关：凭据到位后设 FEISHU_LOGIN_ENABLED=true 开启；默认关闭，当前使用账号密码兜底登录 */
+    @Value("${app.auth.feishu-login-enabled:${FEISHU_LOGIN_ENABLED:false}}")
     private boolean feishuLoginEnabled;
 
     @Data

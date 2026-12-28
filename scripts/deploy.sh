@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+# 集成中心标准部署脚本（部署机执行，手动重跑同样走本脚本；deploy-report 幂等）
+# 用法：bash scripts/deploy.sh env=sandbox --commit <sha> [--branch <部署分支>]
+#      env=sandbox 未传 --commit 时跟随部署分支 HEAD；env=prod 必须传 --commit 锁定 commit
+# 环境变量 / 仓库根 .env：HUB_BASE、HUB_CLIENT_ID、HUB_CLIENT_SECRET（脚本只读取用于回调，不会输出）
+set -u
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$ROOT" || exit 1
+
+ENV_NAME="sandbox"
+COMMIT_ARG=""
+BRANCH_ARG=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    env=*) ENV_NAME="${1#env=}" ;;
+    --env) shift; ENV_NAME="${1:-}" ;;
+    --env=*) ENV_NAME="${1#--env=}" ;;
+    --commit) shift; COMMIT_ARG="${1:-}" ;;
+    --commit=*) COMMIT_ARG="${1#--commit=}" ;;
+    --branch) shift; BRANCH_ARG="${1:-}" ;;
+    --branch=*) BRANCH_ARG="${1#--branch=}" ;;
+    sandbox|prod) ENV_NAME="$1" ;;
+    *) echo "[deploy] 忽略未知参数：$1" >&2 ;;
+  esac
+  shift
+done
+
+case "$ENV_NAME" in
+  sandbox|prod) ;;
+  *) echo "[deploy] 不支持的 env：$ENV_NAME（只支持 sandbox / prod）" >&2; exit 1 ;;
+esac
+
+# 读取配置：优先当前进程环境变量，其次仓库根目录 .env（不打印任何 secret）
+env_get() {
+  local key="$1" def="${2:-}" val
+  val="${!key:-}"
+  if [ -z "$val" ] && [ -f "$ROOT/.env" ]; then
+    val="$(grep -E "^[[:space:]]*${key}=" "$ROOT/.env" | tail -n 1 | cut -d= -f2- | tr -d '\r')"
+    val="$(printf '%s' "$val" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//")"
+  fi
+  if [ -z "$val" ]; then val="$def"; fi
+  printf '%s' "$val"
+}
+
+SYSTEM_ID="injection-statistics-mes"
+HUB_BASE="$(env_get HUB_BASE http://8.136.125.31:3100)"
+HUB_CLIENT_ID="$(env_get HUB_CLIENT_ID "$SYSTEM_ID")"
+HUB_CLIENT_SECRET="$(env_get HUB_CLIENT_SECRET "")"
+DEPLOY_BRANCH="$(env_get DEPLOY_BRANCH main)"
+BRANCH="${BRANCH_ARG:-$DEPLOY_BRANCH}"
+export HUB_BASE HUB_CLIENT_ID HUB_CLIENT_SECRET
+
+# 容器名/项目名：sandbox=injection-statistics-mes，prod=injection-statistics-mes-prod
+if [ "$ENV_NAME" = "prod" ]; then
+  APP_CONTAINER_NAME="injection-statistics-mes-prod"
+else
+  APP_CONTAINER_NAME="injection-statistics-mes"
+fi
+export APP_CONTAINER_NAME
+export COMPOSE_PROJECT_NAME="$APP_CONTAINER_NAME"
+
+COMMIT_FULL="${COMMIT_ARG:-}"
+CONTRACT_VERSION=""
+
+api_token() {
+  local resp
+  resp="$(curl -sS -m 20 -X POST "$HUB_BASE/api/v1/integrations/token" \
+    -H 'Content-Type: application/json' \
+    --data-binary "$(BODY_ID="$HUB_CLIENT_ID" BODY_SECRET="$HUB_CLIENT_SECRET" node -e 'process.stdout.write(JSON.stringify({client_id:process.env.BODY_ID,client_secret:process.env.BODY_SECRET}))')" 2>/dev/null || true)"
+  printf '%s' "$resp" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);process.stdout.write(String(j.access_token||(j.data&&j.data.access_token)||""))}catch(e){}})'
+}
+
+send_report() {
+  local result="$1" step="${2:-}" log="${3:-}" token body http
+  token="$(api_token)"
+  if [ -z "$token" ]; then
+    echo "[deploy] 无法换取服务令牌，deploy-report 未发送" >&2
+    return 1
+  fi
+  body="$(REPORT_COMMIT="$COMMIT_FULL" REPORT_ENV="$ENV_NAME" REPORT_CV="$CONTRACT_VERSION" REPORT_RESULT="$result" REPORT_STEP="$step" REPORT_LOG="$log" node -e '
+    const p = {
+      commit: process.env.REPORT_COMMIT || "",
+      env: process.env.REPORT_ENV || "sandbox",
+      contractVersion: process.env.REPORT_CV || "",
+      result: process.env.REPORT_RESULT
+    };
+    if (p.result === "failed") {
+      p.step = process.env.REPORT_STEP || "";
+      p.log = (process.env.REPORT_LOG || "").slice(-1500);
+    }
+    process.stdout.write(JSON.stringify(p));
+  ')"
+  http="$(curl -sS -m 20 -o /tmp/deploy-report.out -w '%{http_code}' -X POST \
+    "$HUB_BASE/api/v1/integrations/$SYSTEM_ID/deploy-report" \
+    -H "x-service-token: $token" \
+    -H 'Content-Type: application/json' \
+    --data-binary "$body" 2>/dev/null || echo 000)"
+  echo "[deploy] deploy-report result=$result HTTP $http $(head -c 300 /tmp/deploy-report.out 2>/dev/null || true)"
+  case "$http" in 2*) return 0 ;; *) return 1 ;; esac
+}
+
+fail() {
+  local step="$1"; shift
+  local msg="$*"
+  echo "[deploy] 失败于步骤 $step：$msg" >&2
+  send_report failed "$step" "$msg" || true
+  exit 1
+}
+
+run_step() {
+  local step="$1"; shift
+  echo "[deploy] >>> $step"
+  local out rc
+  out="$("$@" 2>&1)"
+  rc=$?
+  if [ $rc -ne 0 ]; then
+    printf '%s\n' "$out" | tail -n 30 >&2
+    fail "$step" "$out"
+  fi
+  printf '%s\n' "$out" | tail -n 30
+}
+
+echo "[deploy] env=$ENV_NAME branch=$BRANCH commit=${COMMIT_ARG:-<branch-head>} container=$APP_CONTAINER_NAME"
+
+# 1. git fetch + reset --hard 到目标 commit（沙箱默认跟分支 HEAD；prod 传锁定 commit）
+if [ "$ENV_NAME" = "prod" ] && [ -z "$COMMIT_ARG" ]; then
+  fail git "prod 部署必须传 --commit <sha> 锁定 commit"
+fi
+run_step git-fetch git fetch origin "$BRANCH"
+if [ -n "$COMMIT_ARG" ]; then
+  if ! git cat-file -e "${COMMIT_ARG}^{commit}" 2>/dev/null; then
+    git fetch origin "$COMMIT_ARG" >/dev/null 2>&1 || true
+  fi
+  if ! git cat-file -e "${COMMIT_ARG}^{commit}" 2>/dev/null; then
+    fail git-reset "目标 commit 不存在：$COMMIT_ARG"
+  fi
+  run_step git-reset git reset --hard "$COMMIT_ARG"
+else
+  run_step git-reset git reset --hard "origin/$BRANCH"
+fi
+COMMIT_FULL="$(git rev-parse HEAD 2>/dev/null || true)"
+[ -n "$COMMIT_FULL" ] || fail git "读不到当前 commit"
+echo "[deploy] commit=$COMMIT_FULL"
+
+# 2. 契约锚点自检：落后或语义失效则 exit 1，不部署
+run_step check:hub npm run check:hub
+CONTRACT_VERSION="$(node -p "require('./contracts/package.json').contractVersion" 2>/dev/null || true)"
+[ -n "$CONTRACT_VERSION" ] || fail check:hub "读不到 contracts/package.json 的 contractVersion"
+
+# 3. 构建（后端镜像由 backend/Dockerfile 多阶段打包 jar；前端静态包已随仓库提交）
+run_step build npm run build
+
+# 4. 启动（无 ports:，应用容器监听 3000 并接入 hub-edge 供 Caddy 反代）
+run_step up docker compose up -d --build
+docker compose ps 2>&1 | tail -n 20 || true
+
+# 5. 回调 deploy-report（成功）
+if ! send_report success; then
+  echo "[deploy] 部署已启动，但 deploy-report 回调失败（可重跑同一脚本，回调幂等）" >&2
+  exit 1
+fi
+echo "[deploy] 完成：commit=$COMMIT_FULL contract=$CONTRACT_VERSION env=$ENV_NAME container=$APP_CONTAINER_NAME"

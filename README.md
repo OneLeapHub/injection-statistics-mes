@@ -100,22 +100,18 @@ npm run dev
 | `liumeiling` | `123456` | 刘美玲 | 车间统计 STAT |
 | `admin` | `123456` | 系统管理员 | ADMIN |
 
-## Docker Compose + Nginx 部署（Linux）
+## Docker Compose 部署（集成中心平台规范）
 
-```bash
-cp .env.example .env
-vi .env                      # 修改 MySQL、JWT、飞书/钉钉/金蝶配置
-sh deploy/init-certs.sh      # 生成自签名证书，生产替换为正式证书
-docker compose up -d --build
-curl -k https://localhost/healthz
-```
+应用容器由 Spring Boot 直接托管前端静态资源，容器内固定监听 `3000`；`docker-compose.yml` 不声明 `ports:`，应用容器接入外部网络 `hub-edge`，由 Caddy 按容器名反代：沙箱容器名 `injection-statistics-mes`，生产容器名 `injection-statistics-mes-prod`。MySQL 与备份为内部伴生容器，不暴露端口。
 
-- 访问 `https://服务器IP`；Nginx 托管前端并代理 `/api/`、`/healthz`、`/actuator/`、`/swagger-ui/`。
-- 集成中心沙箱：代码推送到 `main` 分支后，由集成中心通过 webhook 自动部署，无需手动执行上述命令。
-- `backup` 容器立即备份一次并每 24 小时执行 `mysqldump` 到 `deploy/backups/`，自动删除 30 天前备份。
-- 异机拷贝在宿主机配置 crontab（需 SSH 免密）：
-  `30 3 * * * cd /opt/zhisu && BACKUP_REMOTE=backup@192.168.1.20:/data/backups/zhisu/ sh deploy/backup-copy-remote.sh`
+- 集成中心沙箱：push 到 `main` 分支触发 webhook，部署机自动执行 `scripts/deploy.sh env=sandbox --commit <sha>`（拉代码 → `npm run check:hub` → `npm run build` → `docker compose up -d --build` → 回调 `deploy-report`）。
+- 生产：由平台上线令/常规迭代调度部署机执行 `scripts/deploy.sh env=prod --commit <锁定 sha>`。
+- 手动重跑：`bash scripts/deploy.sh env=sandbox --commit <sha>`（同一脚本，`deploy-report` 幂等）；契约锚点落后时 `check:hub` 会 exit 1 阻止部署。
+- 本地开发仍可用 `start-all.cmd` / `start-backend.cmd` / `start-frontend.cmd`（8080 / 5173）。
+- `backup` 容器立即备份一次并每 24 小时执行 `mysqldump` 到 `deploy/backups/`，自动删除 30 天前备份；异机拷贝在宿主机配置 crontab（需 SSH 免密）：
+  `30 3 * * * cd /opt/hub-deploy/apps/injection-statistics-mes && BACKUP_REMOTE=backup@192.168.1.20:/data/backups/zhisu/ sh deploy/backup-copy-remote.sh`
 - 恢复：`gunzip -c deploy/backups/zhisu_prod_YYYYMMDD_HHMMSS.sql.gz | mysql -h127.0.0.1 -uroot -p`
+- 旧版 `deploy/deploy-machine.sh`、`deploy/nginx/` 已停用，仅保留作历史参考。
 
 ## 接口契约要点（`/api/v1`）
 
@@ -139,7 +135,9 @@ curl -k https://localhost/healthz
 | 金蝶工单同步 | 每天 02:10 | `sync_work_orders` |
 | 飞书考勤同步 | 每天 02:30 | `sync_attendance_feishu` |
 
-外部凭证通过 `.env` / 环境变量注入；未配置飞书应用时，飞书登录按钮走本地兜底账号。
+外部凭证通过 `.env` / 环境变量注入。
+
+登录入口：飞书登录为主入口，由 `FEISHU_LOGIN_ENABLED` 控制，默认 `false`（当前使用账号密码兜底登录，登录页飞书按钮显示「待接入」）；飞书凭据到位后在 `.env` / 部署机环境变量设 `FEISHU_LOGIN_ENABLED=true`，未登录将自动跳转集成中心走飞书授权并由一次性票据进入，`/login?local=1` 仍可账密兜底。飞书 App ID/Secret 配在集成中心，本系统只需 `HUB_BASE`、`HUB_CLIENT_ID`、`HUB_CLIENT_SECRET`。
 
 ## 说明
 

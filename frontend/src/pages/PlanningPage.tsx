@@ -43,6 +43,20 @@ const compareDate = (a?: string | null, b?: string | null) => {
   return dayjs(a).valueOf() - dayjs(b).valueOf();
 };
 
+const carryKeyOf = (it: { machine?: string; name?: string; material?: string }) =>
+  `${(it.machine || '').trim()}|${(it.name || '').trim()}|${(it.material || '').trim()}`;
+
+/** 把前日未完工带入行并入草稿：草稿里已出现该机台或同一机台产品的行不重复加入 */
+const mergeCarriedItems = (base: PlanItem[], carried: PlanItem[]) => {
+  if (!carried.length) return { items: base, added: 0 };
+  const machines = new Set(base.map((i) => (i.machine || '').trim()).filter((m) => m && m !== '未分配'));
+  const keys = new Set(base.map(carryKeyOf));
+  const rowIds = new Set(base.map((i) => i.rowId));
+  const extra = carried.filter((c) => !machines.has((c.machine || '').trim())
+    && !keys.has(carryKeyOf(c)) && !rowIds.has(c.rowId));
+  return { items: extra.length ? [...base, ...extra] : base, added: extra.length };
+};
+
 export default function PlanningPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -51,6 +65,7 @@ export default function PlanningPage() {
   const [planNo, setPlanNo] = useState('');
   const [revokedNo, setRevokedNo] = useState('');
   const [draft, setDraft] = useState<PlanItem[]>([]);
+  const [carriedCount, setCarriedCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -79,27 +94,35 @@ export default function PlanningPage() {
     setPendingChanges([]);
     setLoading(true);
     try {
-      const [wos, plan] = await Promise.all([
+      const [wos, plan, carried] = await Promise.all([
         api.get<PlanWo[]>('/plan-work-orders'),
         api.get<ProductionPlan>('/production-plans', { params: { date: d } }),
+        api.get<PlanItem[]>('/production-plans/carry-over', { params: { date: d } }).catch(() => [] as PlanItem[]),
       ]);
       setPlanWos(wos || []);
       const publishedItems = plan?.items || [];
+      const carriedItems = carried || [];
       if (publishedItems.length > 0) {
         clearRevokedDraft(d);
         setPlanNo(plan?.planNo || '');
         setRevokedNo('');
-        setDraft(publishedItems.map((it) => ({ ...it, planStatus: '草稿' })));
+        const merged = mergeCarriedItems(publishedItems.map((it) => ({ ...it, planStatus: '草稿' as const })), carriedItems);
+        setDraft(merged.items);
+        setCarriedCount(merged.added);
       } else {
         const revoked = readRevokedDraft(d);
         if (revoked && revoked.items.length > 0) {
           setPlanNo('');
           setRevokedNo(revoked.planNo || '');
-          setDraft(revoked.items.map((it) => ({ ...it, planStatus: '草稿' })));
+          const merged = mergeCarriedItems(revoked.items.map((it) => ({ ...it, planStatus: '草稿' as const })), carriedItems);
+          setDraft(merged.items);
+          setCarriedCount(merged.added);
         } else {
           setPlanNo('');
           setRevokedNo('');
-          setDraft([]);
+          const merged = mergeCarriedItems([], carriedItems);
+          setDraft(merged.items);
+          setCarriedCount(merged.added);
         }
       }
     } finally {
@@ -425,10 +448,11 @@ export default function PlanningPage() {
                 用于编排、调整待发布的生产计划草稿 · 支持调整计划日期、机台分配与备注
                 {planNo && <Tag color="blue" style={{ marginLeft: 8 }}>基于已发布计划 {planNo} 修改，重新发布将覆盖</Tag>}
                 {!planNo && revokedNo && <Tag color="orange" style={{ marginLeft: 8 }}>已撤销计划 {revokedNo}，已退回草稿，可调整后重新发布</Tag>}
+                {carriedCount > 0 && <Tag color="cyan" style={{ marginLeft: 8 }}>已自动带入前日未完工机台行 {carriedCount} 条</Tag>}
               </div>
             </div>
             <Space wrap>
-              <Popconfirm title="重置当前草稿？" description="不影响已发布计划，重置后可重新编排" onConfirm={() => { setDraft([]); setRevokedNo(''); clearRevokedDraft(date); message.success('草稿已重置'); }}>
+              <Popconfirm title="重置当前草稿？" description="不影响已发布计划，重置后可重新编排" onConfirm={() => { setDraft([]); setRevokedNo(''); setCarriedCount(0); clearRevokedDraft(date); message.success('草稿已重置'); }}>
                 <Button icon={<ReloadOutlined />} disabled={!draft.length}>重置</Button>
               </Popconfirm>
               <Button type="primary" icon={<SendOutlined />} onClick={publish} loading={publishing}>发布计划</Button>
@@ -567,7 +591,12 @@ export default function PlanningPage() {
               },
               {
                 title: '产品名称', dataIndex: 'name', width: 210,
-                render: (v: string, r: PlanItem) => (r.woNo ? <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v || '—'}</span> : <Tag color="orange">机台状态登记</Tag>),
+                render: (v: string, r: PlanItem) => r.woNo ? (
+                  <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>
+                    {v || '—'}
+                    {String(r.rowId || '').startsWith('carry_') && <Tag color="cyan" style={{ marginLeft: 6 }}>前日带入</Tag>}
+                  </span>
+                ) : <Tag color="orange">机台状态登记</Tag>,
               },
               { title: '物料', dataIndex: 'material', width: 150, render: (v) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.6 }}>{v || '—'}</span> },
               {
@@ -616,6 +645,11 @@ export default function PlanningPage() {
                 请在上方「可排产工单」中点击品名或「加入草稿」加入本日草稿；<br />
                 也可先登记机台状态，或切换其他计划日期。
               </div>
+            </div>
+          )}
+          {carriedCount > 0 && (
+            <div style={{ marginTop: 8, color: '#0e7490', fontSize: 12 }}>
+              提示：前一日生产报表中工单未完工、且当日生产计划尚未更新该机台的行已自动带入草稿（数量为未完工剩余数量），可调整机台/数量/移除；发布计划后生效，之后每日继续带入，直至工单完工或生产计划更新该机台。
             </div>
           )}
           {planNo && (

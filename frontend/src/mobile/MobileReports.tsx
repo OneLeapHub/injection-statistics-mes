@@ -80,6 +80,7 @@ export default function MobileReports() {
       const pd = plan.date || plan.planDate || '';
       if (pd < monthStart || pd > date) continue;
       for (const it of plan.items || []) {
+        if (String((it as any).rowId || '').startsWith('carry_')) continue;
         const key = `${it.name}|${it.material || ''}`;
         const cur = groups.get(key) || { planQty: 0, changeQty: 0 };
         cur.planQty += num(it.reqQty);

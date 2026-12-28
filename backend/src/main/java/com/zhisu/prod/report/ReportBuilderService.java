@@ -41,6 +41,7 @@ public class ReportBuilderService {
     private final ObjectMapper objectMapper;
     private final WorkOrderMapper workOrderMapper;
     private final PlanWorkOrderSyncService planWorkOrderSyncService;
+    private final CarryForwardService carryForwardService;
 
     /**
      * 定时任务调用：自动补齐昨天、今天已发布计划对应的生产报表草稿。
@@ -145,6 +146,12 @@ public class ReportBuilderService {
             String shift = old != null && !text(old, "shift").isBlank() ? text(old, "shift")
                     : (prev != null && !text(prev, "shift").isBlank() ? text(prev, "shift") : "白班");
             row.put("shift", shift);
+            // 产品累计数量人工编辑值：刷新草稿时沿用已有行，其次继承前一天
+            if (old != null && old.hasNonNull("productCumQty")) {
+                row.set("productCumQty", old.get("productCumQty"));
+            } else if (prev != null && prev.hasNonNull("productCumQty")) {
+                row.set("productCumQty", prev.get("productCumQty"));
+            }
 
             // 累积下单列表 + 已完成下单键，从上一天/旧版本继承
             ArrayNode orders = objectMapper.createArrayNode();
@@ -174,7 +181,19 @@ public class ReportBuilderService {
             double orderQty = item.getReqQty() != null && item.getReqQty().doubleValue() > 0
                     ? item.getReqQty().doubleValue()
                     : (item.getQty() == null ? 0 : item.getQty().doubleValue());
-            if (orderQty > 0 && !completedKeys.contains(orderKey) && !seenKeys.contains(orderKey)) {
+            // 前日带入继续排产的同一工单（工单号+产品+物料一致）仍在下单列表中时，不重复追加下单
+            boolean activeSameWo = false;
+            String itemWoNo = safe(item.getWoNo()).trim();
+            String itemMaterial = safe(item.getMaterial()).trim();
+            for (JsonNode o : orders) {
+                if (itemWoNo.equals(text(o, "woNo").trim())
+                        && product.equals(text(o, "name").trim())
+                        && itemMaterial.equals(text(o, "material").trim())) {
+                    activeSameWo = true;
+                    break;
+                }
+            }
+            if (orderQty > 0 && !activeSameWo && !completedKeys.contains(orderKey) && !seenKeys.contains(orderKey)) {
                 ObjectNode o = objectMapper.createObjectNode();
                 o.put("key", orderKey);
                 o.put("date", orderDay.format(DateTimeFormatter.ofPattern("MM/dd")));
@@ -193,6 +212,36 @@ public class ReportBuilderService {
             for (String k : completedKeys) ck.add(k);
             row.set("completedKeys", ck);
             row.put("completedQty", completedQty);
+            rebalanceRow(date, row);
+            rows.add(row);
+        }
+
+        // 前一日未完工且当日生产计划未更新该机台的机台产品行，自动带入当日生产报表并继续向后延续
+        for (ObjectNode carried : carryForwardService.findCarryForwardRows(date)) {
+            String key = rowKey(text(carried, "machine"), text(carried, "product"));
+            if (usedIds.contains("key:" + key)) continue;
+            ObjectNode old = existingByKey.get(key) != null && existingByKey.get(key).isObject()
+                    ? (ObjectNode) existingByKey.get(key) : null;
+            ObjectNode row;
+            if (old != null) {
+                // 当日已有草稿行（人工维护过日产量/产品累计等），沿用当日行
+                row = old.deepCopy();
+            } else {
+                row = carried;
+                ObjectNode daily = buildDaily(date, row);
+                row.set("daily", daily);
+                int dayNo = date.getDayOfMonth();
+                double todayVal = daily.hasNonNull(String.valueOf(dayNo)) && daily.get(String.valueOf(dayNo)).isNumber()
+                        ? daily.get(String.valueOf(dayNo)).asDouble() : 0;
+                row.put("today", todayVal);
+            }
+            String id = text(row, "id");
+            if (id.isBlank() || usedIds.contains(id)) {
+                id = "rep_carry_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+                row.put("id", id);
+            }
+            usedIds.add(id);
+            usedIds.add("key:" + key);
             rebalanceRow(date, row);
             rows.add(row);
         }

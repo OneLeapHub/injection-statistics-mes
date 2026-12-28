@@ -112,6 +112,8 @@ export interface ReportRow {
   today: number;
   shift: string;
   daily: Record<string, number | null>;
+  /** 产品累计数量（人工编辑后的值；为空时按日产量合计自动计算） */
+  productCumQty?: number | null;
 }
 
 export interface CurrentReport {

@@ -10,7 +10,7 @@ interface SegConfig {
   key: string;
   label: string;
   nameField: string;
-  columns: { title: string; dataIndex: string; width?: number; align?: 'left' | 'right' | 'center'; render?: (v: any) => React.ReactNode }[];
+  columns: { title: string; dataIndex: string; width?: number; align?: 'left' | 'right' | 'center'; ellipsis?: boolean; render?: (v: any, record?: any) => React.ReactNode }[];
 }
 
 const statusRender = (v: any) => {
@@ -23,13 +23,19 @@ const SEGMENTS: SegConfig[] = [
   {
     key: 'person', label: '人员档案', nameField: 'name',
     columns: [
-      { title: '工号', dataIndex: 'id', width: 92 },
-      { title: '姓名', dataIndex: 'name', width: 92 },
-      { title: '岗位', dataIndex: 'position', width: 110 },
-      { title: '车间', dataIndex: 'workshop', width: 100 },
-      { title: '班组', dataIndex: 'team', width: 90 },
-      { title: '班次', dataIndex: 'shift', width: 90 },
-      { title: '休息制度', dataIndex: 'rest', width: 120 },
+      {
+        title: '工号', dataIndex: 'id', width: 150, ellipsis: true,
+        render: (v: any, r: any) => {
+          const text = r?.employeeNo || v;
+          return <span title={String(text || '')} style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{text || '—'}</span>;
+        },
+      },
+      { title: '姓名', dataIndex: 'name', width: 96, ellipsis: true },
+      { title: '岗位', dataIndex: 'position', width: 120, ellipsis: true },
+      { title: '车间', dataIndex: 'workshop', width: 100, ellipsis: true },
+      { title: '班组', dataIndex: 'team', width: 90, ellipsis: true },
+      { title: '班次', dataIndex: 'shift', width: 90, ellipsis: true },
+      { title: '休息制度', dataIndex: 'rest', width: 120, ellipsis: true },
       { title: '状态', dataIndex: 'status', width: 80, render: statusRender },
       { title: '更新时间', dataIndex: 'updatedAt', width: 140, render: (v) => fmtDateTime(v) },
     ],
@@ -127,7 +133,7 @@ export default function ArchivesPage() {
           <h1 className="page-title">基础档案</h1>
           <div className="page-sub">
             {seg === 'person'
-              ? '人员档案由集成中心从飞书同步（集成中心每日 24:00 同步飞书成员，本系统每日 02:00 自动拉取，也可点「同步档案」立即拉取）'
+              ? '人员档案只同步注塑车间飞书通讯录账号（注塑一部、注塑二部），可点「同步档案」立即拉取并清理非注塑人员'
               : '人员、包装、产品、设备主数据集中查询与同步，保留字段变更记录'}
           </div>
         </div>
@@ -159,7 +165,7 @@ export default function ArchivesPage() {
           dataSource={rows}
           pagination={{ pageSize: 12, size: 'small', showSizeChanger: false }}
           locale={{ emptyText: <Empty description="暂无档案数据" /> }}
-          scroll={{ x: 1050 }}
+          scroll={{ x: 1120 }}
           columns={[
             ...config.columns,
             {

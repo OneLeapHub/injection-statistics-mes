@@ -35,7 +35,7 @@ export default function MobileShell() {
   const [syncing, setSyncing] = useState(false);
   const [draftCount, setDraftCount] = useState(0);
   const [showBoot, setShowBoot] = useState(() => {
-    try { return !sessionStorage.getItem('zhisu_m_boot'); } catch { return true; }
+    try { return !sessionStorage.getItem('injection_statistics_mes_m_boot'); } catch { return true; }
   });
   const [bootProgress, setBootProgress] = useState(0);
   const [bootReady, setBootReady] = useState(false);
@@ -47,8 +47,8 @@ export default function MobileShell() {
 
   useEffect(() => {
     const onDraft = (e: Event) => setDraftCount(Number((e as CustomEvent).detail) || 0);
-    window.addEventListener('zhisu:draft-count', onDraft);
-    return () => window.removeEventListener('zhisu:draft-count', onDraft);
+    window.addEventListener('injection-statistics-mes:draft-count', onDraft);
+    return () => window.removeEventListener('injection-statistics-mes:draft-count', onDraft);
   }, []);
 
   useEffect(() => {
@@ -68,7 +68,7 @@ export default function MobileShell() {
   const enterApp = () => {
     setBootLeaving(true);
     window.setTimeout(() => {
-      try { sessionStorage.setItem('zhisu_m_boot', '1'); } catch { /* ignore */ }
+      try { sessionStorage.setItem('injection_statistics_mes_m_boot', '1'); } catch { /* ignore */ }
       setShowBoot(false);
     }, 480);
   };
@@ -175,7 +175,7 @@ export default function MobileShell() {
         const res = await api.post<any>('/kingdee/work-orders/sync', {}, { timeout: 300000 });
         message.success(res?.message || `工单同步完成，共 ${res?.totalCount ?? 0} 条`);
       }
-      window.dispatchEvent(new CustomEvent('zhisu:refresh'));
+      window.dispatchEvent(new CustomEvent('injection-statistics-mes:refresh'));
     } catch {
       // 错误提示由请求拦截器处理
     } finally {
@@ -199,8 +199,8 @@ export default function MobileShell() {
                 <circle cx="50" cy="55" r="3.4" fill="#7c5cff" />
               </svg>
             </div>
-            <div className="m-boot-kicker">智塑云 · 注塑车间数字化</div>
-            <h1 className="m-boot-title">智塑云</h1>
+            <div className="m-boot-kicker">注塑车间生产管理 · 数字化</div>
+            <h1 className="m-boot-title">注塑 MES</h1>
             <div className="m-boot-divider"><i /><span>◆</span><i /></div>
             <div className="m-boot-sub">轻盈 · 清晰 · 协同</div>
             <div className="m-boot-slogan">让每一台机 · 每一张单 · 都清清楚楚</div>

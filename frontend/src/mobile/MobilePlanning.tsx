@@ -95,12 +95,12 @@ export default function MobilePlanning() {
       if (navDate) navigate(location.pathname, { replace: true, state: null });
     }).catch(() => load(navDate || date));
     const onRefresh = () => { load(dateRef.current); };
-    window.addEventListener('zhisu:refresh', onRefresh);
-    return () => window.removeEventListener('zhisu:refresh', onRefresh);
+    window.addEventListener('injection-statistics-mes:refresh', onRefresh);
+    return () => window.removeEventListener('injection-statistics-mes:refresh', onRefresh);
   }, []);
 
   useEffect(() => {
-    window.dispatchEvent(new CustomEvent('zhisu:draft-count', { detail: draft.length }));
+    window.dispatchEvent(new CustomEvent('injection-statistics-mes:draft-count', { detail: draft.length }));
   }, [draft.length]);
 
   useEffect(() => {
@@ -747,5 +747,5 @@ export default function MobilePlanning() {
 }
 
 function dispatchDraftCount(detail: number) {
-  window.dispatchEvent(new CustomEvent('zhisu:draft-count', { detail }));
+  window.dispatchEvent(new CustomEvent('injection-statistics-mes:draft-count', { detail }));
 }

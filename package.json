@@ -1,8 +1,8 @@
 {
-  "name": "zhisu-prod",
+  "name": "injection-statistics-mes",
   "version": "1.0.0",
   "private": true,
-  "description": "注塑车间生产管理系统（zhisu-prod）",
+  "description": "注塑车间生产管理系统（injection-statistics-mes）",
   "scripts": {
     "check:hub": "node scripts/check-hub.mjs",
     "build": "docker compose build backend",

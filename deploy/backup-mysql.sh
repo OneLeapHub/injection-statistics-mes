@@ -1,5 +1,5 @@
 #!/bin/sh
-# 每天使用 mysqldump 备份 zhisu_prod，保留 30 天
+# 每天使用 mysqldump 备份 injection_statistics_mes，保留 30 天
 set -eu
 
 STAMP="$(date +%Y%m%d_%H%M%S)"
@@ -12,14 +12,14 @@ echo "[$(date '+%F %T')] 开始备份 ${MYSQL_DATABASE} -> ${OUT}"
 mysqldump \
   -h "${MYSQL_HOST:-mysql}" \
   -P "${MYSQL_PORT:-3306}" \
-  -u"${MYSQL_USERNAME:-zhisu}" \
-  -p"${MYSQL_PASSWORD:-Zhisu@2026}" \
+  -u"${MYSQL_USERNAME:-injection}" \
+  -p"${MYSQL_PASSWORD:-Injection@2026}" \
   --single-transaction \
   --routines \
   --triggers \
   --events \
   --default-character-set=utf8mb4 \
-  --databases "${MYSQL_DATABASE:-zhisu_prod}" \
+  --databases "${MYSQL_DATABASE:-injection_statistics_mes}" \
   | gzip -c > "${OUT}"
 
 find /backups -maxdepth 1 -type f -name '*.sql.gz' -mtime +"${RETENTION}" -delete

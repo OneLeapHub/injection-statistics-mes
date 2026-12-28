@@ -1,8 +1,8 @@
 import axios, { AxiosRequestConfig } from 'axios';
 import { message } from 'antd';
 
-export const TOKEN_KEY = 'zhisu_token';
-export const USER_KEY = 'zhisu_user';
+export const TOKEN_KEY = 'injection_statistics_mes_token';
+export const USER_KEY = 'injection_statistics_mes_user';
 
 const instance = axios.create({ baseURL: '/api/v1', timeout: 30000 });
 

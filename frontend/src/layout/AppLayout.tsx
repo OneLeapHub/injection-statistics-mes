@@ -127,7 +127,7 @@ function DesktopLayout() {
           <div style={{ width: 36, height: 36, borderRadius: 11, background: 'linear-gradient(135deg,#5b6cff,#9b5cff)', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 16, color: '#fff', boxShadow: '0 6px 14px rgba(99,102,241,.26)' }}>塑</div>
           {!collapsed && (
             <div>
-              <div style={{ fontSize: 17, fontWeight: 800, lineHeight: '21px', letterSpacing: .3 }}>智塑云</div>
+              <div style={{ fontSize: 17, fontWeight: 800, lineHeight: '21px', letterSpacing: .3 }}>注塑车间生产管理</div>
               <div style={{ fontSize: 11.5, color: '#8d97ae', letterSpacing: .2, marginTop: 1 }}>注塑车间生产管理</div>
             </div>
           )}
@@ -146,7 +146,7 @@ function DesktopLayout() {
           style={{ borderInlineEnd: 0, marginTop: 12, padding: '0 10px', background: 'transparent' }}
         />
         <div style={{ position: 'absolute', bottom: 14, left: 0, right: 0, textAlign: 'center', color: '#a5aec1', fontSize: 11 }}>
-          {collapsed ? 'v1.0.0' : '智塑云 v1.0.0'}
+          {collapsed ? 'v1.0.0' : '注塑车间生产管理 v1.0.0'}
         </div>
       </Sider>
       <Layout>

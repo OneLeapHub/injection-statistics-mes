@@ -147,8 +147,8 @@ export default function MobilePlans() {
       }).catch(() => load(date));
     };
     init();
-    window.addEventListener('zhisu:refresh', init);
-    return () => window.removeEventListener('zhisu:refresh', init);
+    window.addEventListener('injection-statistics-mes:refresh', init);
+    return () => window.removeEventListener('injection-statistics-mes:refresh', init);
   }, []);
 
   const items = plan?.items || [];

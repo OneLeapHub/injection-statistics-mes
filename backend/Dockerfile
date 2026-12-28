@@ -9,6 +9,6 @@ RUN ./mvnw -q -B -DskipTests package
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 ENV TZ=Asia/Shanghai JAVA_OPTS="-Xms512m -Xmx1024m"
-COPY --from=build /app/target/zhisu-prod-1.0.0.jar app.jar
+COPY --from=build /app/target/injection-statistics-mes-1.0.0.jar app.jar
 EXPOSE 8080
 ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]

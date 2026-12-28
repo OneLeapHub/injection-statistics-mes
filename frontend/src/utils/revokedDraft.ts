@@ -7,7 +7,7 @@ export interface RevokedDraft {
   items: PlanItem[];
 }
 
-const keyOf = (date: string) => `zhisu_revoked_draft_${date}`;
+const keyOf = (date: string) => `injection_statistics_mes_revoked_draft_${date}`;
 
 export function saveRevokedDraft(date: string, planNo: string, items: PlanItem[]) {
   try {

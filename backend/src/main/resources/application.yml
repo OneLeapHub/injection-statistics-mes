@@ -4,9 +4,9 @@ server:
 
 spring:
   application:
-    name: zhisu-prod
+    name: injection-statistics-mes
   datasource:
-    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:zhisu_prod}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false&createDatabaseIfNotExist=true
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:injection_statistics_mes}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false&createDatabaseIfNotExist=true
     username: ${MYSQL_USERNAME:root}
     password: ${MYSQL_PASSWORD:123456}
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -47,7 +47,7 @@ springdoc:
 
 app:
   jwt:
-    secret: ${APP_JWT_SECRET:zhisu-prod-2026-jwt-secret-key-please-change-in-production-32bytes}
+    secret: ${APP_JWT_SECRET:injection-statistics-mes-2026-jwt-secret-key-please-change-in-production-32bytes}
     expire-hours: 12
   business-date: ${APP_BUSINESS_DATE:2026-12-22}
   attendance-month: ${APP_ATTENDANCE_MONTH:2026-12}
@@ -81,4 +81,4 @@ app:
 
 logging:
   level:
-    com.zhisu.prod: INFO
+    com.injection.statistics.mes: INFO

@@ -12,7 +12,7 @@ import { useAuth } from '../auth';
 import { MACHINES } from '../utils/machines';
 
 const DEFAULT_MACHINES = MACHINES;
-const MACHINE_STORE_KEY = 'zhisu_employee_machines';
+const MACHINE_STORE_KEY = 'injection_statistics_mes_employee_machines';
 const OPERATION_METHODS = ['自动', '半自动', '手动'];
 const SHIFTS = ['白班', '夜班'];
 const WORKSHOPS = ['注塑车间', '包装车间', '装配车间'];

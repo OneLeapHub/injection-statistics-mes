@@ -8,10 +8,10 @@ services:
     container_name: ${APP_CONTAINER_NAME:-injection-statistics-mes}-mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-ZhisuRoot@2026}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-zhisu_prod}
-      MYSQL_USER: ${MYSQL_USERNAME:-zhisu}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-Zhisu@2026}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-InjectionRoot@2026}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-injection_statistics_mes}
+      MYSQL_USER: ${MYSQL_USERNAME:-injection}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-Injection@2026}
       TZ: Asia/Shanghai
     command:
       - --character-set-server=utf8mb4
@@ -35,10 +35,10 @@ services:
       SERVER_PORT: 3000
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-zhisu_prod}
-      MYSQL_USERNAME: ${MYSQL_USERNAME:-zhisu}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-Zhisu@2026}
-      APP_JWT_SECRET: ${APP_JWT_SECRET:-zhisu-prod-2026-jwt-secret-key-please-change-in-production-32bytes}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-injection_statistics_mes}
+      MYSQL_USERNAME: ${MYSQL_USERNAME:-injection}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-Injection@2026}
+      APP_JWT_SECRET: ${APP_JWT_SECRET:-injection-statistics-mes-2026-jwt-secret-key-please-change-in-production-32bytes}
       APP_BUSINESS_DATE: ${APP_BUSINESS_DATE:-2026-12-22}
       APP_ATTENDANCE_MONTH: ${APP_ATTENDANCE_MONTH:-2026-12}
       SYNC_ENABLED: ${SYNC_ENABLED:-true}
@@ -71,9 +71,9 @@ services:
     environment:
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-zhisu_prod}
-      MYSQL_USERNAME: ${MYSQL_USERNAME:-zhisu}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-Zhisu@2026}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-injection_statistics_mes}
+      MYSQL_USERNAME: ${MYSQL_USERNAME:-injection}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-Injection@2026}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
       TZ: Asia/Shanghai
     volumes:

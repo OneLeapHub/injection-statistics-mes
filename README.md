@@ -1,4 +1,4 @@
-# 智塑云 · 注塑车间生产管理系统
+# 注塑车间生产管理（injection-statistics-mes）
 
 面向注塑车间的生产计划、生产报表、计件考勤与工单协同平台，已按目标技术选型完整重构。
 
@@ -9,7 +9,7 @@
 | 前端 | React 18 + TypeScript + Ant Design 5 + Vite 6 + ECharts + Axios |
 | 后端 | Java 21 + Spring Boot 3.5 模块化单体 |
 | 持久层 | MyBatis-Plus + Flyway（自动建表迁移） |
-| 数据库 | MySQL 8+（`zhisu_prod`） |
+| 数据库 | MySQL 8+（`injection_statistics_mes`） |
 | 定时任务 | Spring Scheduler + ShedLock（数据库锁） |
 | 登录权限 | 飞书 OAuth 登录为主 + 本地账号密码兜底 + 角色权限（SUPERVISOR / STAT / ADMIN） |
 | 外部集成 | 飞书、钉钉、金蝶云星空 WebAPI（环境变量配置） |
@@ -22,7 +22,7 @@
 
 ```
 backend/                      Spring Boot 后端（Java 21）
-  src/main/java/com/zhisu/prod/
+  src/main/java/com/injection/statistics/mes/
     auth archive order plan report attendance worklog system sync config seed
   src/main/resources/
     application.yml
@@ -62,12 +62,12 @@ docs/申报文档/                 交付申报文档（PRD / 技术方案 / 数
 ```powershell
 $env:MYSQL_HOST="localhost"
 $env:MYSQL_PORT="3306"
-$env:MYSQL_DATABASE="zhisu_prod"
+$env:MYSQL_DATABASE="injection_statistics_mes"
 $env:MYSQL_USERNAME="root"
 $env:MYSQL_PASSWORD="123456"
 ```
 
-首次连接会自动创建 `zhisu_prod` 库，Flyway 自动建表，空库首次启动自动初始化演示数据。
+首次连接会自动创建 `injection_statistics_mes` 库，Flyway 自动建表，空库首次启动自动初始化演示数据。
 
 ### 2. 启动后端（IDEA 或命令行）
 
@@ -109,8 +109,8 @@ npm run dev
 - 手动重跑：`bash scripts/deploy.sh env=sandbox --commit <sha>`（同一脚本，`deploy-report` 幂等）；契约锚点落后时 `check:hub` 会 exit 1 阻止部署。
 - 本地开发仍可用 `start-all.cmd` / `start-backend.cmd` / `start-frontend.cmd`（8080 / 5173）。
 - `backup` 容器立即备份一次并每 24 小时执行 `mysqldump` 到 `deploy/backups/`，自动删除 30 天前备份；异机拷贝在宿主机配置 crontab（需 SSH 免密）：
-  `30 3 * * * cd /opt/hub-deploy/apps/injection-statistics-mes && BACKUP_REMOTE=backup@192.168.1.20:/data/backups/zhisu/ sh deploy/backup-copy-remote.sh`
-- 恢复：`gunzip -c deploy/backups/zhisu_prod_YYYYMMDD_HHMMSS.sql.gz | mysql -h127.0.0.1 -uroot -p`
+  `30 3 * * * cd /opt/hub-deploy/apps/injection-statistics-mes && BACKUP_REMOTE=backup@192.168.1.20:/data/backups/injection-statistics-mes/ sh deploy/backup-copy-remote.sh`
+- 恢复：`gunzip -c deploy/backups/injection_statistics_mes_YYYYMMDD_HHMMSS.sql.gz | mysql -h127.0.0.1 -uroot -p`
 - 旧版 `deploy/deploy-machine.sh`、`deploy/nginx/` 已停用，仅保留作历史参考。
 
 ## 接口契约要点（`/api/v1`）

@@ -1,8 +1,8 @@
-# API 契约文档 — 智塑云 · 注塑车间生产管理系统
+# API 契约文档 — 注塑车间生产管理（injection-statistics-mes）
 
 | 项目 | 内容 |
 |---|---|
-| 产品名称 | 智塑云 · 注塑车间生产管理系统 |
+| 产品名称 | 注塑车间生产管理（injection-statistics-mes） |
 | 文档版本 | V1.0 |
 | 编制日期 | 2026-12-24 |
 | 接口风格 | RESTful JSON，全站 HTTPS |
@@ -158,7 +158,7 @@
 `GET /health` `[公开]`
 
 ```json
-{ "status": "UP", "service": "zhisu-production-mgmt", "time": "2026-12-24 10:00:00" }
+{ "status": "UP", "service": "injection-statistics-mes", "time": "2026-12-24 10:00:00" }
 ```
 
 ### 3.2 首屏聚合

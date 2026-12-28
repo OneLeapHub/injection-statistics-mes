@@ -7,7 +7,7 @@ if exist "%~dp0.env" (
   )
 )
 if "%MYSQL_USERNAME%"=="" set MYSQL_USERNAME=root
-if "%MYSQL_DATABASE%"=="" set MYSQL_DATABASE=zhisu_prod
+if "%MYSQL_DATABASE%"=="" set MYSQL_DATABASE=injection_statistics_mes
 if "%MYSQL_HOST%"=="" set MYSQL_HOST=localhost
 if "%MYSQL_PORT%"=="" set MYSQL_PORT=3306
 if "%MYSQL_PASSWORD%"=="" (

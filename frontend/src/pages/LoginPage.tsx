@@ -89,7 +89,7 @@ export default function LoginPage() {
     <div className="login-page">
       <div className="login-hero">
         <div>
-          <div className="login-brand">ZHISU CLOUD · 智塑云</div>
+          <div className="login-brand">INJECTION MES · 注塑车间生产管理</div>
           <div className="login-title">注塑车间<br />生产管理系统</div>
           <div className="login-desc">
             面向注塑车间的计划排产、生产报表、计件考勤与工单协同平台。
@@ -103,7 +103,7 @@ export default function LoginPage() {
           </div>
         </div>
         <div style={{ fontSize: 12, opacity: .58, position: 'relative', zIndex: 1 }}>
-          智塑云 v1.0.0 · React + TypeScript + Ant Design · Spring Boot 3 + MySQL
+          注塑车间生产管理 v1.0.0 · React + TypeScript + Ant Design · Spring Boot 3 + MySQL
         </div>
       </div>
 

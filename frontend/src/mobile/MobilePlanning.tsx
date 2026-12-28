@@ -21,6 +21,22 @@ const STATUS_CLASS: Record<string, string> = {
 };
 const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
+const MOLD_TAG: React.CSSProperties = {
+  display: 'inline-block', padding: '1px 6px', borderRadius: 4,
+  background: '#fff7e6', border: '1px solid #ffd591', color: '#b45309',
+  fontWeight: 600, lineHeight: 1.6, whiteSpace: 'nowrap', fontSize: 12,
+};
+const renderMobileMold = (v?: string) => {
+  if (!v) return <span style={{ color: '#9aa8b3' }}>—</span>;
+  const parts = String(v).split(/[，,；;、\n]+/).map((s) => s.trim()).filter(Boolean);
+  if (!parts.length) return <span style={{ color: '#9aa8b3' }}>—</span>;
+  return (
+    <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4 }}>
+      {parts.map((p, i) => <span key={`${p}-${i}`} style={MOLD_TAG}>{p}</span>)}
+    </span>
+  );
+};
+
 const newRowId = () => `pi_${Date.now().toString(36)}${Math.floor(Math.random() * 10000)}`;
 // 同一金蝶工单号在注塑车间有多条注塑件工单，用工单行 id（或 工单号+物料+名称）区分每一行
 const woRowKey = (w: PlanWo) => (w.id != null ? `pwo_${w.id}` : `${w.planWoNo}__${w.material || ''}__${w.name || ''}`);
@@ -420,7 +436,7 @@ export default function MobilePlanning() {
             <div className="m-empty m-empty-ref small">
               <div className="m-empty-icon"><InboxOutlined /></div>
               <p>暂无待排工单</p>
-              <p className="m-empty-sub">可点右上角「同步工单」从金蝶同步</p>
+              <p className="m-empty-sub">可点右上角「同步工单」同步派工单</p>
             </div>
           ) : filteredWos.length === 0 ? (
             <div className="m-empty m-empty-ref small">
@@ -556,6 +572,10 @@ export default function MobilePlanning() {
                         <div className="m-drow-info">
                           <b>{it.woNo}</b>
                           <span>{it.name || '未命名产品'}</span>
+                          <span style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, marginTop: 2, whiteSpace: 'normal' }}>
+                            <span style={{ fontSize: 10.5, color: '#938b79', whiteSpace: 'nowrap' }}>模具编号</span>
+                            {renderMobileMold(it.mold)}
+                          </span>
                         </div>
                         <button type="button" className="m-drow-del" onClick={() => removeRow(it.rowId)} aria-label="删除">
                           <DeleteOutlined />
@@ -677,9 +697,12 @@ export default function MobilePlanning() {
           <div className="m-detail">
             <div className="m-detail-head">
               <div>
-                <div className="m-detail-kicker">工单详情 · 来源：金蝶云星空</div>
+                <div className="m-detail-kicker">工单详情 · 来源：派工单同步</div>
                 <div className="m-detail-title">
-                  <h3>{detailWo.planWoNo}</h3>
+                  <div>
+                    <h3>{detailWo.planWoNo}</h3>
+                    <div style={{ fontSize: 12, color: '#7b8794', marginTop: 2 }}>派工单号：{detailWo.hubPgNo || '—'}</div>
+                  </div>
                   {isWoAdded(detailWo)
                     ? <span className="m-chip amber">已加入编制计划</span>
                     : <span className="m-chip blue">待排产</span>}
@@ -690,16 +713,16 @@ export default function MobilePlanning() {
               </button>
             </div>
             <div className="m-detail-grid">
-              <div className="d-f"><label>品名</label><div className="v">{detailWo.name || '—'}</div></div>
-              <div className="d-f"><label>用料</label><div className="v">{detailWo.material || '—'}</div></div>
-              <div className="d-f"><label>对应成品（状态）</label><div className="v">{detailWo.finished || '—'}</div></div>
-              <div className="d-f"><label>客户料号 / 规格</label><div className="v">{detailWo.spec || '—'}</div></div>
+              <div className="d-f"><label>产品名称</label><div className="v">{detailWo.name || '—'}</div></div>
+              <div className="d-f"><label>物料编码</label><div className="v">{detailWo.material || '—'}</div></div>
+              <div className="d-f"><label>完工状态</label><div className="v">{detailWo.finished || '—'}</div></div>
+              <div className="d-f"><label>规格</label><div className="v">{detailWo.spec || '—'}</div></div>
               <div className="d-f"><label>客户</label><div className="v">{detailWo.customer || '—'}</div></div>
-              <div className="d-f"><label>销售代表</label><div className="v">{detailWo.sales || '—'}</div></div>
-              <div className="d-f"><label>模具号</label><div className="v">{detailWo.mold || '—'}</div></div>
-              <div className="d-f"><label>需求数量</label><div className="v qty">{num(detailWo.qty).toLocaleString()}</div></div>
+              <div className="d-f"><label>销售</label><div className="v">{detailWo.sales || '—'}</div></div>
+              <div className="d-f"><label>模具编号</label><div className="v">{renderMobileMold(detailWo.mold)}</div></div>
+              <div className="d-f"><label>数量</label><div className="v qty">{num(detailWo.qty).toLocaleString()}</div></div>
               {detailWo.process && (
-                <div className="d-f"><label>工艺要求</label><div className="v">{detailWo.process}</div></div>
+                <div className="d-f"><label>工艺</label><div className="v">{detailWo.process}</div></div>
               )}
               {detailWo.cavities != null && (
                 <div className="d-f"><label>穴数</label><div className="v">{detailWo.cavities}</div></div>

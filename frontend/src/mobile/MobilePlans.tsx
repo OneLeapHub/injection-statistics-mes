@@ -428,12 +428,12 @@ export default function MobilePlans() {
             <Spin spinning={detailLoading}>
               <div className="m-detail-grid">
                 <div className="d-f"><label>品名</label><div className="v">{detailWo?.name || detailItem.name || '—'}</div></div>
-                <div className="d-f"><label>用料</label><div className="v">{detailWo?.material || detailItem.material || '—'}</div></div>
+                <div className="d-f"><label>用料 / 物料</label><div className="v">{detailWo?.material || detailItem.material || '—'}</div></div>
                 <div className="d-f"><label>对应成品（状态）</label><div className="v">{detailWo?.finished || detailItem.finishedState || '—'}</div></div>
                 <div className="d-f"><label>客户料号 / 规格</label><div className="v">{detailWo?.spec || detailItem.spec || '—'}</div></div>
                 <div className="d-f"><label>客户</label><div className="v">{detailWo?.customer || detailItem.customer || '—'}</div></div>
                 <div className="d-f"><label>销售代表</label><div className="v">{detailWo?.sales || detailItem.sales || '—'}</div></div>
-                <div className="d-f"><label>模具号</label><div className="v">{detailWo?.mold || detailItem.mold || '—'}</div></div>
+                <div className="d-f"><label>模具编号</label><div className="v">{(detailWo?.mold || detailItem.mold) ? <span style={{ display: 'inline-block', padding: '1px 7px', borderRadius: 4, background: '#fff7e6', border: '1px solid #ffd591', color: '#b45309', fontWeight: 600, lineHeight: 1.6 }}>{detailWo?.mold || detailItem.mold}</span> : '—'}</div></div>
                 <div className="d-f"><label>需求数量</label><div className="v qty">{num(detailWo?.qty ?? detailItem.reqQty).toLocaleString()}</div></div>
                 {(detailWo?.process || detailItem.process) && (
                   <div className="d-f"><label>工艺要求</label><div className="v">{detailWo?.process || detailItem.process}</div></div>

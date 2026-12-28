@@ -12,6 +12,17 @@ import { num } from '../utils/format';
 const STATUS_FILTERS = ['全部', '待开工', '生产中', '已完工'];
 const ORDER_TYPES = ['全部', '工单', '桶单'] as const;
 const isBucketOrder = (row: WorkOrder) => String(row.name || '').includes('桶');
+const MOLD_TAG: React.CSSProperties = {
+  display: 'inline-block', padding: '1px 6px', borderRadius: 4,
+  background: '#fff7e6', border: '1px solid #ffd591', color: '#b45309',
+  fontWeight: 600, lineHeight: 1.6, whiteSpace: 'nowrap', fontSize: 12,
+};
+const renderMobileMold = (v?: string) => {
+  if (!v) return '—';
+  const parts = String(v).split(/[，,；;、\n]+/).map((s) => s.trim()).filter(Boolean);
+  if (!parts.length) return '—';
+  return <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4 }}>{parts.map((p, i) => <span key={`${p}-${i}`} style={MOLD_TAG}>{p}</span>)}</span>;
+};
 
 export default function MobileOrders() {
   const navigate = useNavigate();
@@ -181,7 +192,7 @@ export default function MobileOrders() {
           <div className="m-empty">
             <div className="m-empty-icon"><ProfileOutlined /></div>
             <div className="m-empty-title">暂无工单</div>
-            <div className="m-empty-desc">可以同步金蝶工单或手动新建</div>
+            <div className="m-empty-desc">可以同步派工单或手动新建</div>
           </div>
         ) : (
           <div className="m-card-list">
@@ -197,8 +208,12 @@ export default function MobileOrders() {
                   </div>
                   <div className="m-order-name">{row.name}</div>
                   <div className="m-kv-grid two">
+                    <div><span>派工单号</span><b style={{ whiteSpace: 'normal', wordBreak: 'break-all' }}>{row.hubPgNo || '—'}</b></div>
+                    <div><span>用料</span><b style={{ whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.45 }}>{row.feedMaterial || '—'}</b></div>
+                    <div><span>模具编号</span><b style={{ whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip' }}>{renderMobileMold(row.mold)}</b></div>
+                    <div><span>物料规格</span><b>{row.model || '—'}</b></div>
                     <div><span>客户</span><b>{row.customer || '—'}</b></div>
-                    <div><span>物料</span><b>{row.material || '—'}</b></div>
+                    <div><span>下达日期</span><b>{row.orderDate || '—'}</b></div>
                     <div><span>实际开工日期</span><b>{row.actualStartDate || '—'}</b></div>
                     <div><span>完工日期</span><b>{row.finishDate || '—'}</b></div>
                   </div>

@@ -1,14 +1,21 @@
 import { beijingToday } from '../beijingDate';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Spin, Select, InputNumber, Input, Modal, message, Popconfirm } from 'antd';
+import { Spin, Select, InputNumber, Input, Modal, message } from 'antd';
 import {
-  ReloadOutlined, SyncOutlined, WarningOutlined, CalendarOutlined, CheckCircleOutlined, SaveOutlined,
+  ReloadOutlined, WarningOutlined, CalendarOutlined, CheckCircleOutlined, SaveOutlined,
+  UploadOutlined, DownloadOutlined, FileExcelOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import * as XLSX from 'xlsx';
 import { api } from '../api/client';
 import type { AttendanceCellData, AttendanceResponse } from '../types';
 import { num } from '../utils/format';
 import { registerNavigationGuard } from '../utils/navigationGuard';
+import {
+  parseAttendanceWorkbook,
+  type AttendanceGroup,
+  type AttendanceImportPreview,
+} from '../utils/attendanceImport';
 
 const STATUS_OPTIONS = [
   { value: 'present', label: '出勤' },
@@ -45,7 +52,11 @@ export default function MobileAttendance() {
   const [group, setGroup] = useState<'worker' | 'mgmt'>('worker');
   const [day, setDay] = useState(22);
   const [loading, setLoading] = useState(false);
-  const [syncing, setSyncing] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importPreview, setImportPreview] = useState<AttendanceImportPreview | null>(null);
+  const [importParsing, setImportParsing] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [editTarget, setEditTarget] = useState<{ empId: string; date: string; data: AttendanceCellData } | null>(null);
   const [status, setStatus] = useState('empty');
   const [hours, setHours] = useState<number>(0);
@@ -218,27 +229,110 @@ export default function MobileAttendance() {
     }
   };
 
-  const runSyncFeishu = async () => {
-    setSyncing(true);
-    try {
-      const res = await api.post<any>('/attendance/sync-feishu', { month });
-      message.success(`已同步飞书，共 ${res?.syncedCount ?? 0} 天人次`);
-      await load();
-    } finally {
-      setSyncing(false);
-    }
+  const existingGroups = useMemo(() => {
+    const map: Record<string, AttendanceGroup> = {};
+    (['mgmt', 'worker'] as const).forEach((g) => {
+      Object.keys(att?.data?.[g] || {}).forEach((empId) => { map[empId] = g; });
+    });
+    return map;
+  }, [att]);
+
+  const standardHoursFor = (empId: string) => {
+    const direct = (stdMap as any)?.[empId];
+    if (direct !== undefined && direct !== null && direct !== '') return num(direct, 12);
+    const g = existingGroups[empId] || group;
+    return num((stdMap as any)?.[g], 12);
   };
 
-  const syncFeishu = async () => {
+  const openImport = async () => {
+    const open = () => {
+      setImportPreview(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      setImportOpen(true);
+    };
     if (dirtyCount > 0) {
       await askLeave(
-        '同步飞书会刷新考勤数据，将丢失尚未保存的考勤修改，是否继续？',
-        '放弃修改并同步',
-        async () => { setDirtyCells({}); await runSyncFeishu(); },
+        '导入 Excel 前需要先放弃当前未保存的考勤修改，是否继续？',
+        '放弃修改并继续',
+        async () => { setDirtyCells({}); open(); },
       );
       return;
     }
-    await runSyncFeishu();
+    open();
+  };
+
+  const pickImportFile = () => {
+    if (importParsing) return;
+    fileInputRef.current?.click();
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!/\.(xlsx|xls|csv)$/i.test(file.name)) {
+      message.warning('请选择 .xlsx / .xls / .csv 格式的考勤表');
+      return;
+    }
+    setImportParsing(true);
+    setImportPreview(null);
+    try {
+      const preview = await parseAttendanceWorkbook(file, {
+        month,
+        defaultGroup: group,
+        names,
+        existingGroups,
+        getExistingCell: (g, empId, date) => att?.data?.[g]?.[empId]?.[date]
+          || { status: 'empty', hours: 0, report: 0, remark: '', orders: [], manual: false },
+        getStd: standardHoursFor,
+      });
+      setImportPreview(preview);
+      if (!preview.validCount) message.warning('没有可导入的有效数据，请查看校验提示');
+    } catch (err: any) {
+      message.error(err?.message || 'Excel 解析失败，请检查文件格式');
+    } finally {
+      setImportParsing(false);
+    }
+  };
+
+  const confirmImport = async () => {
+    if (!importPreview || !importPreview.cells.length) return;
+    setImporting(true);
+    try {
+      const res = await api.post<any>('/attendance/import-excel', {
+        month,
+        fileName: importPreview.fileName,
+        cells: importPreview.cells,
+      });
+      message.success(res?.message || `已导入 ${res?.imported ?? importPreview.cells.length} 人次考勤数据`);
+      setImportOpen(false);
+      setImportPreview(null);
+      setDirtyCells({});
+      await load(month);
+    } catch (err: any) {
+      message.error(err?.message || '考勤 Excel 导入失败');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const downloadImportTemplate = () => {
+    const header = ['日期', '工号', '姓名', '考勤组', '考勤状态', '出勤工时', '报工工时', '备注', '工单号', '产品名称'];
+    const sheet = XLSX.utils.aoa_to_sheet([header]);
+    sheet['!cols'] = [14, 12, 12, 18, 12, 10, 10, 22, 16, 24].map((wch) => ({ wch }));
+    const notes = XLSX.utils.aoa_to_sheet([
+      ['考勤 Excel 导入说明'],
+      ['1. 第一行表头不要修改，至少填写日期、工号（或姓名）。'],
+      ['2. 日期格式：YYYY-MM-DD，且日期必须在导入的月份内（当前月份：' + month + '）。'],
+      ['3. 考勤组可填：管理技术支持岗 / 注塑打击工，留空按员工现有分组。'],
+      ['4. 考勤状态可填：出勤、休息、外出、公出、事假、病假、迟到、早退、脱岗、旷工、未填。'],
+      ['5. 同一员工同一天多条报工记录可填多行并填写工单号、产品名称、报工工时，系统自动汇总。'],
+    ]);
+    notes['!cols'] = [{ wch: 100 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, sheet, '考勤导入');
+    XLSX.utils.book_append_sheet(wb, notes, '填写说明');
+    XLSX.writeFile(wb, `考勤导入模板-${month}.xlsx`);
   };
 
   const changeMonth = async (m: string) => {
@@ -348,9 +442,16 @@ export default function MobileAttendance() {
 
       <div className="m-toolbar-row">
         <button type="button" className="m-soft-btn" onClick={openAnomalies}><WarningOutlined /> 异常统计</button>
-        <Popconfirm title="从飞书同步本月考勤？" onConfirm={syncFeishu}>
-          <button type="button" className="m-soft-btn" disabled={syncing}><SyncOutlined spin={syncing} /> 同步飞书</button>
-        </Popconfirm>
+        <button type="button" className="m-soft-btn" disabled={importing || importParsing} onClick={openImport}>
+          <UploadOutlined /> 导入 Excel
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".xlsx,.xls,.csv"
+          style={{ display: 'none' }}
+          onChange={handleImportFile}
+        />
       </div>
 
       <Spin spinning={loading}>
@@ -448,6 +549,75 @@ export default function MobileAttendance() {
             </div>
           )}
         </Spin>
+      </Modal>
+
+      <Modal
+        open={importOpen}
+        title="导入考勤 Excel"
+        footer={null}
+        centered
+        width="94%"
+        className="m-import-modal"
+        onCancel={() => { if (!importing && !importParsing) { setImportOpen(false); setImportPreview(null); } }}
+      >
+        <div className="m-import-body">
+          <p className="m-import-tip">
+            表头支持：日期、工号、姓名、考勤组、考勤状态、出勤工时、报工工时、备注、工单号、产品名称。
+            日期格式 YYYY-MM-DD，系统导入后自动汇总报工工时并按标准工时校验异常。
+          </p>
+          <div className="m-import-actions">
+            <button type="button" className="m-soft-btn" onClick={downloadImportTemplate}>
+              <DownloadOutlined /> 下载模板
+            </button>
+            <button type="button" className="m-soft-btn" disabled={importParsing} onClick={pickImportFile}>
+              <FileExcelOutlined /> {importParsing ? '解析中…' : '选择 Excel'}
+            </button>
+          </div>
+          {importPreview && (
+            <>
+              <div className="m-import-file"><FileExcelOutlined /> {importPreview.fileName}</div>
+              <div className="m-import-stats">
+                <div><span>数据行</span><b>{importPreview.rawRowCount}</b></div>
+                <div><span>有效人次</span><b>{importPreview.validCount}</b></div>
+                <div className={importPreview.anomalyCount ? 'warn' : ''}><span>报工异常</span><b>{importPreview.anomalyCount}</b></div>
+                <div className={importPreview.errorCount ? 'bad' : ''}><span>无效行</span><b>{importPreview.errorCount}</b></div>
+              </div>
+              <div className="m-import-list">
+                {importPreview.rows.map((r) => (
+                  <div className={`m-import-row ${!r.valid ? 'bad' : r.anomaly ? 'warn' : ''}`} key={r.key}>
+                    <div className="m-import-main">
+                      <b>{r.empName}</b>
+                      <span>{r.date} · {r.empId} · {r.statusLabel} · 报工 {r.report}h</span>
+                    </div>
+                    <em>{!r.valid ? `无效：${r.issue}` : r.anomaly || '通过'}</em>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          {!importPreview && !importParsing && (
+            <div className="m-import-empty">
+              <FileExcelOutlined />
+              <span>选择 Excel 文件后，将在此预览校验与汇总结果</span>
+            </div>
+          )}
+          <div className="m-import-footer">
+            <button
+              type="button"
+              className="m-soft-btn"
+              disabled={importing || importParsing}
+              onClick={() => { setImportOpen(false); setImportPreview(null); }}
+            >取消</button>
+            <button
+              type="button"
+              className="m-primary-btn"
+              disabled={!importPreview?.cells.length || importing || importParsing}
+              onClick={confirmImport}
+            >
+              {importing ? '导入中…' : `确认导入${importPreview?.cells.length ? `（${importPreview.cells.length}）` : ''}`}
+            </button>
+          </div>
+        </div>
       </Modal>
 
       <Modal

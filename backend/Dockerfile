@@ -1,15 +1,8 @@
-# syntax=docker/dockerfile:1
-FROM eclipse-temurin:21-jdk AS build
-WORKDIR /app
-COPY .mvn .mvn
-COPY mvnw pom.xml ./
-RUN chmod +x mvnw && ./mvnw -q -B -s .mvn/settings.xml -DskipTests dependency:go-offline
-COPY src ./src
-RUN ./mvnw -q -B -s .mvn/settings.xml -DskipTests package
-
+# 沙箱/生产部署镜像：直接打包仓库内已构建好的可执行 jar（backend/app.jar），
+# 不在部署机上做 Maven 构建，避免小规格 ECS 上依赖下载/编译超时。
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 ENV TZ=Asia/Shanghai JAVA_OPTS="-Xms512m -Xmx1024m"
-COPY --from=build /app/target/injection-statistics-mes-1.0.0.jar app.jar
+COPY app.jar /app/app.jar
 EXPOSE 8080
 ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]

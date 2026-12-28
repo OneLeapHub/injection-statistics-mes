@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Form, Input, Button, message, Divider, Space, Tag } from 'antd';
+import { Alert, Form, Input, Button, message, Divider } from 'antd';
 import { UserOutlined, LockOutlined, LoginOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
@@ -112,8 +112,8 @@ export default function LoginPage() {
           <h2>登录系统</h2>
           <div className="hint">
             {feishuStatus?.configured
-              ? '推荐使用飞书账号登录注塑车间生产管理系统'
-              : '飞书登录为主入口（凭据到位后启用），当前请使用账号密码兜底登录'}
+              ? '飞书免登录已开启（PC / 手机通用），将自动前往飞书授权'
+              : '飞书免登录待配置，当前请使用账号密码兜底登录'}
           </div>
           {ticketError && (
             <Alert type="error" showIcon message={ticketError} style={{ marginBottom: 12 }} />
@@ -128,7 +128,7 @@ export default function LoginPage() {
             onClick={feishuLogin}
             style={{ marginBottom: 6, height: 46, fontWeight: 600, background: 'linear-gradient(135deg,#3370ff,#5b5ce6)', borderColor: 'transparent' }}
           >
-            飞书登录{feishuStatus?.configured ? '' : '（待接入）'}
+            飞书免登录{feishuStatus?.configured ? '' : '（待接入）'}
           </Button>
           {feishuStatus && !feishuStatus.configured && (
             <div style={{ fontSize: 12, color: '#8b9aa5', marginBottom: 4, textAlign: 'center' }}>
@@ -151,7 +151,7 @@ export default function LoginPage() {
             {feishuStatus?.configured ? '账号密码登录（兜底）' : '账号密码登录（当前使用）'}
           </Divider>
 
-          <Form form={form} layout="vertical" onFinish={onFinish} initialValues={{ username: 'zhangwei', password: '123456' }}>
+          <Form form={form} layout="vertical" onFinish={onFinish}>
             <Form.Item name="username" label="用户名" rules={[{ required: true, message: '请输入用户名' }]}>
               <Input size="large" prefix={<UserOutlined />} placeholder="请输入用户名" autoComplete="username" />
             </Form.Item>
@@ -162,21 +162,6 @@ export default function LoginPage() {
               登录
             </Button>
           </Form>
-
-          <div className="demo-accounts">
-            <div style={{ fontWeight: 600, marginBottom: 4 }}>演示账号（密码均为 123456）</div>
-            <Space wrap size={6}>
-              <Button size="small" onClick={() => form.setFieldsValue({ username: 'zhangwei', password: '123456' })}>
-                张伟 <Tag color="blue" style={{ marginInlineStart: 4 }}>车间主管</Tag>
-              </Button>
-              <Button size="small" onClick={() => form.setFieldsValue({ username: 'liumeiling', password: '123456' })}>
-                刘美玲 <Tag color="green" style={{ marginInlineStart: 4 }}>车间统计</Tag>
-              </Button>
-              <Button size="small" onClick={() => form.setFieldsValue({ username: 'chenqi', password: '123456' })}>
-                陈启 <Tag color="purple" style={{ marginInlineStart: 4 }}>车间员工</Tag>
-              </Button>
-            </Space>
-          </div>
         </div>
       </div>
     </div>

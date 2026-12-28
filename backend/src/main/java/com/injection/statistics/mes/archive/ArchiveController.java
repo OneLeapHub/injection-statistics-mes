@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.injection.statistics.mes.common.ApiResponse;
 import com.injection.statistics.mes.common.BusinessException;
+import com.injection.statistics.mes.auth.UserDirectoryService;
 import com.injection.statistics.mes.integration.FeishuContactArchiveService;
 import com.injection.statistics.mes.integration.FeishuEmployeeArchiveService;
 import com.injection.statistics.mes.integration.HubClient;
@@ -31,6 +32,7 @@ public class ArchiveController {
     private final FeishuEmployeeArchiveService feishuEmployeeArchiveService;
     private final FeishuContactArchiveService feishuContactArchiveService;
     private final MaterialArchiveService materialArchiveService;
+    private final UserDirectoryService userDirectoryService;
 
     @GetMapping
     public ApiResponse<List<JsonNode>> list(@RequestParam(defaultValue = "person") String seg,
@@ -126,18 +128,23 @@ public class ArchiveController {
     public ApiResponse<Map<String, Object>> sync(@RequestParam(defaultValue = "person") String type) {
         if (FeishuEmployeeArchiveService.SEG.equals(type)) {
             // 人员档案：优先读取系统「飞书集成」凭证，通过飞书通讯录生成员工档案
+            Map<String, Object> personResult;
             try {
-                return ApiResponse.ok(feishuContactArchiveService.pullFromFeishuContacts());
+                personResult = feishuContactArchiveService.pullFromFeishuContacts();
             } catch (BusinessException e) {
                 if (e.getMessage() != null && e.getMessage().contains("请先在系统管理")) {
                     try {
-                        return ApiResponse.ok(feishuEmployeeArchiveService.pullFromHub());
+                        personResult = feishuEmployeeArchiveService.pullFromHub();
                     } catch (HubClient.HubApiException hubEx) {
                         throw new BusinessException(hubEx.getStatus(), hubEx.getBizCode(), hubEx.getMessage());
                     }
+                } else {
+                    throw e;
                 }
-                throw e;
             }
+            // 人员档案同步后同步更新「系统管理 → 用户管理」中的真实飞书员工账号
+            userDirectoryService.syncFromFeishuContacts();
+            return ApiResponse.ok(personResult);
         }
         if (MaterialArchiveService.SEG.equals(type) || "material".equals(type)) {
             return ApiResponse.ok(materialArchiveService.syncFromWorkOrders());

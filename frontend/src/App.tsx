@@ -58,7 +58,7 @@ function DashboardRoute() {
   if (isMobile && hasRole('SUPERVISOR')) return <Navigate to="/plans" replace />;
   if (isMobile && hasRole('STAT')) return <Navigate to="/worklogs" replace />;
   if (hasRole('SALES')) return <Navigate to="/reports" replace />;
-  if (hasRole('MANAGER', 'VIEWER')) return <Navigate to="/injection-reports" replace />;
+  if (hasRole('MANAGER')) return <Navigate to="/injection-reports" replace />;
   if (hasRole('EMPLOYEE')) return <MobileEmployee />;
   return isMobile ? <MobileDashboard /> : <DashboardPage />;
 }
@@ -69,7 +69,7 @@ function HomeRedirect() {
   if (isMobile && hasRole('SUPERVISOR')) return <Navigate to="/plans" replace />;
   if (isMobile && hasRole('STAT')) return <Navigate to="/worklogs" replace />;
   if (hasRole('SALES')) return <Navigate to="/reports" replace />;
-  if (hasRole('MANAGER', 'VIEWER')) return <Navigate to="/injection-reports" replace />;
+  if (hasRole('MANAGER')) return <Navigate to="/injection-reports" replace />;
   if (hasRole('EMPLOYEE')) return <Navigate to="/employee" replace />;
   return <Navigate to="/dashboard" replace />;
 }
@@ -175,7 +175,7 @@ export default function AppRoutes() {
         <Route path="/worklogs" element={<RoleGuard roles={['STAT', 'ADMIN']}>{isMobile ? <MobileWorkLogs /> : <WorkLogsPage />}</RoleGuard>} />
         <Route path="/attendance" element={<RoleGuard roles={['STAT', 'ADMIN']}>{isMobile ? <MobileAttendance /> : <AttendancePage />}</RoleGuard>} />
         <Route path="/orders" element={<RoleGuard roles={['STAT', 'ADMIN']}>{isMobile ? <MobileOrders /> : <OrdersPage />}</RoleGuard>} />
-        <Route path="/injection-reports" element={<RoleGuard roles={['STAT', 'MANAGER', 'VIEWER', 'ADMIN']}><InjectionWorksPage /></RoleGuard>} />
+        <Route path="/injection-reports" element={<RoleGuard roles={['STAT', 'MANAGER', 'ADMIN']}><InjectionWorksPage /></RoleGuard>} />
         <Route path="/archives" element={isMobile ? <MobileArchives /> : <ArchivesPage />} />
         <Route path="/admin" element={<RoleGuard roles={['ADMIN']}>{isMobile ? <MobileAdmin /> : <AdminPage />}</RoleGuard>} />
       </Route>

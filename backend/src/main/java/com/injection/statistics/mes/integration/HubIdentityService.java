@@ -25,7 +25,7 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class HubIdentityService {
-    public static final Set<String> APP_ROLES = Set.of("SUPERVISOR", "STAT", "MANAGER", "ADMIN", "EMPLOYEE", "VIEWER", "SALES");
+    public static final Set<String> APP_ROLES = Set.of("SUPERVISOR", "STAT", "MANAGER", "ADMIN", "EMPLOYEE", "SALES");
     private static final String ACTIVE = "active";
 
     private final HubJwtVerifier jwtVerifier;
@@ -45,7 +45,6 @@ public class HubIdentityService {
             case "MANAGER" -> "管理员";
             case "ADMIN" -> "系统管理员";
             case "EMPLOYEE" -> "车间员工";
-            case "VIEWER" -> "只读观察员";
             case "SALES" -> "销售";
             default -> role;
         };
@@ -55,7 +54,7 @@ public class HubIdentityService {
      * 身份 → 权限映射规则（自行定义，平台不参与）：
      * 1) standing.developer=true → 应用内最高权限 ADMIN
      * 2) globalRole=platform_admin_super → 应用内管理员 ADMIN
-     * 3) globalRole=platform_admin_onlyview → 只读观察员 VIEWER
+     * 3) globalRole=platform_admin_onlyview → 系统管理员 ADMIN（“只读观察员”角色已下线）
      * 4) standing.grant=true → 按岗位关键词落到细分角色（主管/统计/经理/管理员/员工），默认车间员工
      * 5) 其余无关系，不分配角色
      */
@@ -63,7 +62,7 @@ public class HubIdentityService {
         if (p == null || !ACTIVE.equalsIgnoreCase(nz(p.status))) return null;
         if (p.standingDeveloper) return "ADMIN";
         if ("platform_admin_super".equals(p.globalRole)) return "ADMIN";
-        if ("platform_admin_onlyview".equals(p.globalRole)) return "VIEWER";
+        if ("platform_admin_onlyview".equals(p.globalRole)) return "ADMIN";
         if (p.standingGrant) {
             String title = nz(p.title);
             if (title.contains("主管")) return "SUPERVISOR";

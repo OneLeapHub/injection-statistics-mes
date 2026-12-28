@@ -47,7 +47,7 @@ const GLOBAL_ROLE_LABEL: Record<string, string> = {
   platform_developer: '平台开发者',
   platform_admin: '平台管理员',
 };
-const HUB_ROLE_OPTIONS = ['SUPERVISOR', 'STAT', 'MANAGER', 'ADMIN', 'EMPLOYEE', 'VIEWER'];
+const HUB_ROLE_OPTIONS = ['SUPERVISOR', 'STAT', 'MANAGER', 'ADMIN', 'EMPLOYEE'];
 
 const feishuCellText = (v: any): string => {
   if (v === null || v === undefined) return '';
@@ -478,7 +478,7 @@ export default function MobileAdmin() {
                         <b>{e.displayName || e.identityKey}</b>
                         <span>{GLOBAL_ROLE_LABEL[e.globalRole] || e.globalRole || '—'} · {e.department || '未填部门'}{e.title ? ` · ${e.title}` : ''}</span>
                       </div>
-                      <span className={`m-admin-role ${e.active ? 'role-EMPLOYEE' : 'role-VIEWER'}`}>{e.active ? '在职' : '已停用'}</span>
+                      <span className="m-admin-role role-EMPLOYEE">{e.active ? '在职' : '已停用'}</span>
                     </div>
                     <div className="m-admin-user-actions" style={{ alignItems: 'center' }}>
                       <Select

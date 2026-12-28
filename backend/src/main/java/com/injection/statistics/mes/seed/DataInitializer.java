@@ -11,6 +11,7 @@ import com.injection.statistics.mes.attendance.AttendanceSetting;
 import com.injection.statistics.mes.attendance.AttendanceSettingMapper;
 import com.injection.statistics.mes.auth.SysUser;
 import com.injection.statistics.mes.auth.SysUserMapper;
+import com.injection.statistics.mes.auth.UserDirectoryService;
 import com.injection.statistics.mes.order.WorkOrder;
 import com.injection.statistics.mes.order.WorkOrderMapper;
 import com.injection.statistics.mes.plan.*;
@@ -52,6 +53,7 @@ public class DataInitializer implements ApplicationRunner {
     private final SettingService settingService;
     private final PasswordEncoder passwordEncoder;
     private final ObjectMapper objectMapper;
+    private final UserDirectoryService userDirectoryService;
 
     private static final DateTimeFormatter MINUTE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
@@ -59,7 +61,7 @@ public class DataInitializer implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) {
         if (userMapper.selectCount(null) > 0) {
-            ensureEmployeeUser();
+            userDirectoryService.syncFromFeishuContacts();
             log.info("Seed skipped: database already initialized");
             return;
         }
@@ -74,6 +76,7 @@ public class DataInitializer implements ApplicationRunner {
             seedAttendance(root.path("attendance"), personNames);
             seedWorkLogs(root.path("worklogs").path("byDate"));
             seedMeta(root.path("meta"));
+            userDirectoryService.syncFromFeishuContacts();
             log.info("Seed data initialized successfully");
         } catch (Exception e) {
             throw new IllegalStateException("初始化种子数据失败: " + e.getMessage(), e);
@@ -81,23 +84,8 @@ public class DataInitializer implements ApplicationRunner {
     }
 
     private void seedUsers() {
-        addUser("zhangwei", "张伟", "SUPERVISOR", "生产部");
-        addUser("liumeiling", "刘美玲", "STAT", "生产部");
-        addUser("admin", "系统管理员", "ADMIN", "信息部");
-        ensureManagerUser();
-        ensureEmployeeUser();
-    }
-
-    private void ensureManagerUser() {
-        if (userMapper.selectCount(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getUsername, "manager")) > 0) return;
-        addUser("manager", "管理员", "MANAGER", "生产部");
-        log.info("Manager demo account created: manager / 123456");
-    }
-
-    private void ensureEmployeeUser() {
-        if (userMapper.selectCount(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getUsername, "chenqi")) > 0) return;
-        addUser("chenqi", "陈启", "EMPLOYEE", "注塑车间");
-        log.info("Employee demo account created: chenqi / 123456");
+        // 仅保留内置兜底管理员；真实员工账号由飞书通讯录人员档案同步进入用户管理
+        addUser("admin", "系统管理员", "ADMIN", "信息化管理");
     }
 
     private void addUser(String username, String displayName, String role, String department) {

@@ -53,7 +53,8 @@ public class AdminController {
     @Value("${app.feishu.app-secret:}")
     private String feishuAppSecret;
 
-    private static final Set<String> ROLES = Set.of("SUPERVISOR", "STAT", "MANAGER", "ADMIN", "EMPLOYEE", "VIEWER", "SALES");
+    private static final Set<String> ROLES = Set.of("SUPERVISOR", "STAT", "MANAGER", "ADMIN", "EMPLOYEE", "SALES");
+    private static final String BUILTIN_ADMIN = "admin";
     private static final DateTimeFormatter MINUTE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     @Data
@@ -81,13 +82,14 @@ public class AdminController {
     @GetMapping("/overview")
     public ApiResponse<Map<String, Object>> overview() {
         Map<String, Object> result = new LinkedHashMap<>();
-        long total = userMapper.selectCount(null);
-        long active = userMapper.selectCount(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getStatus, 1));
+        long total = userMapper.selectCount(Wrappers.<SysUser>lambdaQuery().ne(SysUser::getUsername, BUILTIN_ADMIN));
+        long active = userMapper.selectCount(Wrappers.<SysUser>lambdaQuery().ne(SysUser::getUsername, BUILTIN_ADMIN).eq(SysUser::getStatus, 1));
         result.put("totalUsers", total);
         result.put("activeUsers", active);
         Map<String, Long> roleCounts = new LinkedHashMap<>();
-        for (String role : new String[]{"SUPERVISOR", "STAT", "MANAGER", "ADMIN", "EMPLOYEE", "VIEWER", "SALES"}) {
-            roleCounts.put(role, userMapper.selectCount(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getRole, role)));
+        for (String role : new String[]{"SUPERVISOR", "STAT", "MANAGER", "ADMIN", "EMPLOYEE", "SALES"}) {
+            roleCounts.put(role, userMapper.selectCount(Wrappers.<SysUser>lambdaQuery()
+                    .ne(SysUser::getUsername, BUILTIN_ADMIN).eq(SysUser::getRole, role)));
         }
         result.put("roleCounts", roleCounts);
         result.put("archiveCount", archiveRecordMapper.selectCount(null));
@@ -112,7 +114,8 @@ public class AdminController {
 
     @GetMapping("/users")
     public ApiResponse<List<Map<String, Object>>> users() {
-        List<SysUser> list = userMapper.selectList(Wrappers.<SysUser>lambdaQuery().orderByAsc(SysUser::getId));
+        List<SysUser> list = userMapper.selectList(Wrappers.<SysUser>lambdaQuery()
+                .ne(SysUser::getUsername, BUILTIN_ADMIN).orderByAsc(SysUser::getId));
         List<Map<String, Object>> rows = new ArrayList<>();
         for (SysUser u : list) rows.add(userView(u));
         return ApiResponse.ok(rows);
@@ -335,7 +338,6 @@ public class AdminController {
             case "MANAGER" -> "管理员";
             case "ADMIN" -> "系统管理员";
             case "EMPLOYEE" -> "车间员工";
-            case "VIEWER" -> "只读观察员";
             case "SALES" -> "销售";
             default -> role;
         };

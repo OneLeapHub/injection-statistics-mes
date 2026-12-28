@@ -23,7 +23,7 @@ export default function AppLayout() {
   return <DesktopLayout />;
 }
 
-const SWITCHABLE_ROLES = ['SUPERVISOR', 'STAT', 'MANAGER', 'ADMIN', 'SALES', 'EMPLOYEE', 'VIEWER'];
+const SWITCHABLE_ROLES = ['SUPERVISOR', 'STAT', 'MANAGER', 'ADMIN', 'SALES', 'EMPLOYEE'];
 
 function DesktopLayout() {
   const { user, actualRole, role, switchRole, logout, hasRole } = useAuth();
@@ -51,7 +51,6 @@ function DesktopLayout() {
   const canStat = hasRole('STAT', 'ADMIN');
   const isEmployee = hasRole('EMPLOYEE');
   const isManager = hasRole('MANAGER');
-  const isViewer = hasRole('VIEWER');
   const isSales = hasRole('SALES');
   const dashboardItem = { key: '/dashboard', icon: <DashboardOutlined />, label: '工作台' };
   const reportItem = canStat
@@ -82,8 +81,6 @@ function DesktopLayout() {
     { key: '/employee', icon: <FormOutlined />, label: '注塑报工' },
   ] : isManager ? [
     { key: '/injection-reports', icon: <FileTextOutlined />, label: '注塑报工管理' },
-  ] : isViewer ? [
-    { key: '/injection-reports', icon: <FileTextOutlined />, label: '注塑车间工作明细' },
   ] : hasRole('SUPERVISOR') ? [
     // 车间主管端菜单顺序：生产计划 → 排产编制 → 生产报表 → 基础档案
     dashboardItem,
@@ -129,7 +126,7 @@ function DesktopLayout() {
     if (!(await confirmNavigation())) return;
     switchRole(nextRole);
     message.success(`已切换为「${ROLE_LABEL[nextRole] || nextRole}」视角`);
-    const home = nextRole === 'MANAGER' || nextRole === 'VIEWER'
+    const home = nextRole === 'MANAGER'
       ? '/injection-reports'
       : nextRole === 'SALES'
         ? '/reports'

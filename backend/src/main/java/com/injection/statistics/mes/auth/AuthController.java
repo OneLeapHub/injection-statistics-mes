@@ -16,6 +16,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -31,7 +33,10 @@ public class AuthController {
     @Value("${app.hub.base-url:http://8.136.125.31:3100}")
     private String hubBaseUrl;
 
-    /** 飞书登录主入口开关：凭据到位后设 FEISHU_LOGIN_ENABLED=true 开启；默认关闭，当前使用账号密码兜底登录 */
+    @Value("${app.hub.client-id:injection-statistics-mes}")
+    private String hubClientId;
+
+    /** 飞书登录主入口开关：默认以集成中心飞书免登为主入口，PC 与移动端共用；本地无集成中心时自动降级账密 */
     @Value("${app.auth.feishu-login-enabled:${FEISHU_LOGIN_ENABLED:false}}")
     private boolean feishuLoginEnabled;
 
@@ -73,15 +78,18 @@ public class AuthController {
     public ApiResponse<Map<String, Object>> feishuAuthorizeUrl() {
         String base = hubBaseUrl == null ? "" : hubBaseUrl.trim();
         if (base.endsWith("/")) base = base.substring(0, base.length() - 1);
-        // 直接进入「集成中心 · 使用飞书登录」授权链路：未登录飞书时浏览器会跳到飞书授权页，
-        // 授权完成回到集成中心首页，点本应用卡片由集成中心签发一次性票据并带 /#ticket= 打开本系统
-        String url = base.isBlank() ? "" : base + "/api/v1/auth/feishu/start?next=%2F";
-        boolean configured = feishuLoginEnabled && !url.isBlank();
-        String hint = feishuLoginEnabled
-                ? "请前往集成中心，使用飞书账号授权登录后点击本应用卡片进入（由集成中心签发一次性票据）"
-                : "飞书登录凭据尚未配置，当前请使用账号密码登录；凭据到位并开启飞书登录后，此入口自动作为主入口";
+        String clientId = hubClientId == null ? "" : hubClientId.trim();
+        String nextPath = clientId.isBlank() ? "/" : "/apps/" + clientId;
+        // 集成中心飞书免登：PC 和移动端都会跳到飞书授权，授权完成后直接回到本应用在集成中心的入口页，
+        // 点击「进入应用」即可由集成中心签发一次性票据并免密进入本系统（/login?local=1 仍保留账号密码兜底）
+        String url = base.isBlank() ? ""
+                : base + "/api/v1/auth/feishu/start?next=" + URLEncoder.encode(nextPath, StandardCharsets.UTF_8);
+        boolean configured = !url.isBlank();
+        String hint = configured
+                ? "飞书免登录已开启（PC / 手机通用）：将自动前往飞书授权，授权完成后从集成中心应用入口一键进入本系统"
+                : "当前未配置集成中心地址，请使用账号密码登录";
         return ApiResponse.ok(Map.of("url", url, "configured", configured,
-                "pendingCredentials", !feishuLoginEnabled,
+                "pendingCredentials", !configured,
                 "fallbackHint", hint));
     }
 

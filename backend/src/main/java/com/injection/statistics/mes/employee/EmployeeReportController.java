@@ -159,7 +159,7 @@ public class EmployeeReportController {
      * PC 管理端 / 车间统计：注塑车间工作明细列表（轻量字段，不含 base64 照片）。
      */
     @GetMapping("/manage")
-    @PreAuthorize("hasAnyRole('STAT','MANAGER','ADMIN','VIEWER')")
+    @PreAuthorize("hasAnyRole('STAT','MANAGER','ADMIN')")
     public ApiResponse<List<Map<String, Object>>> manageList(
             @RequestParam(required = false) String dateFrom,
             @RequestParam(required = false) String dateTo,
@@ -190,7 +190,7 @@ public class EmployeeReportController {
     }
 
     @GetMapping("/manage/{id}")
-    @PreAuthorize("hasAnyRole('STAT','MANAGER','ADMIN','VIEWER')")
+    @PreAuthorize("hasAnyRole('STAT','MANAGER','ADMIN')")
     public ApiResponse<EmployeeInjectionReport> manageDetail(@PathVariable Long id) {
         EmployeeInjectionReport row = mapper.selectById(id);
         if (row == null) throw new BusinessException(404, "注塑报工记录不存在");

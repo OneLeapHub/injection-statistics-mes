@@ -124,7 +124,7 @@ const GLOBAL_ROLE_LABEL: Record<string, string> = {
   platform_admin: '平台管理员',
 };
 
-const HUB_ROLE_OPTIONS = ['SUPERVISOR', 'STAT', 'MANAGER', 'ADMIN', 'EMPLOYEE', 'VIEWER'];
+const HUB_ROLE_OPTIONS = ['SUPERVISOR', 'STAT', 'MANAGER', 'ADMIN', 'EMPLOYEE'];
 
 type TabKey = 'users' | 'roles' | 'settings' | 'logs' | 'feishu' | 'hub';
 
@@ -642,7 +642,7 @@ export default function AdminPage() {
             <div className="admin-panel-head">
               <div>
                 <h2>用户账号</h2>
-                <p>可新增账号、分配角色、停用离职人员或重置登录密码；密码统一加密存储</p>
+                <p>账号来自飞书通讯录人员档案（注塑车间在册员工），可调整角色、停用离职人员或重置本地兜底密码；同步人员档案后自动更新</p>
               </div>
               <Space wrap>
                 <Input

@@ -296,7 +296,7 @@ export default function MobileShell() {
             <div style={{ padding: '0 18px 14px' }}>
               <div style={{ fontSize: 12, color: '#7a8d9a', marginBottom: 8 }}>切换角色视角</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {['SUPERVISOR', 'STAT', 'MANAGER', 'ADMIN', 'SALES', 'EMPLOYEE', 'VIEWER'].map((r) => {
+                {['SUPERVISOR', 'STAT', 'MANAGER', 'ADMIN', 'SALES', 'EMPLOYEE'].map((r) => {
                   const active = r === role;
                   return (
                     <button
@@ -312,7 +312,7 @@ export default function MobileShell() {
                           ? '/plans'
                           : r === 'STAT'
                             ? '/worklogs'
-                            : r === 'MANAGER' || r === 'VIEWER'
+                            : r === 'MANAGER'
                               ? '/injection-reports'
                               : r === 'SALES'
                                 ? '/reports'

@@ -30,6 +30,7 @@ public class AttendanceController {
     private final SyncLogMapper syncLogMapper;
     private final SettingService settingService;
     private final ObjectMapper objectMapper;
+    private static final Set<String> ALLOWED_STATUS = Set.of("present", "rest", "away", "official", "personal", "sick", "late", "early", "off", "absent", "empty");
 
     @Value("${app.attendance-month:2026-12}")
     private String defaultMonth;
@@ -59,6 +60,9 @@ public class AttendanceController {
         result.put("std", std);
         result.put("savedAt", settingService.get("attendanceSavedAt", ""));
         result.put("feishuLastSync", settingService.get("attendanceFeishuLastSync", ""));
+        result.put("importLastSync", settingService.get("attendanceImportLastSync", ""));
+        result.put("importLastMessage", settingService.get("attendanceImportLastMessage", ""));
+        result.put("importFileName", settingService.get("attendanceImportFileName", ""));
         return ApiResponse.ok(result);
     }
 
@@ -119,33 +123,188 @@ public class AttendanceController {
         return ApiResponse.ok(Map.of("empId", empId, "stdHours", std));
     }
 
-    @PostMapping("/sync-feishu")
+    @PostMapping("/import-excel")
     @PreAuthorize("hasAnyRole('STAT','ADMIN')")
     @Transactional
-    public ApiResponse<Map<String, Object>> syncFeishu(@RequestBody(required = false) Map<String, Object> body) {
-        String m = body != null && body.get("month") != null ? String.valueOf(body.get("month")) : defaultMonth;
-        long count = cellMapper.selectCount(Wrappers.<AttendanceCell>lambdaQuery().eq(AttendanceCell::getAttMonth, m));
+    public ApiResponse<Map<String, Object>> importExcel(@RequestBody Map<String, Object> body) {
+        String m = body.get("month") == null ? defaultMonth : String.valueOf(body.get("month")).trim();
+        if (!m.matches("\\d{4}-\\d{2}")) throw new BusinessException("月份格式必须是 YYYY-MM");
+        String fileName = text(body.get("fileName"), "").trim();
+        Object cellsObj = body.get("cells");
+        if (!(cellsObj instanceof List<?> cells)) throw new BusinessException("cells 必须为数组");
         LocalDateTime now = LocalDateTime.now();
+        List<AttendanceCell> existingList = cellMapper.selectList(Wrappers.<AttendanceCell>lambdaQuery()
+                .eq(AttendanceCell::getAttMonth, m));
+        Map<String, AttendanceCell> existingMap = new HashMap<>();
+        for (AttendanceCell c : existingList) existingMap.put(c.getEmpId() + "|" + c.getAttDate(), c);
+        int created = 0, updated = 0, invalid = 0;
+        List<String> errors = new ArrayList<>();
+        Set<String> empSet = new HashSet<>();
+        Set<String> dateSet = new HashSet<>();
+        for (Object o : cells) {
+            if (!(o instanceof Map<?, ?> cell)) continue;
+            String empId = text(cell.get("empId"), "").trim();
+            String dateStr = text(cell.get("date"), "").trim();
+            String empName = text(cell.get("empName"), empId).trim();
+            if (empId.isBlank() || dateStr.isBlank()) {
+                invalid++;
+                errors.add("存在工号或日期为空的行");
+                continue;
+            }
+            LocalDate d;
+            try {
+                d = LocalDate.parse(dateStr);
+            } catch (Exception e) {
+                invalid++;
+                errors.add(dateStr + " 日期格式无效（应为 YYYY-MM-DD）");
+                continue;
+            }
+            if (!d.toString().startsWith(m)) {
+                invalid++;
+                errors.add(dateStr + " " + empId + " 不在 " + m + " 月内");
+                continue;
+            }
+            String rawStatus = text(cell.get("status"), "empty").trim();
+            String status = normalizeAttendanceStatus(rawStatus);
+            if (status == null) {
+                invalid++;
+                errors.add(dateStr + " " + empId + " 考勤状态无法识别：" + rawStatus);
+                continue;
+            }
+            BigDecimal hours;
+            BigDecimal report;
+            try {
+                hours = parseAttendanceNumber(cell.get("hours"), "出勤工时");
+                report = parseAttendanceNumber(cell.get("report"), "报工工时");
+            } catch (IllegalArgumentException e) {
+                invalid++;
+                errors.add(dateStr + " " + empId + " " + e.getMessage());
+                continue;
+            }
+            String group = text(cell.get("workerGroup"), "worker").trim();
+            if (!"mgmt".equals(group) && !"worker".equals(group)) group = "worker";
+            String key = empId + "|" + d;
+            AttendanceCell target = existingMap.get(key);
+            boolean isNew = target == null;
+            if (isNew) {
+                target = new AttendanceCell();
+                target.setAttMonth(m);
+                target.setEmpId(empId);
+                target.setAttDate(d);
+            }
+            target.setWorkerGroup(group);
+            target.setEmpName(empName.isBlank() ? empId : empName);
+            target.setStatus(status);
+            target.setHours(hours);
+            target.setReportHours(report);
+            target.setRemark(text(cell.get("remark"), ""));
+            target.setOrders(writeJson(cell.get("orders"), "[]"));
+            target.setManual(0);
+            target.setUpdatedAt(now);
+            if (isNew) {
+                cellMapper.insert(target);
+                created++;
+                existingMap.put(key, target);
+            } else {
+                cellMapper.updateById(target);
+                updated++;
+            }
+            empSet.add(empId);
+            dateSet.add(d.toString());
+        }
+        if (created + updated == 0) {
+            throw new BusinessException("没有可导入的有效数据" + (errors.isEmpty() ? "，请检查Excel格式" : "：" + errors.get(0)));
+        }
+        int anomalies = countAnomalies(m);
+        String syncAt = now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        String msg = "已导入考勤Excel：" + (fileName.isBlank() ? "未命名文件" : fileName)
+                + "，有效 " + (created + updated) + " 人次，新增 " + created + "，更新 " + updated
+                + (invalid > 0 ? "，跳过无效 " + invalid : "") + "，校验异常 " + anomalies + " 人次";
         SyncLog log = new SyncLog();
-        log.setSource("FEISHU_ATTENDANCE");
-        log.setDirection("push");
+        log.setSource("EXCEL_ATTENDANCE");
+        log.setDirection("pull");
         log.setStatus("SUCCESS");
-        log.setTotalCount((int) count);
-        log.setSuccessCount((int) count);
-        log.setMessage("考勤同步飞书完成，月份 " + m + "，共 " + count + " 天人次");
+        log.setTotalCount(cells.size());
+        log.setSuccessCount(created + updated);
+        log.setMessage(msg);
         log.setStartedAt(now);
         log.setFinishedAt(now);
         syncLogMapper.insert(log);
-        String syncAt = now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
-        settingService.put("attendanceFeishuLastSync", syncAt, "考勤同步飞书时间");
+        settingService.put("attendanceImportLastSync", syncAt, "考勤Excel最近导入时间");
+        settingService.put("attendanceImportLastMessage", msg, "考勤Excel最近导入结果");
+        settingService.put("attendanceImportFileName", fileName, "考勤Excel最近导入文件名");
+        settingService.put("attendanceSavedAt", syncAt, "考勤最近保存时间");
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("id", log.getId());
         result.put("syncLogId", log.getId());
-        result.put("syncedCount", count);
-        result.put("feishuLastSync", syncAt);
+        result.put("imported", created + updated);
+        result.put("created", created);
+        result.put("updated", updated);
+        result.put("invalid", invalid);
+        result.put("employees", empSet.size());
+        result.put("dates", dateSet.size());
+        result.put("anomalies", anomalies);
+        result.put("importedAt", syncAt);
+        result.put("message", msg);
+        result.put("errors", errors.size() > 10 ? errors.subList(0, 10) : errors);
         return ApiResponse.ok(result);
     }
 
+    private String normalizeAttendanceStatus(String raw) {
+        if (raw == null) return null;
+        String s = raw.trim();
+        if (s.isEmpty()) return "empty";
+        String lower = s.toLowerCase();
+        if (ALLOWED_STATUS.contains(lower)) return lower;
+        return switch (s) {
+            case "出勤", "正常", "√", "✓", "✔", "已出勤" -> "present";
+            case "休息", "休", "休班" -> "rest";
+            case "外出", "外" -> "away";
+            case "公出", "市", "出差" -> "official";
+            case "事假", "事" -> "personal";
+            case "病假", "病" -> "sick";
+            case "迟到", "迟" -> "late";
+            case "早退", "早" -> "early";
+            case "脱岗", "脱", "未报工" -> "off";
+            case "旷工", "旷" -> "absent";
+            case "未填", "空", "—", "-" -> "empty";
+            default -> null;
+        };
+    }
+
+    private BigDecimal parseAttendanceNumber(Object raw, String label) {
+        if (raw == null) return BigDecimal.ZERO;
+        String s = String.valueOf(raw).trim();
+        if (s.isEmpty() || "—".equals(s) || "-".equals(s)) return BigDecimal.ZERO;
+        s = s.replace("小时", "").replace("h", "").replace("H", "").trim();
+        if (s.isEmpty()) return BigDecimal.ZERO;
+        try {
+            BigDecimal v = new BigDecimal(s);
+            if (v.compareTo(BigDecimal.ZERO) < 0 || v.compareTo(BigDecimal.valueOf(24)) > 0) {
+                throw new IllegalArgumentException(label + "必须在 0~24 之间");
+            }
+            return v;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(label + "不是有效数字：" + raw);
+        }
+    }
+
+    private int countAnomalies(String m) {
+        List<AttendanceCell> cells = cellMapper.selectList(Wrappers.<AttendanceCell>lambdaQuery().eq(AttendanceCell::getAttMonth, m));
+        Map<String, BigDecimal> stdMap = new HashMap<>();
+        for (AttendanceSetting s : settingMapper.selectList(Wrappers.<AttendanceSetting>lambdaQuery().eq(AttendanceSetting::getAttMonth, m))) {
+            stdMap.put(s.getEmpId(), s.getStdHours());
+        }
+        int count = 0;
+        for (AttendanceCell c : cells) {
+            if (!List.of("present", "late", "early", "off").contains(c.getStatus())) continue;
+            BigDecimal std = stdMap.get(c.getEmpId());
+            if (std == null) std = stdMap.getOrDefault(c.getWorkerGroup() == null ? "worker" : c.getWorkerGroup(), BigDecimal.valueOf(12));
+            BigDecimal report = c.getReportHours() == null ? BigDecimal.ZERO : c.getReportHours();
+            if (report.compareTo(BigDecimal.ZERO) <= 0 || report.compareTo(std) != 0) count++;
+        }
+        return count;
+    }
     @GetMapping("/anomalies")
     public ApiResponse<List<Map<String, Object>>> anomalies(@RequestParam(required = false) String month,
                                                             @RequestParam(required = false) String date) {

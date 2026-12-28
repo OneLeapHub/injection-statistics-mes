@@ -1172,3 +1172,71 @@ button.attp-metric .anticon {
   .attp-sync-btn.ant-btn { margin-left: 0; }
   .attp-group-tabs { align-self: flex-start; }
 }
+/* ---------- 考勤 Excel 导入 ---------- */
+.attp-import-btn.ant-btn {
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid #e1d8c6;
+  border-radius: 12px;
+  background: #fffdf8;
+  color: #4f5966;
+  font-size: 13px;
+  font-weight: 600;
+}
+.attp-import-btn.ant-btn:hover { border-color: #c9b792 !important; color: #2f4d89 !important; background: #fffaf0 !important; }
+.attp-import-root .ant-modal-content {
+  padding: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #fdfbf7;
+}
+.attp-import-root .ant-modal-header {
+  margin: 0;
+  padding: 18px 22px 14px;
+  border-bottom: 1px solid #ece4d5;
+  background: #fffdf9;
+}
+.attp-import-root .ant-modal-close { top: 20px; right: 18px; }
+.attp-import-title { display: flex; align-items: center; gap: 12px; }
+.attp-import-title-icon {
+  width: 38px; height: 38px; border-radius: 11px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #eaf3ec; color: #2f7a55; font-size: 19px;
+}
+.attp-import-title b { display: block; color: #203246; font-size: 16px; line-height: 1.4; }
+.attp-import-title p { margin: 2px 0 0; color: #8b8271; font-size: 12px; font-weight: 400; }
+.attp-import-body { padding: 16px 22px 12px; max-height: calc(100vh - 230px); overflow: auto; }
+.attp-import-tip {
+  padding: 10px 12px; border: 1px solid #e8dfcf; border-radius: 10px;
+  background: #f8f4ea; color: #756b5a; font-size: 12.5px; line-height: 1.7;
+}
+.attp-import-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.attp-import-file { color: #4f5966; font-size: 12.5px; display: inline-flex; align-items: center; gap: 5px; }
+.attp-import-stats {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 14px 0 12px;
+}
+.attp-import-stats > div {
+  padding: 9px 12px; border: 1px solid #e6decf; border-radius: 11px; background: #fffdf8;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.attp-import-stats span { color: #8b8271; font-size: 11.5px; }
+.attp-import-stats b { color: #203246; font-size: 17px; line-height: 1.35; }
+.attp-import-stats .warn { border-color: #ecd5b2; background: #fffaf1; }
+.attp-import-stats .warn b { color: #b96d17; }
+.attp-import-stats .bad { border-color: #efc4be; background: #fff7f5; }
+.attp-import-stats .bad b { color: #c2413b; }
+.attp-import-table .ant-table { font-size: 12.5px; }
+.attp-import-empty {
+  margin-top: 16px; padding: 42px 16px; border: 1px dashed #d9cfbd; border-radius: 14px;
+  background: #faf7f0; display: flex; flex-direction: column; align-items: center; gap: 7px; color: #7d7464;
+}
+.attp-import-empty > .anticon { font-size: 30px; color: #bfa97e; }
+.attp-import-empty b { color: #3e4b59; font-size: 14px; }
+.attp-import-empty span { font-size: 12px; }
+.attp-import-footer {
+  display: flex; justify-content: flex-end; gap: 10px;
+  padding: 12px 22px 16px; border-top: 1px solid #ece4d5; background: #fffdf9;
+}
+@media (max-width: 720px) {
+  .attp-import-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

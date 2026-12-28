@@ -159,6 +159,9 @@ export interface AttendanceResponse {
   std: Record<string, number>;
   savedAt: string;
   feishuLastSync: string;
+  importLastSync?: string;
+  importLastMessage?: string;
+  importFileName?: string;
 }
 
 export interface WorkLogRow {

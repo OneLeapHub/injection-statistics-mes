@@ -4,16 +4,22 @@ import {
   DatePicker, Button, Input, InputNumber, Select, Table, Tooltip, Drawer, Modal, Spin, Empty, message, Tag,
 } from 'antd';
 import {
-  SearchOutlined, ReloadOutlined, SyncOutlined, RightOutlined, LeftOutlined, UndoOutlined,
+  SearchOutlined, ReloadOutlined, RightOutlined, LeftOutlined, UndoOutlined,
   CheckOutlined, CloseOutlined, DeleteOutlined, InfoCircleOutlined, CalendarOutlined,
-  SaveOutlined, WarningOutlined,
+  SaveOutlined, WarningOutlined, UploadOutlined, DownloadOutlined, FileExcelOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import * as XLSX from 'xlsx';
 import { api } from '../api/client';
 import { useAuth } from '../auth';
 import type { AttendanceCellData, AttendanceResponse } from '../types';
 import { num } from '../utils/format';
 import { registerNavigationGuard } from '../utils/navigationGuard';
+import {
+  parseAttendanceWorkbook,
+  type AttendanceGroup,
+  type AttendanceImportPreview,
+} from '../utils/attendanceImport';
 import './attendance.css';
 
 type GroupKey = 'mgmt' | 'worker';
@@ -76,8 +82,12 @@ export default function AttendancePage() {
   const [att, setAtt] = useState<AttendanceResponse | null>(null);
   const [group, setGroup] = useState<GroupKey>('mgmt');
   const [loading, setLoading] = useState(false);
-  const [syncing, setSyncing] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [savingStd, setSavingStd] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importPreview, setImportPreview] = useState<AttendanceImportPreview | null>(null);
+  const [importParsing, setImportParsing] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -203,6 +213,20 @@ export default function AttendancePage() {
   const groupData = att?.data?.[group] || {};
   const empIdsAll = useMemo(() => Object.keys(groupData).sort(), [groupData]);
   const names = att?.names || {};
+  const existingGroups = useMemo(() => {
+    const map: Record<string, AttendanceGroup> = {};
+    (['mgmt', 'worker'] as GroupKey[]).forEach((g) => {
+      Object.keys(att?.data?.[g] || {}).forEach((empId) => { map[empId] = g; });
+    });
+    return map;
+  }, [att]);
+
+  const standardHoursFor = (empId: string) => {
+    const direct = (att?.std as any)?.[empId];
+    if (direct !== undefined && direct !== null && direct !== '') return num(direct, 12);
+    const g = existingGroups[empId] || group;
+    return num((att?.std as any)?.[g], GROUP_META[g].defaultStd);
+  };
 
   const stdForGroup = num((att?.std as any)?.[group], GROUP_META[group].defaultStd);
   const stdForEmp = (empId: string) => num((att?.std as any)?.[empId], stdForGroup);
@@ -475,29 +499,94 @@ export default function AttendancePage() {
     }
   };
 
-  const runSyncFeishu = async () => {
-    setSyncing(true);
-    try {
-      const res = await api.post<any>('/attendance/sync-feishu', { month });
-      message.success(`已同步飞书报工，共 ${res?.syncedCount ?? 0} 天人次`);
-      await load();
-    } catch {
-      message.error('同步飞书失败');
-    } finally {
-      setSyncing(false);
-    }
-  };
-
-  const syncFeishu = async () => {
+  const openImport = async () => {
+    const open = () => {
+      setImportPreview(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      setImportOpen(true);
+    };
     if (dirtyCount > 0) {
       await askLeave(
-        '同步飞书报工会刷新考勤数据，将丢失尚未保存的考勤修改，是否继续？',
-        '放弃修改并同步',
-        async () => { setDirtyCells({}); setUndoStack([]); await runSyncFeishu(); },
+        '导入 Excel 前需要先放弃当前未保存的考勤修改，是否继续？',
+        '放弃修改并继续',
+        open,
       );
       return;
     }
-    await runSyncFeishu();
+    open();
+  };
+
+  const pickImportFile = () => {
+    if (importParsing) return;
+    fileInputRef.current?.click();
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!/\.(xlsx|xls|csv)$/i.test(file.name)) {
+      message.warning('请选择 .xlsx / .xls / .csv 格式的考勤表');
+      return;
+    }
+    setImportParsing(true);
+    setImportPreview(null);
+    try {
+      const preview = await parseAttendanceWorkbook(file, {
+        month,
+        defaultGroup: group,
+        names,
+        existingGroups,
+        getExistingCell: (g, empId, date) => getCellFrom(att, g, empId, date),
+        getStd: standardHoursFor,
+      });
+      setImportPreview(preview);
+      if (!preview.validCount) message.warning('没有可导入的有效数据，请查看校验提示');
+    } catch (err: any) {
+      message.error(err?.message || 'Excel 解析失败，请检查文件格式');
+    } finally {
+      setImportParsing(false);
+    }
+  };
+
+  const confirmImport = async () => {
+    if (!importPreview || !importPreview.cells.length) return;
+    setImporting(true);
+    try {
+      const res = await api.post<any>('/attendance/import-excel', {
+        month,
+        fileName: importPreview.fileName,
+        cells: importPreview.cells,
+      });
+      message.success(res?.message || `已导入 ${res?.imported ?? importPreview.cells.length} 人次考勤数据`);
+      setImportOpen(false);
+      setImportPreview(null);
+      await load(month);
+    } catch (err: any) {
+      message.error(err?.message || '考勤 Excel 导入失败');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const downloadImportTemplate = () => {
+    const header = ['日期', '工号', '姓名', '考勤组', '考勤状态', '出勤工时', '报工工时', '备注', '工单号', '产品名称'];
+    const sheet = XLSX.utils.aoa_to_sheet([header]);
+    sheet['!cols'] = [14, 12, 12, 18, 12, 10, 10, 22, 16, 24].map((wch) => ({ wch }));
+    const notes = XLSX.utils.aoa_to_sheet([
+      ['考勤 Excel 导入说明'],
+      ['1. 第一行表头不要修改，至少填写日期、工号（或姓名）。'],
+      ['2. 日期格式：YYYY-MM-DD，且日期必须在导入的月份内（当前月份：' + month + '）。'],
+      ['3. 考勤组可填：管理技术支持岗 / 注塑打击工，留空按员工现有分组。'],
+      ['4. 考勤状态可填：出勤、休息、外出、公出、事假、病假、迟到、早退、脱岗、旷工、未填，也可直接填 ✓ / 休 / 外 / 事 / 病 等简写。'],
+      ['5. 出勤工时、报工工时填 0~24 的数字，可带 h；报工工时少于/高于标准工时系统会自动标记异常。'],
+      ['6. 同一员工同一天有多条报工记录时可填多行，填写工单号、产品名称、报工工时，系统自动合并汇总报工工时。'],
+    ]);
+    notes['!cols'] = [{ wch: 110 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, sheet, '考勤导入');
+    XLSX.utils.book_append_sheet(wb, notes, '填写说明');
+    XLSX.writeFile(wb, `考勤导入模板-${month}.xlsx`);
   };
 
   const openAnomalies = async () => {
@@ -582,7 +671,7 @@ export default function AttendancePage() {
           <span>{dayjs(date).format('M月D日')} {weekdayOf(day)}</span>
         </div>
         <div className="attp-tip-line">考勤：{meta.label} · {num(c.hours)}h</div>
-        <div className="attp-tip-line">飞书报工：{num(c.report) > 0 ? `${num(c.report)}h` : '暂无记录'}</div>
+        <div className="attp-tip-line">报工工时：{num(c.report) > 0 ? `${num(c.report)}h` : '暂无记录'}</div>
         {c.remark ? <div className="attp-tip-line">备注：{c.remark}</div> : null}
         <div className="attp-tip-tip">单击快速切换 · 双击打开编辑</div>
       </div>
@@ -742,12 +831,12 @@ export default function AttendancePage() {
 
         <div className="attp-dbody">
           <div className="attp-dsec-head">
-            <span>飞书报工明细</span>
+            <span>报工明细</span>
             <em>标准工时 {drawerStd}h</em>
           </div>
           <div className="attp-fb-card">
             <div className="attp-fb-top">
-              <span>飞书报工记录 · {drawerOrders.length} 条工单</span>
+              <span>报工记录 · {drawerOrders.length} 条工单</span>
               <span className={`attp-fb-chip ${drawerReportTotal > 0 ? 'on' : ''}`}>
                 <i />{drawerReportTotal > 0 ? `已报工 ${drawerReportTotal}h` : '暂无报工'}
               </span>
@@ -761,7 +850,7 @@ export default function AttendancePage() {
                 <em>{num(o.hours)}h</em>
               </div>
             )) : (
-              <div className="attp-fb-empty">当天暂无飞书报工记录</div>
+              <div className="attp-fb-empty">当天暂无报工记录</div>
             )}
           </div>
 
@@ -899,9 +988,9 @@ export default function AttendancePage() {
 
       <div className="attp-sync-bar">
         <div className="attp-sync-left">
-          <span className="attp-sync-badge"><i />飞书报工 已同步</span>
+          <span className="attp-sync-badge"><i />Excel导入 已校验</span>
           <span className="attp-sync-desc">
-            最后同步 {att?.feishuLastSync || '—'} · 数据来源：飞书{GROUP_META[group].label}明细 · 校验规则：按标准工时比对报工记录
+            最近导入 {att?.importLastSync || '—'} · 数据来源：考勤 Excel 表 · 校验规则：按标准工时比对报工工时
           </span>
         </div>
         <div className="attp-sync-right">
@@ -928,9 +1017,19 @@ export default function AttendancePage() {
               onPressEnter={(e) => (e.target as HTMLInputElement).blur()}
             />
           </div>
-          <Button className="attp-sync-btn" type="primary" icon={<SyncOutlined spin={syncing} />} loading={syncing} onClick={syncFeishu}>
-            同步飞书报工
+          <Button className="attp-import-btn" icon={<DownloadOutlined />} onClick={downloadImportTemplate}>
+            下载模板
           </Button>
+          <Button className="attp-sync-btn" type="primary" icon={<UploadOutlined />} loading={importParsing || importing} onClick={openImport}>
+            导入 Excel
+          </Button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            style={{ display: 'none' }}
+            onChange={handleImportFile}
+          />
         </div>
       </div>
 
@@ -1145,6 +1244,105 @@ export default function AttendancePage() {
           ]}
         />
       </Drawer>
+
+      <Modal
+        open={importOpen}
+        onCancel={() => { if (!importing && !importParsing) { setImportOpen(false); setImportPreview(null); } }}
+        width={940}
+        centered
+        footer={null}
+        closable={!importing}
+        className="attp-import-modal"
+        rootClassName="attp-import-root"
+        title={(
+          <div className="attp-import-title">
+            <span className="attp-import-title-icon"><FileExcelOutlined /></span>
+            <div>
+              <b>导入考勤 Excel</b>
+              <p>{GROUP_META[group].label} · {month} · 自动校验并汇总报工工时</p>
+            </div>
+          </div>
+        )}
+      >
+        <div className="attp-import-body">
+          <div className="attp-import-tip">
+            表头支持：日期、工号、姓名、考勤组、考勤状态、出勤工时、报工工时、备注、工单号、产品名称。
+            日期填写 YYYY-MM-DD；同一员工同一天多条报工记录可填多行，系统会自动合并工时并按标准工时校验异常。
+          </div>
+          <div className="attp-import-actions">
+            <Button icon={<DownloadOutlined />} onClick={downloadImportTemplate}>下载模板</Button>
+            <Button type="primary" icon={<FileExcelOutlined />} loading={importParsing} onClick={pickImportFile}>
+              选择 Excel 文件
+            </Button>
+            {importPreview && (
+              <span className="attp-import-file">
+                <FileExcelOutlined /> {importPreview.fileName}
+              </span>
+            )}
+          </div>
+
+          {importPreview ? (
+            <>
+              <div className="attp-import-stats">
+                <div><span>解析数据行</span><b>{importPreview.rawRowCount}</b></div>
+                <div><span>有效人次</span><b>{importPreview.validCount}</b></div>
+                <div className={importPreview.anomalyCount ? 'warn' : ''}><span>报工异常</span><b>{importPreview.anomalyCount}</b></div>
+                <div className={importPreview.errorCount ? 'bad' : ''}><span>无效行</span><b>{importPreview.errorCount}</b></div>
+                <div><span>汇总范围</span><b>{importPreview.employees} 人 / {importPreview.dates} 天</b></div>
+              </div>
+              <Table
+                className="attp-import-table"
+                rowKey="key"
+                size="small"
+                dataSource={importPreview.rows}
+                pagination={{ pageSize: 8, size: 'small', showTotal: (t) => `共 ${t} 人次` }}
+                scroll={{ y: 300 }}
+                locale={{ emptyText: <Empty description="没有解析到数据行" /> }}
+                columns={[
+                  { title: '日期', dataIndex: 'date', width: 104 },
+                  { title: '工号', dataIndex: 'empId', width: 86 },
+                  { title: '姓名', dataIndex: 'empName', width: 86 },
+                  {
+                    title: '考勤组', dataIndex: 'workerGroup', width: 86,
+                    render: (v: GroupKey) => GROUP_META[v]?.short || v,
+                  },
+                  { title: '考勤状态', dataIndex: 'statusLabel', width: 82 },
+                  { title: '出勤工时', dataIndex: 'hours', width: 82, align: 'right', render: (v: number) => `${v}h` },
+                  { title: '报工工时', dataIndex: 'report', width: 82, align: 'right', render: (v: number) => `${v}h` },
+                  {
+                    title: '校验结果', key: 'result', width: 190,
+                    render: (_: any, r: any) => {
+                      if (!r.valid) return <Tag color="red">无效：{r.issue}</Tag>;
+                      if (r.anomaly) return <Tag color={r.anomaly === '应报未报' ? 'red' : r.anomaly === '工时不足' ? 'orange' : 'blue'}>{r.anomaly}</Tag>;
+                      return <Tag color="green">校验通过</Tag>;
+                    },
+                  },
+                ]}
+              />
+            </>
+          ) : (
+            <div className="attp-import-empty">
+              <FileExcelOutlined />
+              <b>{importParsing ? '正在解析 Excel…' : '选择考勤 Excel 文件后，将在此预览校验结果'}</b>
+              <span>支持 .xlsx / .xls / .csv，建议先下载模板按格式填写</span>
+            </div>
+          )}
+        </div>
+        <div className="attp-import-footer">
+          <Button
+            disabled={importing || importParsing}
+            onClick={() => { setImportOpen(false); setImportPreview(null); }}
+          >取消</Button>
+          <Button
+            type="primary"
+            loading={importing}
+            disabled={!importPreview || !importPreview.cells.length || importParsing}
+            onClick={confirmImport}
+          >
+            确认导入{importPreview?.cells.length ? `（${importPreview.cells.length} 人次）` : ''}
+          </Button>
+        </div>
+      </Modal>
 
       <Modal
         open={!!leavePrompt}

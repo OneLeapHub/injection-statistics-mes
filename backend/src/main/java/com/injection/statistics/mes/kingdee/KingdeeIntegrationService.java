@@ -42,6 +42,8 @@ public class KingdeeIntegrationService {
     private static final String DEF_BASE_URL = "http://8.136.125.31:3100";
     private static final String DEF_TOKEN_URL = "/api/v1/integrations/token";
     private static final String DEF_WORK_ORDERS_PATH = "/api/v1/integrations/kingdee/work-orders";
+    private static final String DEF_DISPATCH_HEAD_PATH = "/api/v1/integrations/hub-dispatch/dispatch-head";
+    private static final String DEF_DISPATCH_MAT_PATH = "/api/v1/integrations/hub-dispatch/dispatch-mat";
     private static final String DEF_AUTH_HEADER = "x-service-token";
     private static final String DEF_AUTH_PREFIX = "";
     private static final DateTimeFormatter MINUTE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
@@ -156,6 +158,32 @@ public class KingdeeIntegrationService {
         try {
             String token = acquireToken();
             List<JsonNode> items = fetchAllWorkOrders(token);
+            // 集中心第二条数据源：生产派工单头（金蝶关联 WMS）+ 派工单用料明细
+            List<JsonNode> dispatchHeads = new ArrayList<>();
+            List<JsonNode> dispatchMats = new ArrayList<>();
+            boolean dispatchLoaded = false;
+            try {
+                dispatchHeads = fetchAllHubDispatch(token, DEF_DISPATCH_HEAD_PATH, 500);
+                dispatchMats = fetchAllHubDispatch(token, DEF_DISPATCH_MAT_PATH, 1000);
+                dispatchLoaded = true;
+                log.info("Hub dispatch pulled: heads={}, mats={}", dispatchHeads.size(), dispatchMats.size());
+            } catch (Exception ex) {
+                log.warn("Hub dispatch pull failed, work order sync will continue without dispatch enrichment: {}", ex.getMessage());
+            }
+            Map<String, List<JsonNode>> headsByMoCode = new HashMap<>();
+            Map<String, List<JsonNode>> headsByMo = new HashMap<>();
+            for (JsonNode h : dispatchHeads) {
+                String mo = clean(text(h, "kd_mo_no"));
+                String code = clean(text(h, "kd_material_code"));
+                if (mo == null) continue;
+                headsByMo.computeIfAbsent(mo, k -> new ArrayList<>()).add(h);
+                if (code != null) headsByMoCode.computeIfAbsent(mo + "|" + code, k -> new ArrayList<>()).add(h);
+            }
+            Map<String, List<JsonNode>> matsByPg = new HashMap<>();
+            for (JsonNode m : dispatchMats) {
+                String pg = clean(text(m, "pg_no"));
+                if (pg != null) matsByPg.computeIfAbsent(pg, k -> new ArrayList<>()).add(m);
+            }
             // 物料编码 -> 物料名称，个别明细行物料名称为空时按物料编码补全
             Map<String, String> materialNames = new HashMap<>();
             for (JsonNode item : items) {
@@ -166,7 +194,7 @@ public class KingdeeIntegrationService {
             total = items.size();
             for (JsonNode item : items) {
                 try {
-                    String action = upsertItem(item, materialNames);
+                    String action = upsertItem(item, materialNames, dispatchLoaded, headsByMoCode, headsByMo, matsByPg);
                     if ("inserted".equals(action)) inserted++;
                     else if ("updated".equals(action)) updated++;
                     else skipped++;
@@ -273,6 +301,29 @@ public class KingdeeIntegrationService {
         return workshop != null && workshop.contains("注塑");
     }
 
+    private List<JsonNode> fetchAllHubDispatch(String token, String path, int pageSize) {
+        List<JsonNode> all = new ArrayList<>();
+        for (int page = 1; page <= 200; page++) {
+            Map<String, String> query = new LinkedHashMap<>();
+            query.put("page", String.valueOf(page));
+            query.put("pageSize", String.valueOf(pageSize));
+            JsonNode root = getJson(buildUrl(baseUrl(), path, query), token);
+            List<JsonNode> items = extractItems(root);
+            if (items.isEmpty()) break;
+            all.addAll(items);
+            JsonNode data = root.has("data") && root.get("data").isObject() ? root.get("data") : root;
+            int total = -1;
+            JsonNode totalNode = data.get("total");
+            if (totalNode != null && totalNode.isNumber()) total = totalNode.asInt();
+            else if (totalNode != null && totalNode.isTextual()) {
+                try { total = Integer.parseInt(totalNode.asText().trim()); } catch (Exception ignored) { }
+            }
+            if (total >= 0 && all.size() >= total) break;
+            if (items.size() < pageSize) break;
+        }
+        return all;
+    }
+
     private String extractNextCursor(JsonNode root) {
         JsonNode target = root.has("data") && root.get("data").isObject() ? root.get("data") : root;
         for (String key : new String[]{"cursor", "nextCursor", "next_cursor", "nextStartRow", "nextRow", "nextOffset"}) {
@@ -304,7 +355,9 @@ public class KingdeeIntegrationService {
         return keys;
     }
 
-    private String upsertItem(JsonNode item, Map<String, String> materialNames) {
+    private String upsertItem(JsonNode item, Map<String, String> materialNames, boolean dispatchLoaded,
+                              Map<String, List<JsonNode>> headsByMoCode, Map<String, List<JsonNode>> headsByMo,
+                              Map<String, List<JsonNode>> matsByPg) {
         String billNo = text(item, "FBillNo", "BillNo", "orderNo", "工单号");
         if (billNo == null || billNo.isBlank()) return "skipped";
         String fid = text(item, "FID", "FId", "Fid", "id");
@@ -370,17 +423,91 @@ public class KingdeeIntegrationService {
         }
         wo.setStartDate(actualStart);
         wo.setFinishDate(actualFinish);
+        wo.setStartTimeText(cut(text(item, "FStartDate", "F_StartDate"), 32));
+        wo.setFinishTimeText(cut(text(item, "FFinishDate", "F_FinishDate"), 32));
         if (repQty != null && !repQty.isBlank()) {
             wo.setDoneQty(decimal(repQty));
         }
+        // 通知单上的固定/默认字段（两个数据源暂未提供周期、日产量、重量）
+        if (wo.getCycleSeconds() == null) wo.setCycleSeconds(BigDecimal.ZERO);
+        if (wo.getDailyOutput() == null) wo.setDailyOutput(BigDecimal.ZERO);
+        if (wo.getGateTotalWeight() == null) wo.setGateTotalWeight(BigDecimal.ZERO);
+        if (wo.getProductNetWeight() == null) wo.setProductNetWeight(BigDecimal.ZERO);
+        if (wo.getGateUnitWeight() == null) wo.setGateUnitWeight(BigDecimal.ZERO);
+        String productName = name == null || name.isBlank() ? ("金蝶工单 " + billNo) : name;
+        String productSpec = spec == null || spec.isBlank() ? "/" : spec;
+        wo.setCorrespondingProduct(cut(productName + "-" + productSpec + "（" + wo.getStatus() + "）", 500));
+        String customerPart = (materialNo == null || materialNo.isBlank() ? "" : materialNo)
+                + (spec == null || spec.isBlank() ? "" : (materialNo == null || materialNo.isBlank() ? "" : " / ") + spec);
+        if (customerPart.isBlank()) customerPart = "/";
+        wo.setCustomerPartSpec(cut(customerPart, 500));
+        if (dispatchLoaded) applyDispatchFields(wo, billNo, materialNo, headsByMoCode, headsByMo, matsByPg);
+        String description = clean(text(item, "FDescription", "备注"));
         StringBuilder remark = new StringBuilder();
-        if (saleOrderNo != null && !saleOrderNo.isBlank()) remark.append("需求单据 ").append(saleOrderNo);
+        if (description != null && !description.isBlank()) remark.append(description);
+        if (saleOrderNo != null && !saleOrderNo.isBlank()) remark.append(remark.length() > 0 ? " · " : "").append("需求单据 ").append(saleOrderNo);
         if (workshop != null && !workshop.isBlank()) remark.append(remark.length() > 0 ? " · " : "").append("车间 ").append(workshop);
         if (planStart != null && !planStart.isBlank()) remark.append(remark.length() > 0 ? " · " : "").append("计划开工 ").append(planStart);
         if (planFinish != null && !planFinish.isBlank()) remark.append(remark.length() > 0 ? " · " : "").append("计划完工 ").append(planFinish);
         if (remark.length() > 0) wo.setRemark(cut(remark.toString(), 500));
         if (creating) workOrderMapper.insert(wo); else workOrderMapper.updateById(wo);
         return creating ? "inserted" : "updated";
+    }
+
+    /**
+     * 将集中心「生产派工单（金蝶关联 wms）」数据聚合进工单：
+     * dispatch-head 按 金蝶生产工单号(kd_mo_no) + 物料编码(kd_material_code) 对应到金蝶工单行；
+     * dispatch-mat 按派工单号 pg_no 取该派工单的用料明细（kd_material_type=1 为主料），聚合为「用料」。
+     */
+    private void applyDispatchFields(WorkOrder wo, String billNo, String materialCode,
+                                     Map<String, List<JsonNode>> headsByMoCode, Map<String, List<JsonNode>> headsByMo,
+                                     Map<String, List<JsonNode>> matsByPg) {
+        List<JsonNode> heads = materialCode == null ? null : headsByMoCode.get(billNo + "|" + materialCode);
+        if (heads == null || heads.isEmpty()) heads = headsByMo.get(billNo);
+        if (heads == null || heads.isEmpty()) return;
+        JsonNode head = null;
+        for (JsonNode h : heads) {
+            String ws = clean(text(h, "kd_workshop_name"));
+            if (ws != null && ws.contains("注塑")) { head = h; break; }
+        }
+        if (head == null) head = heads.get(0);
+        wo.setHubPgNo(cut(clean(text(head, "pg_no")), 64));
+        wo.setHubPpbomNo(cut(clean(text(head, "kd_ppbom_no")), 64));
+        wo.setHubWmsPgdNo(cut(clean(text(head, "wms_pgd_no")), 64));
+        Set<String> feedParts = new LinkedHashSet<>();
+        List<JsonNode> primaryMats = new ArrayList<>();
+        for (JsonNode h : heads) {
+            String pg = clean(text(h, "pg_no"));
+            if (pg == null) continue;
+            List<JsonNode> matRows = matsByPg.get(pg);
+            if (matRows == null) continue;
+            for (JsonNode m : matRows) {
+                String type = clean(text(m, "kd_material_type"));
+                if (type == null || "1".equals(type)) primaryMats.add(m);
+            }
+        }
+        if (primaryMats.isEmpty()) {
+            for (JsonNode h : heads) {
+                String pg = clean(text(h, "pg_no"));
+                if (pg == null) continue;
+                List<JsonNode> matRows = matsByPg.get(pg);
+                if (matRows != null) primaryMats.addAll(matRows);
+            }
+        }
+        for (JsonNode m : primaryMats) {
+            String nm = clean(text(m, "kd_material_name"));
+            String sp = clean(text(m, "kd_material_spec"));
+            String cd = clean(text(m, "kd_material_code"));
+            String part;
+            if (nm != null && sp != null) part = nm + " " + sp;
+            else if (nm != null) part = nm;
+            else if (sp != null) part = sp;
+            else part = cd;
+            if (part != null && !part.isBlank()) feedParts.add(part);
+        }
+        if (!feedParts.isEmpty()) {
+            wo.setFeedMaterial(cut(String.join("；", feedParts), 500));
+        }
     }
 
     /**

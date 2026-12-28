@@ -22,6 +22,115 @@ const compareDate = (a?: string | null, b?: string | null) => {
   return dayjs(a).valueOf() - dayjs(b).valueOf();
 };
 
+const fmtNoticeDate = (v?: string) => {
+  if (!v) return '—';
+  const d = dayjs(v);
+  return d.isValid() ? d.format('YYYY/M/D') : String(v);
+};
+
+const fmtNoticeDateTime = (raw?: string, fallback?: string) => {
+  if (raw) {
+    const d = dayjs(raw);
+    return d.isValid() ? d.format('YYYY/M/D HH:mm:ss') : String(raw);
+  }
+  if (fallback) {
+    const d = dayjs(fallback);
+    return d.isValid() ? d.format('YYYY/M/D 00:00:00') : String(fallback);
+  }
+  return '—';
+};
+
+/** 生产订单通知单（总工单）：字段由金蝶生产工单 + 集中心生产派工单头/用料明细聚合生成 */
+function NoticeSheet({ row }: { row: WorkOrder }) {
+  const cell: React.CSSProperties = {
+    border: '1px solid #8c8c8c', padding: '6px 8px', fontSize: 12, lineHeight: 1.55,
+    verticalAlign: 'middle', wordBreak: 'break-all', background: '#fff', color: '#111',
+  };
+  const th: React.CSSProperties = { ...cell, background: '#f5f5f5', fontWeight: 600, textAlign: 'center', whiteSpace: 'nowrap' };
+  const codeBox = (label: string, value?: string) => (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+      <div style={{ width: 74, height: 74, border: '1px solid #333', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, textAlign: 'center', padding: 4 }}>
+        二维码<br />{value || '—'}
+      </div>
+      <span style={{ fontSize: 11 }}>{label}</span>
+    </div>
+  );
+  const feedMaterial = row.feedMaterial || '—';
+  const corresponding = row.correspondingProduct || `${row.name || '—'}（${row.status || '—'}）`;
+  const customerPartSpec = row.customerPartSpec || [row.material, row.model].filter(Boolean).join(' / ') || '/';
+  const workSection = row.workshop ? (row.workshop.includes('注塑') ? '注塑' : row.workshop) : (row.process || '—');
+  return (
+    <div style={{ background: '#fff', padding: '6px 4px 2px', color: '#111' }}>
+      <div style={{ textAlign: 'center', fontSize: 22, fontWeight: 700, letterSpacing: 2, marginBottom: 6 }}>生产订单通知单（总工单）</div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 8, fontSize: 12 }}>
+        <div style={{ display: 'flex', gap: 18, alignItems: 'center' }}>
+          {codeBox('工单码', row.orderNo)}
+          <div><b>打印日期：</b>{dayjs().format('YYYY/M/D')}</div>
+        </div>
+        <div style={{ fontSize: 14 }}><b>下达日期：</b>{fmtNoticeDate(row.orderDate)}</div>
+      </div>
+      <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+        <tbody>
+          <tr>
+            <td style={th}>工单号</td>
+            <td style={cell}>{row.orderNo || '—'}</td>
+            <td style={th}>品名</td>
+            <td style={{ ...cell, width: 170 }}>{row.name || '—'}</td>
+            <td style={th}>用料</td>
+            <td style={{ ...cell, width: 150 }}>{feedMaterial}</td>
+            <td style={th}>对应成品(状态)</td>
+            <td style={{ ...cell, width: 150 }}>{corresponding}</td>
+            <td style={th}>客户料号/规格</td>
+            <td style={{ ...cell, width: 120 }}>{customerPartSpec}</td>
+            <td style={th}>需求数量</td>
+            <td style={{ ...cell, textAlign: 'right', width: 70 }}>{row.reqQty ?? 0}</td>
+            <td style={th}>周期(s)</td>
+            <td style={{ ...cell, textAlign: 'right', width: 64 }}>{row.cycleSeconds ?? 0}</td>
+            <td style={th}>日产量</td>
+            <td style={{ ...cell, textAlign: 'right', width: 64 }}>{row.dailyOutput ?? 0}</td>
+            <td style={th}>销售代表</td>
+            <td style={cell}>{row.sales || '—'}</td>
+            <td style={th}>客户</td>
+            <td style={cell}>{row.customer || '—'}</td>
+          </tr>
+          <tr>
+            <td style={th}>模穴数</td>
+            <td style={cell}>{row.cavities ?? '—'}</td>
+            <td style={th}>浇口总重量</td>
+            <td style={{ ...cell, textAlign: 'right' }}>{row.gateTotalWeight ?? 0}</td>
+            <td style={th}>产品净重</td>
+            <td style={{ ...cell, textAlign: 'right' }}>{row.productNetWeight ?? 0}</td>
+            <td style={th}>含浇口单重</td>
+            <td style={{ ...cell, textAlign: 'right' }}>{row.gateUnitWeight ?? 0}</td>
+            <td style={th}>工段名称</td>
+            <td style={cell}>{workSection}</td>
+            <td style={th}>模具编号</td>
+            <td style={cell} colSpan={2}>{row.mold || '—'}</td>
+            <td style={th}>开工时间</td>
+            <td style={cell} colSpan={2}>{fmtNoticeDateTime(row.startTimeText, row.startDate)}</td>
+            <td style={th}>完工时间</td>
+            <td style={cell} colSpan={3}>{fmtNoticeDateTime(row.finishTimeText, row.finishDate)}</td>
+          </tr>
+          <tr>
+            <td style={th}>备注</td>
+            <td style={cell} colSpan={7}>{row.remark || '—'}</td>
+            <td style={th}>计划备注</td>
+            <td style={cell} colSpan={11}>{row.planRemark || '—'}</td>
+          </tr>
+          <tr>
+            <td style={th}>集采信息</td>
+            <td style={cell} colSpan={9}>
+              派工单号：{row.hubPgNo || '—'} · PPBOM：{row.hubPpbomNo || '—'} · WMS派工单：{row.hubWmsPgdNo || '—'}
+            </td>
+            <td style={{ ...cell, textAlign: 'center' }} colSpan={2}>{codeBox('模具码', row.mold)}</td>
+            <td style={cell} colSpan={8}>金蝶工单 {row.orderNo || '—'} · 状态 {row.status || '—'}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default function OrdersPage() {
   const { hasRole } = useAuth();
   const navigate = useNavigate();
@@ -37,6 +146,7 @@ export default function OrdersPage() {
   const [editing, setEditing] = useState<WorkOrder | null>(null);
   const [readonly, setReadonly] = useState(false);
   const [detailRow, setDetailRow] = useState<WorkOrder | null>(null);
+  const [noticeOpen, setNoticeOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form] = Form.useForm();
   const [kdOpen, setKdOpen] = useState(false);
@@ -339,8 +449,8 @@ export default function OrdersPage() {
       <Modal
         title={`工单详情${detailRow?.orderNo ? ` · ${detailRow.orderNo}` : ''}`}
         open={!!detailRow}
-        onCancel={() => setDetailRow(null)}
-        footer={<Button onClick={() => setDetailRow(null)}>关闭</Button>}
+        onCancel={() => { setNoticeOpen(false); setDetailRow(null); }}
+        footer={<Space><Button type="primary" onClick={() => setNoticeOpen(true)}>生产订单通知单</Button><Button onClick={() => setDetailRow(null)}>关闭</Button></Space>}
         width={760}
       >
         {detailRow && (
@@ -348,6 +458,9 @@ export default function OrdersPage() {
             <Descriptions.Item label="工单号">{detailRow.orderNo || '—'}</Descriptions.Item>
             <Descriptions.Item label="状态"><Tag color={STATUS_COLOR[detailRow.status || ''] || 'default'}>{detailRow.status || '—'}</Tag></Descriptions.Item>
             <Descriptions.Item label="产品名称" span={2}>{detailRow.name || '—'}</Descriptions.Item>
+            <Descriptions.Item label="用料" span={2}>{detailRow.feedMaterial || '—'}</Descriptions.Item>
+            <Descriptions.Item label="对应成品(状态)" span={2}>{detailRow.correspondingProduct || `${detailRow.name || '—'}（${detailRow.status || '—'}）`}</Descriptions.Item>
+            <Descriptions.Item label="客户料号/规格" span={2}>{detailRow.customerPartSpec || [detailRow.material, detailRow.model].filter(Boolean).join(' / ') || '/'}</Descriptions.Item>
             <Descriptions.Item label="物料编码">{detailRow.material || '—'}</Descriptions.Item>
             <Descriptions.Item label="规格">{detailRow.model || '—'}</Descriptions.Item>
             <Descriptions.Item label="模具编号">{detailRow.mold || '—'}</Descriptions.Item>
@@ -364,6 +477,19 @@ export default function OrdersPage() {
             <Descriptions.Item label="备注" span={2}>{detailRow.planRemark || '—'}</Descriptions.Item>
           </Descriptions>
         )}
+      </Modal>
+
+      <Modal
+        title="生产订单通知单（总工单）"
+        open={noticeOpen}
+        onCancel={() => setNoticeOpen(false)}
+        width={1180}
+        footer={[
+          <Button key="close" onClick={() => setNoticeOpen(false)}>关闭</Button>,
+          <Button key="print" type="primary" onClick={() => window.print()}>打印</Button>,
+        ]}
+      >
+        {detailRow && <NoticeSheet row={detailRow} />}
       </Modal>
 
       <Modal

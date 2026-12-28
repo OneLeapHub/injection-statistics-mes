@@ -22,6 +22,24 @@ public class WorkOrder {
     /** 生产车间（金蝶工单 FWorkShopID.FName，多明细行时优先取注塑车间行） */
     private String workshop;
     private String material;
+    /** 用料：hub-dispatch.dispatch-mat 主料明细聚合 */
+    private String feedMaterial;
+    /** 对应成品(状态) */
+    private String correspondingProduct;
+    /** 客户料号/规格 */
+    private String customerPartSpec;
+    private BigDecimal cycleSeconds;
+    private BigDecimal dailyOutput;
+    private BigDecimal gateTotalWeight;
+    private BigDecimal productNetWeight;
+    private BigDecimal gateUnitWeight;
+    /** 集成本地派工单号 / 金蝶 PPBOM 单号 / WMS 派工单号 */
+    private String hubPgNo;
+    private String hubPpbomNo;
+    private String hubWmsPgdNo;
+    /** 金蝶 FStartDate / FFinishDate 原文 */
+    private String startTimeText;
+    private String finishTimeText;
     private String name;
     private String model;
     private LocalDate orderDate;

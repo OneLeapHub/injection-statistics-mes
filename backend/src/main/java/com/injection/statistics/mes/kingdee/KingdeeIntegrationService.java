@@ -157,6 +157,7 @@ public class KingdeeIntegrationService {
         int skipped = 0;
         int dispatchHeadFetched = 0;
         int dispatchMatFetched = 0;
+        Map<String, Integer> rawStatusCounts = new LinkedHashMap<>();
         try {
             String token = acquireToken();
             // 工单管理与排产工单统一以集成中心「生产派工单（金蝶关联 wms）」为数据源：
@@ -179,6 +180,8 @@ public class KingdeeIntegrationService {
                 if (workshop == null || !workshop.contains("注塑")) continue;
                 LocalDate orderDate = parseDate(text(head, "kd_create_date", "kd_order_date", "create_date"));
                 if (orderDate != null && (orderDate.isBefore(rangeFrom) || orderDate.isAfter(rangeTo))) continue;
+                String rawStatus = text(head, "kd_status", "status", "status_name");
+                rawStatusCounts.merge(rawStatus == null ? "<null>" : rawStatus, 1, Integer::sum);
                 try {
                     lastUpsertCreated.remove();
                     String externalId = upsertDispatchHead(head, workshop, orderDate, matsByPg);
@@ -243,6 +246,7 @@ public class KingdeeIntegrationService {
         result.put("skippedCount", skipped);
         result.put("dispatchHeadFetched", dispatchHeadFetched);
         result.put("dispatchMatFetched", dispatchMatFetched);
+        result.put("dispatchStatusCounts", rawStatusCounts);
         result.put("message", message);
         result.put("syncedAt", LocalDateTime.now().format(MINUTE_FMT));
         result.put("orderCount", workOrderMapper.selectCount(null));

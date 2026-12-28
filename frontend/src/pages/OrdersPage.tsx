@@ -381,11 +381,12 @@ export default function OrdersPage() {
         <Table<WorkOrder>
           rowKey="id"
           size="small"
+          className="orders-table-compact"
           loading={loading}
           dataSource={filteredRows}
           pagination={{ pageSize: 12, size: 'small', showSizeChanger: false }}
           locale={{ emptyText: <Empty description="暂无工单" /> }}
-          scroll={{ x: 2150 }}
+          scroll={{ x: 2250 }}
           columns={[
             {
               title: '工单号', dataIndex: 'orderNo', width: 210, fixed: 'left', ellipsis: true,
@@ -412,10 +413,10 @@ export default function OrdersPage() {
             },
             {
               title: '派工单号', dataIndex: 'hubPgNo', width: 190, ellipsis: true,
-              render: (v: string) => <span title={v || ''} style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.5 }}>{v || '—'}</span>,
+              render: (v: string) => <span title={v || ''} style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.4 }}>{v || '—'}</span>,
             },
-            { title: '用料', dataIndex: 'feedMaterial', width: 260, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.5 }}>{v || '—'}</span> },
-            { title: '产品名称', dataIndex: 'name', width: 220, render: (v) => <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v}</span> },
+            { title: '用料', dataIndex: 'feedMaterial', width: 320, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.4 }}>{v || '—'}</span> },
+            { title: '产品名称', dataIndex: 'name', width: 220, render: (v) => <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.4 }}>{v}</span> },
             { title: '物料规格', dataIndex: 'model', width: 110, ellipsis: true },
             { title: '需求数量', dataIndex: 'reqQty', width: 84, align: 'right' },
             { title: '下达日期', dataIndex: 'orderDate', width: 112, sorter: (a, b) => compareDate(a.orderDate, b.orderDate), sortDirections: ['ascend', 'descend'], render: (v) => fmtDate(v) },
@@ -423,7 +424,7 @@ export default function OrdersPage() {
             { title: '完工日期', dataIndex: 'finishDate', width: 112, sorter: (a, b) => compareDate(a.finishDate, b.finishDate), sortDirections: ['ascend', 'descend'], render: (v) => fmtDate(v) },
             { title: '状态', dataIndex: 'status', width: 82, render: (v) => <Tag color={STATUS_COLOR[v] || 'default'}>{v}</Tag> },
             { title: '客户', dataIndex: 'customer', width: 130, ellipsis: true },
-            { title: '备注', dataIndex: 'systemRemark', width: 180, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.5 }}>{v || '—'}</span> },
+            { title: '备注', dataIndex: 'systemRemark', width: 180, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.4 }}>{v || '—'}</span> },
             {
               title: '操作', width: 178, fixed: 'right',
               render: (_: any, r: WorkOrder) => (

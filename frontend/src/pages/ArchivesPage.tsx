@@ -24,9 +24,9 @@ const SEGMENTS: SegConfig[] = [
     key: 'person', label: '人员档案', nameField: 'name',
     columns: [
       {
-        title: '工号', dataIndex: 'id', width: 150, ellipsis: true,
+        title: '工号', dataIndex: 'userId', width: 150, ellipsis: true,
         render: (v: any, r: any) => {
-          const text = r?.employeeNo || v;
+          const text = r?.userId || r?.employeeNo || v;
           return <span title={String(text || '')} style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{text || '—'}</span>;
         },
       },
@@ -127,7 +127,11 @@ export default function ArchivesPage() {
     const cols = config.columns;
     const data = rows.map((r) => {
       const o: Record<string, any> = {};
-      cols.forEach((c) => { o[c.title] = r[c.dataIndex]; });
+      cols.forEach((c) => {
+        o[c.title] = c.dataIndex === 'userId'
+          ? (r.userId || r.employeeNo || r.id)
+          : r[c.dataIndex];
+      });
       return o;
     });
     exportExcel(data, `${config.label}-${new Date().toISOString().slice(0, 10)}`, config.label);

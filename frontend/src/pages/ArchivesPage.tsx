@@ -21,6 +21,24 @@ const statusRender = (v: any) => {
   return <Tag color={color}>{s}</Tag>;
 };
 
+const MOLD_TAG: React.CSSProperties = {
+  display: 'inline-block', maxWidth: '100%', padding: '1px 6px', borderRadius: 4,
+  background: '#fff7e6', border: '1px solid #ffd591', color: '#b45309',
+  fontWeight: 700, lineHeight: 1.55, fontSize: 12, whiteSpace: 'nowrap',
+  overflow: 'hidden', textOverflow: 'ellipsis',
+};
+const renderMoldCell = (v?: string) => {
+  if (!v) return '—';
+  const parts = String(v).split(/[，,；;、/\n]+/).map((s) => s.trim()).filter(Boolean);
+  if (!parts.length) return '—';
+  if (parts.length === 1) return <span style={{ ...MOLD_TAG, whiteSpace: 'normal', wordBreak: 'break-all' }}>{parts[0]}</span>;
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, maxWidth: '100%' }}>
+      {parts.map((p, i) => <span key={`${p}-${i}`} title={p} style={MOLD_TAG}>{p}</span>)}
+    </div>
+  );
+};
+
 const SEGMENTS: SegConfig[] = [
   {
     key: 'person', label: '人员档案', nameField: 'name',
@@ -66,7 +84,7 @@ const SEGMENTS: SegConfig[] = [
       { title: '物料编码', dataIndex: 'id', width: 130, ellipsis: true },
       { title: '物料名称', dataIndex: 'name', width: 180, ellipsis: true },
       { title: '规格', dataIndex: 'spec', width: 180, ellipsis: true },
-      { title: '模具编号', dataIndex: 'mold', width: 170, render: (v: string) => v ? <span style={{ display: 'inline-block', padding: '1px 7px', borderRadius: 4, background: '#fff7e6', border: '1px solid #ffd591', color: '#d46b08', fontWeight: 700, lineHeight: 1.55, wordBreak: 'break-all' }}>{v}</span> : '—' },
+      { title: '模具编号', dataIndex: 'mold', width: 240, render: (v: string) => renderMoldCell(v) },
       { title: '车间', dataIndex: 'workshop', width: 110, ellipsis: true },
       { title: '状态', dataIndex: 'status', width: 80, render: statusRender },
       { title: '更新时间', dataIndex: 'updatedAt', width: 140, render: (v) => fmtDateTime(v) },

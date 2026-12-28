@@ -23,12 +23,12 @@ const renderMoldHighlight = (v?: string) => v ? <span style={MOLD_HIGHLIGHT}>{v}
 // 表格里多副模具拆成独立标签换行排列，避免长文本挤压重叠、保证字迹清晰完整
 const renderMoldTags = (v?: string) => {
   if (!v) return '—';
-  const parts = String(v).split(/[，,；;、\n]+/).map((s) => s.trim()).filter(Boolean);
-  if (parts.length <= 1) return <span style={{ ...MOLD_HIGHLIGHT, padding: '2px 7px', whiteSpace: 'nowrap' }}>{v}</span>;
+  const parts = String(v).split(/[，,；;、/\n]+/).map((s) => s.trim()).filter(Boolean);
+  if (parts.length <= 1) return <span style={{ ...MOLD_HIGHLIGHT, padding: '2px 7px', wordBreak: 'break-all' }}>{v}</span>;
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, maxWidth: '100%' }}>
       {parts.map((p, i) => (
-        <span key={`${p}-${i}`} style={{ ...MOLD_HIGHLIGHT, padding: '2px 7px', whiteSpace: 'nowrap' }}>{p}</span>
+        <span key={`${p}-${i}`} title={p} style={{ ...MOLD_HIGHLIGHT, padding: '2px 7px', maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p}</span>
       ))}
     </div>
   );

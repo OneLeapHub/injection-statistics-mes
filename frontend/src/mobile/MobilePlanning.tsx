@@ -28,11 +28,11 @@ const MOLD_TAG: React.CSSProperties = {
 };
 const renderMobileMold = (v?: string) => {
   if (!v) return <span style={{ color: '#9aa8b3' }}>—</span>;
-  const parts = String(v).split(/[，,；;、\n]+/).map((s) => s.trim()).filter(Boolean);
+  const parts = String(v).split(/[，,；;、/\n]+/).map((s) => s.trim()).filter(Boolean);
   if (!parts.length) return <span style={{ color: '#9aa8b3' }}>—</span>;
   return (
-    <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4 }}>
-      {parts.map((p, i) => <span key={`${p}-${i}`} style={MOLD_TAG}>{p}</span>)}
+    <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4, maxWidth: '100%' }}>
+      {parts.map((p, i) => <span key={`${p}-${i}`} title={p} style={{ ...MOLD_TAG, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p}</span>)}
     </span>
   );
 };

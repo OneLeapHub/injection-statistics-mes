@@ -22,7 +22,11 @@ public interface WorkOrderMapper extends BaseMapper<WorkOrder> {
     @Update("update work_order set deleted = 0 where id = #{id}")
     int restoreById(@Param("id") Long id);
 
-    /** 物理删除非注塑车间（工段名称不含注塑）的金蝶工单，只保留注塑工单 */
-    @Delete("delete from work_order where source = 'KINGDEE' and (workshop is null or workshop not like '%注塑%')")
+    /** 物理删除非注塑车间（工段名称不含注塑）的金蝶/派工单工单，只保留注塑工单 */
+    @Delete("delete from work_order where source in ('KINGDEE','HUB_DISPATCH') and (workshop is null or workshop not like '%注塑%')")
     int hardDeleteNonInjection();
+
+    /** 工单管理/排产工单改由集成中心派工单台账同步后，物理清理旧的金蝶生产工单来源行 */
+    @Delete("delete from work_order where source = 'KINGDEE'")
+    int purgeLegacyKingdee();
 }

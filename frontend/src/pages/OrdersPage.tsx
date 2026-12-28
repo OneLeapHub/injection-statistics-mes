@@ -123,7 +123,7 @@ function NoticeSheet({ row }: { row: WorkOrder }) {
               派工单号：{row.hubPgNo || '—'} · PPBOM：{row.hubPpbomNo || '—'} · WMS派工单：{row.hubWmsPgdNo || '—'}
             </td>
             <td style={{ ...cell, textAlign: 'center' }} colSpan={2}>{codeBox('模具码', row.mold)}</td>
-            <td style={cell} colSpan={8}>金蝶工单 {row.orderNo || '—'} · 状态 {row.status || '—'}</td>
+            <td style={cell} colSpan={8}>派工单 {row.orderNo || '—'} · 状态 {row.status || '—'}</td>
           </tr>
         </tbody>
       </table>

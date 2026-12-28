@@ -157,83 +157,77 @@ public class KingdeeIntegrationService {
         int skipped = 0;
         try {
             String token = acquireToken();
-            List<JsonNode> items = fetchAllWorkOrders(token);
-            // 集中心第二条数据源：生产派工单头（金蝶关联 WMS）+ 派工单用料明细
-            List<JsonNode> dispatchHeads = new ArrayList<>();
-            List<JsonNode> dispatchMats = new ArrayList<>();
-            boolean dispatchLoaded = false;
-            try {
-                dispatchHeads = fetchAllHubDispatch(token, DEF_DISPATCH_HEAD_PATH, 500);
-                dispatchMats = fetchAllHubDispatch(token, DEF_DISPATCH_MAT_PATH, 1000);
-                dispatchLoaded = true;
-                log.info("Hub dispatch pulled: heads={}, mats={}", dispatchHeads.size(), dispatchMats.size());
-            } catch (Exception ex) {
-                log.warn("Hub dispatch pull failed, work order sync will continue without dispatch enrichment: {}", ex.getMessage());
-            }
-            Map<String, List<JsonNode>> headsByMoCode = new HashMap<>();
-            Map<String, List<JsonNode>> headsByMo = new HashMap<>();
-            for (JsonNode h : dispatchHeads) {
-                String mo = clean(text(h, "kd_mo_no"));
-                String code = clean(text(h, "kd_material_code"));
-                if (mo == null) continue;
-                headsByMo.computeIfAbsent(mo, k -> new ArrayList<>()).add(h);
-                if (code != null) headsByMoCode.computeIfAbsent(mo + "|" + code, k -> new ArrayList<>()).add(h);
-            }
+            // 工单管理与排产工单统一以集成中心「生产派工单（金蝶关联 wms）」为数据源：
+            // 派工单头 dispatch-head（每张派工单一行）+ 派工单用料明细 dispatch-mat（主料聚合为「用料」）
+            List<JsonNode> dispatchHeads = fetchAllHubDispatch(token, DEF_DISPATCH_HEAD_PATH, 500);
+            List<JsonNode> dispatchMats = fetchAllHubDispatch(token, DEF_DISPATCH_MAT_PATH, 500);
+            log.info("Hub dispatch pulled: heads={}, mats={}", dispatchHeads.size(), dispatchMats.size());
             Map<String, List<JsonNode>> matsByPg = new HashMap<>();
             for (JsonNode m : dispatchMats) {
                 String pg = clean(text(m, "pg_no"));
                 if (pg != null) matsByPg.computeIfAbsent(pg, k -> new ArrayList<>()).add(m);
             }
-            // 物料编码 -> 物料名称，个别明细行物料名称为空时按物料编码补全
-            Map<String, String> materialNames = new HashMap<>();
-            for (JsonNode item : items) {
-                String code = clean(text(item, "FMaterialId.FNumber", "FMaterialNumber", "FNumber", "物料编码"));
-                String nm = clean(text(item, "FMaterialId.FName", "MaterialName", "FName", "物料名称"));
-                if (code != null && nm != null) materialNames.putIfAbsent(code, nm);
-            }
-            total = items.size();
-            for (JsonNode item : items) {
+            LocalDate rangeFrom = LocalDate.parse(settingService.get("kingdeeDateFrom", DEF_DATE_FROM).substring(0, 10));
+            LocalDate rangeTo = LocalDate.parse(settingService.get("kingdeeDateTo", DEF_DATE_TO).substring(0, 10));
+            Set<String> activeExternalIds = new LinkedHashSet<>();
+            for (JsonNode head : dispatchHeads) {
+                String workshop = clean(text(head, "kd_workshop_name"));
+                if (workshop == null || !workshop.contains("注塑")) continue;
+                LocalDate orderDate = parseDate(text(head, "kd_create_date", "kd_order_date", "create_date"));
+                if (orderDate != null && (orderDate.isBefore(rangeFrom) || orderDate.isAfter(rangeTo))) continue;
                 try {
-                    String action = upsertItem(item, materialNames, dispatchLoaded, headsByMoCode, headsByMo, matsByPg);
-                    if ("inserted".equals(action)) inserted++;
-                    else if ("updated".equals(action)) updated++;
-                    else skipped++;
+                    lastUpsertCreated.remove();
+                    String externalId = upsertDispatchHead(head, workshop, orderDate, matsByPg);
+                    if (externalId == null) {
+                        skipped++;
+                        continue;
+                    }
+                    activeExternalIds.add(externalId);
+                    if (Boolean.TRUE.equals(lastUpsertCreated.get())) inserted++;
+                    else updated++;
                 } catch (Exception ex) {
                     skipped++;
                     String em = String.valueOf(ex.getMessage()).replace("\r", " ").replace("\n", " | ");
                     if (em.length() > 800) em = em.substring(0, 800);
-                    log.warn("Kingdee work order row skipped: billNo=[{}] ext=[{}] err={}",
-                            text(item, "FBillNo", "BillNo", "orderNo", "工单号"), rowKey(item), em);
+                    log.warn("Hub dispatch head row skipped: pg=[{}] mo=[{}] err={}",
+                            text(head, "pg_no"), text(head, "kd_mo_no"), em);
                 }
             }
-            LocalDate rangeFrom = LocalDate.parse(settingService.get("kingdeeDateFrom", DEF_DATE_FROM).substring(0, 10));
-            LocalDate rangeTo = LocalDate.parse(settingService.get("kingdeeDateTo", DEF_DATE_TO).substring(0, 10));
-            int removed = workOrderMapper.delete(Wrappers.<WorkOrder>lambdaQuery()
-                    .eq(WorkOrder::getSource, "KINGDEE")
-                    .isNotNull(WorkOrder::getOrderDate)
-                    .and(w -> w.lt(WorkOrder::getOrderDate, rangeFrom).or().gt(WorkOrder::getOrderDate, rangeTo)));
+            // 清理旧金蝶生产工单来源与本次派工单台账中已不存在的派工单，避免工单管理/排产工单重复
+            int removedLegacy = workOrderMapper.purgeLegacyKingdee();
+            List<WorkOrder> existingDispatch = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
+                    .eq(WorkOrder::getSource, "HUB_DISPATCH"));
+            int removedStale = 0;
+            for (WorkOrder row : existingDispatch) {
+                if (row.getExternalId() == null || !activeExternalIds.contains(row.getExternalId())) {
+                    workOrderMapper.deleteById(row.getId());
+                    removedStale++;
+                }
+            }
             int removedNonInjection = workOrderMapper.hardDeleteNonInjection();
-            message = "金蝶工单同步完成：共 " + total + " 条，新增 " + inserted + " 条，更新 " + updated + " 条"
-                    + (removed > 0 ? "，清理日期范围外旧工单 " + removed + " 条" : "")
-                    + (removedNonInjection > 0 ? "，物理删除非注塑工单 " + removedNonInjection + " 条" : "")
+            total = activeExternalIds.size();
+            message = "生产派工单同步完成：共 " + total + " 条，新增 " + inserted + " 条，更新 " + updated + " 条"
+                    + (removedLegacy > 0 ? "，清理旧金蝶工单 " + removedLegacy + " 条" : "")
+                    + (removedStale > 0 ? "，清理已失效派工单 " + removedStale + " 条" : "")
+                    + (removedNonInjection > 0 ? "，清理非注塑派工单 " + removedNonInjection + " 条" : "")
                     + (skipped > 0 ? "，跳过 " + skipped + " 条" : "");
-            settingService.put("kingdeeLastSyncAt", LocalDateTime.now().format(MINUTE_FMT), "金蝶工单最近同步时间");
-            settingService.put("kingdeeLastSyncMessage", message, "金蝶工单最近同步结果");
-            settingService.put("kingdeeLastSyncStatus", status, "金蝶工单最近同步状态");
+            settingService.put("kingdeeLastSyncAt", LocalDateTime.now().format(MINUTE_FMT), "金蝶派工单最近同步时间");
+            settingService.put("kingdeeLastSyncMessage", message, "金蝶派工单最近同步结果");
+            settingService.put("kingdeeLastSyncStatus", status, "金蝶派工单最近同步状态");
         } catch (BusinessException e) {
             status = "FAILED";
             message = e.getMessage();
-            settingService.put("kingdeeLastSyncAt", LocalDateTime.now().format(MINUTE_FMT), "金蝶工单最近同步时间");
-            settingService.put("kingdeeLastSyncMessage", message, "金蝶工单最近同步结果");
-            settingService.put("kingdeeLastSyncStatus", status, "金蝶工单最近同步状态");
+            settingService.put("kingdeeLastSyncAt", LocalDateTime.now().format(MINUTE_FMT), "金蝶派工单最近同步时间");
+            settingService.put("kingdeeLastSyncMessage", message, "金蝶派工单最近同步结果");
+            settingService.put("kingdeeLastSyncStatus", status, "金蝶派工单最近同步状态");
             writeSyncLog(started, status, 0, 0, message);
             throw e;
         } catch (Exception e) {
             status = "FAILED";
-            message = "金蝶工单同步失败：" + e.getMessage();
-            settingService.put("kingdeeLastSyncAt", LocalDateTime.now().format(MINUTE_FMT), "金蝶工单最近同步时间");
-            settingService.put("kingdeeLastSyncMessage", message, "金蝶工单最近同步结果");
-            settingService.put("kingdeeLastSyncStatus", status, "金蝶工单最近同步状态");
+            message = "生产派工单同步失败：" + e.getMessage();
+            settingService.put("kingdeeLastSyncAt", LocalDateTime.now().format(MINUTE_FMT), "金蝶派工单最近同步时间");
+            settingService.put("kingdeeLastSyncMessage", message, "金蝶派工单最近同步结果");
+            settingService.put("kingdeeLastSyncStatus", status, "金蝶派工单最近同步状态");
             writeSyncLog(started, status, 0, 0, message);
             throw new BusinessException(message);
         }
@@ -249,9 +243,158 @@ public class KingdeeIntegrationService {
         return result;
     }
 
+    private final ThreadLocal<Boolean> lastUpsertCreated = new ThreadLocal<>();
+
+    private String upsertDispatchHead(JsonNode head, String workshop, LocalDate orderDate,
+                                      Map<String, List<JsonNode>> matsByPg) {
+        String pgNo = clean(text(head, "pg_no"));
+        String kdMoNo = clean(text(head, "kd_mo_no"));
+        String ppbomNo = clean(text(head, "kd_ppbom_no"));
+        String entryId = clean(text(head, "kd_fmo_entry_id"));
+        String materialNo = clean(text(head, "kd_material_code"));
+        String name = clean(text(head, "kd_material_name"));
+        String spec = clean(text(head, "kd_material_spec"));
+        if (name == null || name.isBlank()) name = materialNo;
+        if (pgNo == null && kdMoNo == null) return null;
+        String externalId = "DISPATCH:" + (pgNo != null ? pgNo : "MO-" + kdMoNo)
+                + (entryId != null ? ":" + entryId : "")
+                + (pgNo == null && materialNo != null ? ":" + materialNo : "");
+        WorkOrder existing = workOrderMapper.selectOne(Wrappers.<WorkOrder>lambdaQuery()
+                .eq(WorkOrder::getExternalId, externalId).last("LIMIT 1"));
+        if (existing == null) {
+            WorkOrder softDeleted = workOrderMapper.selectAnyByExternalId(externalId);
+            if (softDeleted != null) {
+                workOrderMapper.restoreById(softDeleted.getId());
+                softDeleted.setDeleted(0);
+                existing = softDeleted;
+            }
+        }
+        boolean creating = existing == null;
+        WorkOrder wo = creating ? new WorkOrder() : existing;
+        if (creating) {
+            wo.setDoneQty(BigDecimal.ZERO);
+            wo.setOrderNo(cut((kdMoNo != null ? kdMoNo : pgNo), 128));
+            wo.setOrderDate(orderDate);
+        } else {
+            if (wo.getOrderNo() == null || wo.getOrderNo().isBlank()) wo.setOrderNo(cut((kdMoNo != null ? kdMoNo : pgNo), 128));
+            if (orderDate != null) wo.setOrderDate(orderDate);
+        }
+        String statusRaw = text(head, "kd_status", "status", "status_name");
+        String mappedStatus = mapDispatchStatus(statusRaw);
+        wo.setSource("HUB_DISPATCH");
+        wo.setExternalId(externalId);
+        wo.setName(cut(name == null || name.isBlank() ? ("派工单 " + (pgNo == null ? "" : pgNo)) : name, 128));
+        wo.setModel(cut(spec == null ? "" : spec, 64));
+        wo.setMaterial(cut(materialNo, 64));
+        wo.setReqQty(decimal(text(head, "kd_plan_num", "plan_num", "req_qty")));
+        wo.setHubPgNo(cut(pgNo, 64));
+        wo.setHubPpbomNo(cut(ppbomNo, 64));
+        wo.setHubWmsPgdNo(cut(clean(text(head, "wms_pgd_no")), 64));
+        String mold = extractMolds(head);
+        if (mold != null) wo.setMold(cut(mold, 500));
+        else if (wo.getMold() == null) wo.setMold("");
+        wo.setWorkshop(cut(workshop, 64));
+        wo.setProcess(cut("车间 " + workshop, 64));
+        if (creating || !"已完工".equals(wo.getStatus())) wo.setStatus(mappedStatus);
+        if (wo.getStartDate() == null) {
+            wo.setStartDate(parseDate(text(head, "kd_start_date", "kd_plan_start_date", "kd_plan_start")));
+        }
+        if (wo.getFinishDate() == null) {
+            wo.setFinishDate(parseDate(text(head, "kd_finish_date", "kd_plan_finish_date", "kd_plan_finish")));
+        }
+        if (wo.getSales() == null) wo.setSales(clean(text(head, "sales_name", "sales")));
+        if (wo.getCustomer() == null) wo.setCustomer(clean(text(head, "customer_name", "customer")));
+        // 派工单用料明细按 pg_no 聚合主料（kd_material_type=1；没有主料标记时取全部明细）
+        List<JsonNode> matRows = pgNo == null ? null : matsByPg.get(pgNo);
+        Set<String> feedParts = new LinkedHashSet<>();
+        List<JsonNode> primaryMats = new ArrayList<>();
+        if (matRows != null) {
+            for (JsonNode m : matRows) {
+                String type = clean(text(m, "kd_material_type"));
+                if (type == null || "1".equals(type)) primaryMats.add(m);
+            }
+            if (primaryMats.isEmpty()) primaryMats.addAll(matRows);
+        }
+        for (JsonNode m : primaryMats) {
+            String nm = clean(text(m, "kd_material_name"));
+            String sp = clean(text(m, "kd_material_spec"));
+            String cd = clean(text(m, "kd_material_code"));
+            String part;
+            if (nm != null && sp != null) part = nm + " " + sp;
+            else if (nm != null) part = nm;
+            else if (sp != null) part = sp;
+            else part = cd;
+            if (part != null && !part.isBlank()) feedParts.add(part);
+        }
+        if (!feedParts.isEmpty()) wo.setFeedMaterial(cut(String.join("；", feedParts), 500));
+        else if (wo.getFeedMaterial() == null) wo.setFeedMaterial("");
+        Integer cavities = extractCavities(head, name, spec);
+        if (cavities != null) wo.setCavities(cavities);
+        if (wo.getCycleSeconds() == null) wo.setCycleSeconds(BigDecimal.ZERO);
+        if (wo.getDailyOutput() == null) wo.setDailyOutput(BigDecimal.ZERO);
+        if (wo.getGateTotalWeight() == null) wo.setGateTotalWeight(BigDecimal.ZERO);
+        if (wo.getProductNetWeight() == null) wo.setProductNetWeight(BigDecimal.ZERO);
+        if (wo.getGateUnitWeight() == null) wo.setGateUnitWeight(BigDecimal.ZERO);
+        String productName = wo.getName() == null || wo.getName().isBlank() ? "派工单" : wo.getName();
+        String productSpec = wo.getModel() == null || wo.getModel().isBlank() ? "/" : wo.getModel();
+        wo.setCorrespondingProduct(cut(productName + "-" + productSpec + "（" + wo.getStatus() + "）", 500));
+        String customerPart = (materialNo == null || materialNo.isBlank() ? "" : materialNo)
+                + (spec == null || spec.isBlank() ? "" : (materialNo == null || materialNo.isBlank() ? "" : " / ") + spec);
+        wo.setCustomerPartSpec(cut(customerPart.isBlank() ? "/" : customerPart, 500));
+        StringBuilder remark = new StringBuilder();
+        if (workshop != null && !workshop.isBlank()) remark.append("车间 ").append(workshop);
+        if (ppbomNo != null && !ppbomNo.isBlank()) remark.append(remark.length() > 0 ? " · " : "").append("PPBOM ").append(ppbomNo);
+        if (pgNo != null && !pgNo.isBlank()) remark.append(remark.length() > 0 ? " · " : "").append("派工单 ").append(pgNo);
+        if (remark.length() > 0) wo.setRemark(cut(remark.toString(), 500));
+        if (creating) workOrderMapper.insert(wo); else workOrderMapper.updateById(wo);
+        lastUpsertCreated.set(creating);
+        return externalId;
+    }
+
+    private String extractMolds(JsonNode head) {
+        String textVal = clean(text(head, "molds_text"));
+        if (textVal != null) return textVal;
+        for (String key : new String[]{"molds", "mold_list"}) {
+            JsonNode v = head.get(key);
+            if (v == null || v.isNull()) continue;
+            if (v.isTextual()) {
+                String s = clean(v.asText());
+                if (s != null) return s;
+            }
+            if (v.isArray()) {
+                LinkedHashSet<String> parts = new LinkedHashSet<>();
+                for (JsonNode item : v) {
+                    if (item.isTextual()) {
+                        String s = clean(item.asText());
+                        if (s != null) parts.add(s);
+                    } else if (item.isObject()) {
+                        String s = clean(text(item, "mold_no", "moldNo", "code", "kd_mold_code", "name", "mold_name", "moldNoText"));
+                        if (s != null) parts.add(s);
+                    }
+                }
+                if (!parts.isEmpty()) return String.join("；", parts);
+            }
+        }
+        return null;
+    }
+
+    private String mapDispatchStatus(String raw) {
+        if (raw == null || raw.isBlank()) return "待开工";
+        String s = raw.trim();
+        String lower = s.toLowerCase();
+        if (s.contains("完工") || s.contains("完成") || s.contains("关闭") || s.contains("结案") || s.contains("终止")
+                || lower.contains("finish") || lower.contains("complete") || lower.contains("closed")) return "已完工";
+        if (s.contains("生产") || s.contains("开工") || s.contains("执行") || s.contains("在制")
+                || lower.contains("start") || lower.contains("doing") || lower.contains("progress")) return "生产中";
+        String code = s.endsWith(".0") ? s.substring(0, s.length() - 2) : s;
+        if ("4".equals(code)) return "生产中";
+        if ("5".equals(code) || "6".equals(code) || "7".equals(code)) return "已完工";
+        return "待开工";
+    }
+
     private void writeSyncLog(LocalDateTime started, String status, int total, int success, String message) {
         SyncLog logRow = new SyncLog();
-        logRow.setSource("KINGDEE_WORK_ORDER");
+        logRow.setSource("HUB_DISPATCH_WORK_ORDER");
         logRow.setDirection("pull");
         logRow.setStatus(status);
         logRow.setTotalCount(total);
@@ -303,10 +446,11 @@ public class KingdeeIntegrationService {
 
     private List<JsonNode> fetchAllHubDispatch(String token, String path, int pageSize) {
         List<JsonNode> all = new ArrayList<>();
-        for (int page = 1; page <= 200; page++) {
+        String cursor = null;
+        for (int page = 0; page < 500 && all.size() < 60000; page++) {
             Map<String, String> query = new LinkedHashMap<>();
-            query.put("page", String.valueOf(page));
-            query.put("pageSize", String.valueOf(pageSize));
+            query.put("limit", String.valueOf(pageSize));
+            if (cursor != null) query.put("cursor", cursor);
             JsonNode root = getJson(buildUrl(baseUrl(), path, query), token);
             List<JsonNode> items = extractItems(root);
             if (items.isEmpty()) break;
@@ -319,7 +463,9 @@ public class KingdeeIntegrationService {
                 try { total = Integer.parseInt(totalNode.asText().trim()); } catch (Exception ignored) { }
             }
             if (total >= 0 && all.size() >= total) break;
-            if (items.size() < pageSize) break;
+            String next = extractNextCursor(root);
+            if (next == null || next.isBlank() || next.equals(cursor)) break;
+            cursor = next;
         }
         return all;
     }

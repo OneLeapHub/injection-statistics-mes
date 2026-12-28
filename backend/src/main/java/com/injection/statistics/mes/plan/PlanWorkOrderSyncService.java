@@ -44,14 +44,14 @@ public class PlanWorkOrderSyncService {
         LocalDate rangeFrom = LocalDate.parse(fromText.substring(0, 10));
         LocalDate rangeTo = LocalDate.parse(toText.substring(0, 10));
         List<WorkOrder> orders = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
-                .eq(WorkOrder::getSource, "KINGDEE")
+                .eq(WorkOrder::getSource, "HUB_DISPATCH")
                 .and(w -> w.isNull(WorkOrder::getStatus).or().ne(WorkOrder::getStatus, "已完工"))
                 .ge(WorkOrder::getOrderDate, rangeFrom)
                 .le(WorkOrder::getOrderDate, rangeTo)
                 .orderByDesc(WorkOrder::getOrderDate)
                 .orderByDesc(WorkOrder::getId));
         if (orders.isEmpty()) {
-            throw new BusinessException("暂无可同步的金蝶工单，请先到工单管理同步金蝶工单");
+            throw new BusinessException("暂无可同步的生产派工单，请先到工单管理同步派工单");
         }
         int inserted = 0;
         int updated = 0;
@@ -113,7 +113,7 @@ public class PlanWorkOrderSyncService {
         refreshPublishedStatus();
         int total = activeKeys.size();
         SyncLog log = new SyncLog();
-        log.setSource("KINGDEE_PLAN_WORK_ORDER");
+        log.setSource("HUB_DISPATCH_PLAN_WORK_ORDER");
         log.setDirection("pull");
         log.setStatus("SUCCESS");
         log.setTotalCount(total);

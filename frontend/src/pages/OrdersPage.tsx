@@ -113,7 +113,7 @@ function NoticeSheet({ row }: { row: WorkOrder }) {
           </tr>
           <tr>
             <td style={th}>备注</td>
-            <td style={cell} colSpan={7}>{row.remark || '—'}</td>
+            <td style={cell} colSpan={7}>{row.systemRemark || '—'}</td>
             <td style={th}>计划备注</td>
             <td style={cell} colSpan={11}>{row.planRemark || '—'}</td>
           </tr>
@@ -314,7 +314,7 @@ export default function OrdersPage() {
     if (!filteredRows.length) return message.info('暂无工单可导出');
     exportExcel(filteredRows.map((r) => ({
       工单号: r.orderNo, 产品名称: r.name, 物料规格: r.model, 用料: r.feedMaterial || '', 需求数量: r.reqQty,
-      下达日期: r.orderDate, 实际开工日期: r.actualStartDate, 完工日期: r.finishDate, 状态: r.status, 客户: r.customer,
+      备注: r.systemRemark || '', 下达日期: r.orderDate, 实际开工日期: r.actualStartDate, 完工日期: r.finishDate, 状态: r.status, 客户: r.customer,
     })), `工单列表-${dayjs().format('YYYYMMDD')}`, '工单');
   };
 
@@ -378,7 +378,7 @@ export default function OrdersPage() {
           dataSource={filteredRows}
           pagination={{ pageSize: 12, size: 'small', showSizeChanger: false }}
           locale={{ emptyText: <Empty description="暂无工单" /> }}
-          scroll={{ x: 1780 }}
+          scroll={{ x: 1960 }}
           columns={[
             {
               title: '工单号', dataIndex: 'orderNo', width: 210, fixed: 'left', ellipsis: true,
@@ -412,6 +412,7 @@ export default function OrdersPage() {
             { title: '完工日期', dataIndex: 'finishDate', width: 112, sorter: (a, b) => compareDate(a.finishDate, b.finishDate), sortDirections: ['ascend', 'descend'], render: (v) => fmtDate(v) },
             { title: '状态', dataIndex: 'status', width: 82, render: (v) => <Tag color={STATUS_COLOR[v] || 'default'}>{v}</Tag> },
             { title: '客户', dataIndex: 'customer', width: 130, ellipsis: true },
+            { title: '备注', dataIndex: 'systemRemark', width: 180, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.5 }}>{v || '—'}</span> },
             {
               title: '操作', width: 178, fixed: 'right',
               render: (_: any, r: WorkOrder) => (
@@ -473,8 +474,9 @@ export default function OrdersPage() {
             <Descriptions.Item label="实际开工日期">{fmtDate(detailRow.actualStartDate || detailRow.startDate)}</Descriptions.Item>
             <Descriptions.Item label="完工日期">{fmtDate(detailRow.finishDate)}</Descriptions.Item>
             <Descriptions.Item label="销售">{detailRow.sales || '—'}</Descriptions.Item>
-            <Descriptions.Item label="工单备注" span={2}>{detailRow.remark || '—'}</Descriptions.Item>
-            <Descriptions.Item label="备注" span={2}>{detailRow.planRemark || '—'}</Descriptions.Item>
+            <Descriptions.Item label="金蝶备注" span={2}>{detailRow.remark || '—'}</Descriptions.Item>
+            <Descriptions.Item label="系统备注" span={2}>{detailRow.systemRemark || '—'}</Descriptions.Item>
+            <Descriptions.Item label="计划备注" span={2}>{detailRow.planRemark || '—'}</Descriptions.Item>
           </Descriptions>
         )}
       </Modal>
@@ -538,11 +540,14 @@ export default function OrdersPage() {
               <Input placeholder="销售姓名" />
             </Form.Item>
           </div>
-          <Form.Item name="remark" label="工单备注">
-            <Input.TextArea rows={2} placeholder="工单备注" />
+          <Form.Item name="remark" label="金蝶备注">
+            <Input.TextArea rows={2} placeholder="金蝶工单备注（同步时自动更新）" />
           </Form.Item>
-          <Form.Item name="planRemark" label="备注">
-            <Input.TextArea rows={2} placeholder="系统备注，如：优先排产 / 等料 / 换模后生产" />
+          <Form.Item name="systemRemark" label="备注（本系统备注）">
+            <Input.TextArea rows={2} placeholder="本系统备注，如：优先排产 / 等料 / 换模后生产" />
+          </Form.Item>
+          <Form.Item name="planRemark" label="计划备注">
+            <Input.TextArea rows={2} placeholder="计划备注" />
           </Form.Item>
         </Form>
       </Modal>

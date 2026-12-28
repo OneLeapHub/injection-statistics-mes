@@ -109,6 +109,7 @@ export interface WorkOrder {
   cavities?: number;
   remark?: string;
   planRemark?: string;
+  systemRemark?: string;
 }
 
 export interface ReportRow {

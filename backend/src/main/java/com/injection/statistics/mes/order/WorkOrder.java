@@ -57,6 +57,8 @@ public class WorkOrder {
     private Integer cavities;
     private String remark;
     private String planRemark;
+    /** 系统备注：本系统人工维护，金蝶同步不会覆盖 */
+    private String systemRemark;
     private String source;
     private String externalId;
     @TableLogic

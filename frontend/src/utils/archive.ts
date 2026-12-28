@@ -19,6 +19,7 @@ export const ARCHIVE_LABELS: Record<string, string> = {
   supplier: '供应商',
   model: '型号',
   weight: '克重',
+  manufacturer: '注塑机厂家',
   mold: '模具编号',
   userId: '工号',
   employeeNo: '飞书工号',
@@ -30,7 +31,7 @@ const DETAIL_FIELDS: Record<string, string[]> = {
   person: ['userId', 'name', 'position', 'workshop', 'team', 'shift', 'rest', 'status', 'email', 'updatedAt'],
   packaging: ['id', 'materialName', 'container', 'type', 'color', 'spec', 'loadQty', 'unit', 'status', 'version'],
   product: ['id', 'name', 'spec', 'mold', 'workshop', 'status', 'updatedAt'],
-  equipment: ['id', 'name', 'model', 'weight', 'status', 'updatedAt'],
+  equipment: ['id', 'weight', 'manufacturer', 'status', 'updatedAt'],
 };
 
 export interface ArchiveDetailRow {

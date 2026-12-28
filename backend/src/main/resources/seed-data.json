@@ -1216,260 +1216,484 @@
     ],
     "equipment": [
       {
-        "id": "EQ-38",
-        "name": "海天注塑机",
-        "model": "MA1600III/570",
-        "weight": "450g",
-        "status": "正常",
-        "createdBy": "系统主数据",
-        "createdAt": "2024-02-18 10:00",
-        "updatedBy": "王强",
-        "updatedAt": "2026-12-10 09:20",
-        "change": {
-          "field": "设备状态",
-          "before": "待验证",
-          "after": "正常"
-        },
-        "changes": [
-          {
-            "at": "2026-12-10 09:20",
-            "by": "王强",
-            "field": "设备状态",
-            "before": "待验证",
-            "after": "正常"
-          },
-          {
-            "at": "2024-02-18 10:00",
-            "by": "系统主数据",
-            "field": "档案创建",
-            "before": "—",
-            "after": "同步设备 EQ-38"
-          }
-        ]
+        "id": "1",
+        "name": "1号注塑机",
+        "weight": "80",
+        "manufacturer": "台湾震德",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
       },
       {
-        "id": "EQ-39",
-        "name": "海天注塑机",
-        "model": "MA2500III/1000",
-        "weight": "780g",
-        "status": "正常",
-        "createdBy": "系统主数据",
-        "createdAt": "2024-02-18 10:05",
-        "updatedBy": "王强",
-        "updatedAt": "2026-12-09 15:30",
-        "change": {
-          "field": "设备状态",
-          "before": "待验证",
-          "after": "正常"
-        },
-        "changes": [
-          {
-            "at": "2026-12-09 15:30",
-            "by": "王强",
-            "field": "设备状态",
-            "before": "待验证",
-            "after": "正常"
-          },
-          {
-            "at": "2024-02-18 10:05",
-            "by": "系统主数据",
-            "field": "档案创建",
-            "before": "—",
-            "after": "同步设备 EQ-39"
-          }
-        ]
+        "id": "2",
+        "name": "2号注塑机",
+        "weight": "200",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
       },
       {
-        "id": "EQ-40",
-        "name": "震雄注塑机",
-        "model": "JM268-A5",
-        "weight": "920g",
-        "status": "正常",
-        "createdBy": "系统主数据",
-        "createdAt": "2024-03-06 14:20",
-        "updatedBy": "王强",
-        "updatedAt": "2026-12-08 11:15",
-        "change": {
-          "field": "型号",
-          "before": "JM268-A3",
-          "after": "JM268-A5"
-        },
-        "changes": [
-          {
-            "at": "2026-12-08 11:15",
-            "by": "王强",
-            "field": "型号",
-            "before": "JM268-A3",
-            "after": "JM268-A5"
-          },
-          {
-            "at": "2024-03-06 14:20",
-            "by": "系统主数据",
-            "field": "档案创建",
-            "before": "—",
-            "after": "同步设备 EQ-40"
-          }
-        ]
+        "id": "3",
+        "name": "3号注塑机",
+        "weight": "200",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
       },
       {
-        "id": "EQ-41",
-        "name": "伊之密注塑机",
-        "model": "UN320A5",
-        "weight": "1180g",
-        "status": "正常",
-        "createdBy": "系统主数据",
-        "createdAt": "2024-04-22 09:40",
-        "updatedBy": "王强",
-        "updatedAt": "2026-12-05 16:05",
-        "change": {
-          "field": "设备状态",
-          "before": "待验证",
-          "after": "正常"
-        },
-        "changes": [
-          {
-            "at": "2026-12-05 16:05",
-            "by": "王强",
-            "field": "设备状态",
-            "before": "待验证",
-            "after": "正常"
-          },
-          {
-            "at": "2024-04-22 09:40",
-            "by": "系统主数据",
-            "field": "档案创建",
-            "before": "—",
-            "after": "同步设备 EQ-41"
-          }
-        ]
+        "id": "4",
+        "name": "4号注塑机",
+        "weight": "300",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
       },
       {
-        "id": "EQ-42",
-        "name": "海天注塑机",
-        "model": "MA3800III/1700",
-        "weight": "1650g",
-        "status": "正常",
-        "createdBy": "系统主数据",
-        "createdAt": "2024-05-30 10:10",
-        "updatedBy": "王强",
-        "updatedAt": "2026-11-29 09:45",
-        "change": {
-          "field": "克重",
-          "before": "1500g",
-          "after": "1650g"
-        },
-        "changes": [
-          {
-            "at": "2026-11-29 09:45",
-            "by": "王强",
-            "field": "克重",
-            "before": "1500g",
-            "after": "1650g"
-          },
-          {
-            "at": "2024-05-30 10:10",
-            "by": "系统主数据",
-            "field": "档案创建",
-            "before": "—",
-            "after": "同步设备 EQ-42"
-          }
-        ]
+        "id": "5",
+        "name": "5号注塑机",
+        "weight": "300",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
       },
       {
-        "id": "EQ-43",
-        "name": "海天注塑机",
-        "model": "MA4500IV/2350",
-        "weight": "2100g",
-        "status": "正常",
-        "createdBy": "系统主数据",
-        "createdAt": "2024-08-12 11:30",
-        "updatedBy": "王强",
-        "updatedAt": "2026-11-20 14:35",
-        "change": {
-          "field": "设备状态",
-          "before": "维修中",
-          "after": "正常"
-        },
-        "changes": [
-          {
-            "at": "2026-11-20 14:35",
-            "by": "王强",
-            "field": "设备状态",
-            "before": "维修中",
-            "after": "正常"
-          },
-          {
-            "at": "2024-08-12 11:30",
-            "by": "系统主数据",
-            "field": "档案创建",
-            "before": "—",
-            "after": "同步设备 EQ-43"
-          }
-        ]
+        "id": "6",
+        "name": "6号注塑机",
+        "weight": "300",
+        "manufacturer": "朗格",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
       },
       {
-        "id": "EQ-44",
-        "name": "伊之密注塑机",
-        "model": "UN160A5",
-        "weight": "380g",
-        "status": "停用",
-        "createdBy": "系统主数据",
-        "createdAt": "2024-09-08 09:00",
-        "updatedBy": "王强",
-        "updatedAt": "2026-11-02 10:15",
-        "change": {
-          "field": "设备状态",
-          "before": "正常",
-          "after": "停用（待大修）"
-        },
-        "changes": [
-          {
-            "at": "2026-11-02 10:15",
-            "by": "王强",
-            "field": "设备状态",
-            "before": "正常",
-            "after": "停用（待大修）"
-          },
-          {
-            "at": "2024-09-08 09:00",
-            "by": "系统主数据",
-            "field": "档案创建",
-            "before": "—",
-            "after": "同步设备 EQ-44"
-          }
-        ]
+        "id": "7",
+        "name": "7号注塑机",
+        "weight": "300",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
       },
       {
-        "id": "EQ-45",
-        "name": "住友注塑机",
-        "model": "SE180EV",
-        "weight": "260g",
-        "status": "封存",
-        "createdBy": "系统主数据",
-        "createdAt": "2024-10-16 13:50",
-        "updatedBy": "王强",
-        "updatedAt": "2026-10-18 17:00",
-        "change": {
-          "field": "设备状态",
-          "before": "停用",
-          "after": "封存"
-        },
-        "changes": [
-          {
-            "at": "2026-10-18 17:00",
-            "by": "王强",
-            "field": "设备状态",
-            "before": "停用",
-            "after": "封存"
-          },
-          {
-            "at": "2024-10-16 13:50",
-            "by": "系统主数据",
-            "field": "档案创建",
-            "before": "—",
-            "after": "同步设备 EQ-45"
-          }
-        ]
+        "id": "8",
+        "name": "8号注塑机",
+        "weight": "300",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "9",
+        "name": "9号注塑机",
+        "weight": "300",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "10",
+        "name": "10号注塑机",
+        "weight": "300",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "12",
+        "name": "12号注塑机",
+        "weight": "500",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "13",
+        "name": "13号注塑机",
+        "weight": "500",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "14",
+        "name": "14号注塑机",
+        "weight": "500",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "15",
+        "name": "15号注塑机",
+        "weight": "500",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "16",
+        "name": "16号注塑机",
+        "weight": "1000",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "17",
+        "name": "17号注塑机",
+        "weight": "1000",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "18",
+        "name": "18号注塑机",
+        "weight": "1000",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "19",
+        "name": "19号注塑机",
+        "weight": "1000",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "20",
+        "name": "20号注塑机",
+        "weight": "1000",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "21",
+        "name": "21号注塑机",
+        "weight": "1000",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "22",
+        "name": "22号注塑机",
+        "weight": "1000",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "23",
+        "name": "23号注塑机",
+        "weight": "1000",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "24",
+        "name": "24号注塑机",
+        "weight": "1000",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "25",
+        "name": "25号注塑机",
+        "weight": "500",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "26",
+        "name": "26号注塑机",
+        "weight": "500",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "27",
+        "name": "27号注塑机",
+        "weight": "300",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "28",
+        "name": "28号注塑机",
+        "weight": "300",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "29",
+        "name": "29号注塑机",
+        "weight": "300",
+        "manufacturer": "海天电机",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "30",
+        "name": "30号注塑机",
+        "weight": "300",
+        "manufacturer": "海天电机",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "35",
+        "name": "35号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "36",
+        "name": "36号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "37",
+        "name": "37号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "38",
+        "name": "38号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "39",
+        "name": "39号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "40",
+        "name": "40号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "41",
+        "name": "41号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "42",
+        "name": "42号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "43",
+        "name": "43号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "44",
+        "name": "44号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "45",
+        "name": "45号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "46",
+        "name": "46号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "47",
+        "name": "47号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "48",
+        "name": "48号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "49",
+        "name": "49号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "50",
+        "name": "50号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "51",
+        "name": "51号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "52",
+        "name": "52号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "53",
+        "name": "53号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "54",
+        "name": "54号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "55",
+        "name": "55号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "56",
+        "name": "56号注塑机",
+        "weight": "800",
+        "manufacturer": "伯乐",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "60",
+        "name": "60号注塑机",
+        "weight": "3000",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "61",
+        "name": "61号注塑机",
+        "weight": "2000",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "62",
+        "name": "62号注塑机",
+        "weight": "2000",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "63",
+        "name": "63号注塑机",
+        "weight": "1500",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "64",
+        "name": "64号注塑机",
+        "weight": "2000",
+        "manufacturer": "双马",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "65",
+        "name": "65号注塑机",
+        "weight": "2000",
+        "manufacturer": "双马",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "66",
+        "name": "66号注塑机",
+        "weight": "2000",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "67",
+        "name": "67号注塑机",
+        "weight": "2000",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
+      },
+      {
+        "id": "68",
+        "name": "68号注塑机",
+        "weight": "2000",
+        "manufacturer": "海天",
+        "status": "启用",
+        "updatedAt": "2026-12-29 07:55"
       }
     ]
   },

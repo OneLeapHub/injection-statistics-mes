@@ -92,12 +92,11 @@ const SEGMENTS: SegConfig[] = [
   },
   {
     key: 'equipment', label: '设备档案', nameField: 'name',
-    searchPlaceholder: '搜索设备编号 / 名称 / 型号 / 状态',
+    searchPlaceholder: '搜索机号 / 机台克重 / 注塑机厂家 / 状态',
     columns: [
-      { title: '设备编号', dataIndex: 'id', width: 100 },
-      { title: '设备名称', dataIndex: 'name', width: 150 },
-      { title: '型号', dataIndex: 'model', width: 130 },
-      { title: '克重', dataIndex: 'weight', width: 110 },
+      { title: '机号', dataIndex: 'id', width: 100 },
+      { title: '机台克重', dataIndex: 'weight', width: 130, render: (v: any) => v ? `${v}` : '—' },
+      { title: '注塑机厂家', dataIndex: 'manufacturer', width: 180, render: (v: any) => v || '—' },
       { title: '状态', dataIndex: 'status', width: 84, render: statusRender },
       { title: '更新时间', dataIndex: 'updatedAt', width: 140, render: (v) => fmtDateTime(v) },
     ],

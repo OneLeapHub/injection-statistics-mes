@@ -313,7 +313,7 @@ export default function OrdersPage() {
   const doExport = () => {
     if (!filteredRows.length) return message.info('暂无工单可导出');
     exportExcel(filteredRows.map((r) => ({
-      工单号: r.orderNo, 产品名称: r.name, 物料规格: r.model, 用料: r.feedMaterial || '', 需求数量: r.reqQty,
+      工单号: r.orderNo, 派工单号: r.hubPgNo || '', 产品名称: r.name, 物料规格: r.model, 用料: r.feedMaterial || '', 需求数量: r.reqQty,
       备注: r.systemRemark || '', 下达日期: r.orderDate, 实际开工日期: r.actualStartDate, 完工日期: r.finishDate, 状态: r.status, 客户: r.customer,
     })), `工单列表-${dayjs().format('YYYYMMDD')}`, '工单');
   };
@@ -328,7 +328,7 @@ export default function OrdersPage() {
         <Space wrap>
           <Input.Search
             allowClear
-            placeholder="搜索工单号 / 产品 / 客户 / 模具号"
+            placeholder="搜索工单号 / 派工单号 / 产品 / 客户 / 模具号"
             style={{ width: 240 }}
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
@@ -378,7 +378,7 @@ export default function OrdersPage() {
           dataSource={filteredRows}
           pagination={{ pageSize: 12, size: 'small', showSizeChanger: false }}
           locale={{ emptyText: <Empty description="暂无工单" /> }}
-          scroll={{ x: 1960 }}
+          scroll={{ x: 2150 }}
           columns={[
             {
               title: '工单号', dataIndex: 'orderNo', width: 210, fixed: 'left', ellipsis: true,
@@ -402,6 +402,10 @@ export default function OrdersPage() {
                   {v}
                 </Button>
               ),
+            },
+            {
+              title: '派工单号', dataIndex: 'hubPgNo', width: 190, ellipsis: true,
+              render: (v: string) => <span title={v || ''} style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.5 }}>{v || '—'}</span>,
             },
             { title: '产品名称', dataIndex: 'name', width: 220, render: (v) => <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v}</span> },
             { title: '物料规格', dataIndex: 'model', width: 110, ellipsis: true },

@@ -45,7 +45,8 @@ public class WorkOrderController {
         var query = Wrappers.<WorkOrder>lambdaQuery();
         if (status != null && !status.isBlank()) query.eq(WorkOrder::getStatus, status);
         if (keyword != null && !keyword.isBlank()) {
-            query.and(w -> w.like(WorkOrder::getOrderNo, keyword).or().like(WorkOrder::getName, keyword)
+            query.and(w -> w.like(WorkOrder::getOrderNo, keyword).or().like(WorkOrder::getHubPgNo, keyword)
+                    .or().like(WorkOrder::getName, keyword)
                     .or().like(WorkOrder::getCustomer, keyword).or().like(WorkOrder::getMold, keyword));
         }
         if (date != null && !date.isBlank()) query.le(WorkOrder::getOrderDate, LocalDate.parse(date));

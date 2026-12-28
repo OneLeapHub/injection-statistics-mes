@@ -199,8 +199,14 @@ function isRowBlank(row: any[]): boolean {
 }
 
 export async function parseAttendanceWorkbook(file: File, ctx: ParseContext): Promise<AttendanceImportPreview> {
-  const buf = await file.arrayBuffer();
-  const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+  let wb: XLSX.WorkBook;
+  if (/\.csv$/i.test(file.name)) {
+    const text = (await file.text()).replace(/^\ufeff/, '');
+    wb = XLSX.read(text, { type: 'string' });
+  } else {
+    const buf = await file.arrayBuffer();
+    wb = XLSX.read(buf, { type: 'array', cellDates: true });
+  }
   const sheetName = wb.SheetNames[0];
   if (!sheetName) throw new Error('Excel 文件里没有工作表');
   const ws = wb.Sheets[sheetName];

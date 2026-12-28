@@ -75,7 +75,7 @@ public class FeishuContactArchiveService {
             }
             Map<String, String> departments = fetchDepartments(appId, appSecret);
             Map<String, FeishuUser> users = fetchUsers(appId, appSecret, departments);
-            return syncUsers(users, departments.size(), startedAt);
+            return syncUsers(users, startedAt);
         } catch (BusinessException e) {
             writeSyncLog(startedAt, "FAILED", 0, 0, "读取飞书通讯录失败：" + e.getMessage());
             throw e;
@@ -118,8 +118,12 @@ public class FeishuContactArchiveService {
 
     private Map<String, FeishuUser> fetchUsers(String appId, String appSecret, Map<String, String> departments) throws Exception {
         Map<String, FeishuUser> users = new LinkedHashMap<>();
-        List<String> deptIds = new ArrayList<>(departments.keySet());
-        if (deptIds.isEmpty()) deptIds.add("0");
+        // 只拉取注塑车间（注塑一部、注塑二部等名称含“注塑”的部门）员工，其他部门不写入人员档案
+        List<String> deptIds = new ArrayList<>();
+        for (Map.Entry<String, String> e : departments.entrySet()) {
+            if (isInjectionWorkshop(e.getValue())) deptIds.add(e.getKey());
+        }
+        if (deptIds.isEmpty()) return users;
         for (String deptId : deptIds) {
             String pageToken = "";
             do {
@@ -139,13 +143,17 @@ public class FeishuContactArchiveService {
                     String jobTitle = item.path("job_title").asText("");
                     String employeeNo = item.path("employee_no").asText("");
                     String email = item.path("email").asText("");
-                    String deptIdInUser = "";
-                    if (item.path("department_ids").isArray() && item.path("department_ids").size() > 0) {
-                        deptIdInUser = item.path("department_ids").get(0).asText("");
+                    String deptName = "";
+                    if (item.path("department_ids").isArray()) {
+                        for (JsonNode deptNode : item.path("department_ids")) {
+                            String candidate = departments.getOrDefault(deptNode.asText(""), "");
+                            if (isInjectionWorkshop(candidate)) {
+                                deptName = candidate;
+                                break;
+                            }
+                        }
                     }
-                    String deptName = departments.getOrDefault(deptIdInUser, "");
-                    if (deptName.isBlank() && !deptIdInUser.isBlank()) deptName = departments.getOrDefault(deptId, "");
-                    if (deptName.isBlank()) deptName = departments.getOrDefault(deptId, "");
+                    if (!isInjectionWorkshop(deptName)) continue;
                     JsonNode statusNode = item.path("status");
                     boolean resigned = statusNode.path("is_resigned").asBoolean(false)
                             || statusNode.path("is_frozen").asBoolean(false)
@@ -160,16 +168,24 @@ public class FeishuContactArchiveService {
         return users;
     }
 
-    private Map<String, Object> syncUsers(Map<String, FeishuUser> incoming, int deptCount, LocalDateTime startedAt) {
+    private Map<String, Object> syncUsers(Map<String, FeishuUser> incoming, LocalDateTime startedAt) {
         LocalDateTime now = LocalDateTime.now();
         String nowStr = now.format(MINUTE);
         List<ArchiveRecord> existingRows = archiveMapper.selectList(Wrappers.<ArchiveRecord>lambdaQuery()
                 .eq(ArchiveRecord::getSeg, SEG).orderByAsc(ArchiveRecord::getId));
         Map<String, ArchiveRecord> existingByBiz = new LinkedHashMap<>();
         int deactivated = 0;
+        int removed = 0;
         for (ArchiveRecord row : existingRows) {
             ObjectNode node = parseNode(row.getPayload());
-            if (node == null || !SOURCE.equals(node.path("dataSource").asText(""))) continue;
+            String dataSource = node == null ? "" : node.path("dataSource").asText("");
+            String workshop = node == null ? "" : nz(node.path("workshop").asText(""));
+            // 人员档案只保留注塑车间飞书账号：清理演示人员、平台账号以及其他部门同步记录
+            if (!SOURCE.equals(dataSource) || !isInjectionWorkshop(workshop)) {
+                archiveMapper.deleteById(row.getId());
+                removed++;
+                continue;
+            }
             existingByBiz.put(row.getBizId(), row);
             FeishuUser u = incoming.get(row.getBizId());
             String nextStatus = u == null ? STATUS_INACTIVE : u.status();
@@ -253,8 +269,11 @@ public class FeishuContactArchiveService {
         }
 
         int total = incoming.size();
-        String message = "已从飞书通讯录同步员工档案：共 " + total + " 人，新增 " + created + " 人，更新 " + updated
-                + " 人，停用 " + deactivated + " 人，涉及部门 " + deptCount + " 个";
+        Set<String> deptSet = new HashSet<>();
+        for (FeishuUser u : incoming.values()) if (!nz(u.deptName()).isBlank()) deptSet.add(u.deptName().trim());
+        int deptCount = deptSet.size();
+        String message = "已从飞书通讯录同步注塑车间员工档案：共 " + total + " 人，新增 " + created + " 人，更新 " + updated
+                + " 人，停用 " + deactivated + " 人，清理非注塑/演示档案 " + removed + " 条，涉及部门 " + deptCount + " 个";
         writeSyncLog(startedAt, "SUCCESS", total, created + updated + unchanged, message);
         settingService.put("feishuContactLastSync", nowStr, "飞书通讯录最近同步时间");
         settingService.put("feishuContactLastSyncMessage", message, "飞书通讯录最近同步结果");
@@ -265,10 +284,15 @@ public class FeishuContactArchiveService {
         result.put("updated", updated);
         result.put("unchanged", unchanged);
         result.put("deactivated", deactivated);
+        result.put("removed", removed);
         result.put("departments", deptCount);
         result.put("syncedAt", nowStr);
         log.info("飞书通讯录员工档案同步完成: {}", result);
         return result;
+    }
+
+    private static boolean isInjectionWorkshop(String deptName) {
+        return deptName != null && deptName.contains("注塑");
     }
 
     private ObjectNode basePayload(FeishuUser u, String nowStr, String dept, String position) {

@@ -98,6 +98,8 @@ public class FeishuEmployeeArchiveService {
         if (profiles != null) {
             for (HubClient.Profile p : profiles) {
                 if (p != null && p.identityKey != null && !p.identityKey.isBlank()) {
+                    // 人员档案只保留注塑车间账号，其他部门平台账号不写入
+                    if (p.dept == null || !p.dept.contains("注塑")) continue;
                     incoming.put(p.identityKey.trim(), p);
                 }
             }

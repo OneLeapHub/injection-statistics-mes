@@ -1,25 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import { Spin, Input, message } from 'antd';
+import { Spin, Input, message, Modal } from 'antd';
 import { SearchOutlined, SyncOutlined, ReloadOutlined, DatabaseOutlined, RightOutlined } from '@ant-design/icons';
 import { api } from '../api/client';
 import { useAuth } from '../auth';
 import type { ArchiveItem } from '../types';
 import { fmtDateTime } from '../utils/format';
+import { archiveDetailRows, isInjectionFeishuPerson } from '../utils/archive';
 import { Drawer } from 'antd';
 
 const SEGMENTS = [
   { key: 'person', label: '人员', nameField: 'name', subFields: ['position', 'team', 'status'] },
   { key: 'packaging', label: '包装', nameField: 'materialName', subFields: ['spec', 'container', 'status'] },
-  { key: 'product', label: '产品', nameField: 'name', subFields: ['spec', 'supplier', 'status'] },
+  { key: 'product', label: '物料', nameField: 'name', subFields: ['spec', 'mold', 'status'] },
   { key: 'equipment', label: '设备', nameField: 'name', subFields: ['model', 'weight', 'status'] },
 ];
-
-const LABELS: Record<string, string> = {
-  id: '编码', name: '名称', materialName: '包材名称', position: '岗位', workshop: '车间',
-  team: '班组', shift: '班次', rest: '休息制度', status: '状态', container: '容器',
-  type: '类型', color: '颜色', spec: '规格', loadQty: '装载量', unit: '单位', version: '版本',
-  supplier: '供应商', model: '型号', weight: '克重', updatedAt: '更新时间',
-};
 
 export default function MobileArchives() {
   const { hasRole } = useAuth();
@@ -37,8 +31,10 @@ export default function MobileArchives() {
     setLoading(true);
     try {
       const data = await api.get<ArchiveItem[]>('/archives', { params: { seg: s, keyword: kw || undefined } });
-      setRows(data || []);
+      const list = data || [];
+      setRows(s === 'person' ? list.filter(isInjectionFeishuPerson) : list);
     } catch {
+      setRows([]);
       message.error('档案加载失败');
     } finally {
       setLoading(false);
@@ -47,15 +43,28 @@ export default function MobileArchives() {
 
   useEffect(() => { load(seg, keyword); }, [seg]);
 
-  const doSync = async () => {
-    setSyncing(true);
-    try {
-      const res = await api.post<any>('/archives/sync', undefined, { params: { type: seg } });
-      message.success(res?.message || '档案同步完成');
-      await load();
-    } finally {
-      setSyncing(false);
-    }
+  const doSync = () => {
+    const tip = seg === 'person'
+      ? '同步后只保留注塑一部、注塑二部的飞书通讯录账号，演示人员、平台账号和其他部门档案会被清理。是否继续？'
+      : seg === 'product'
+        ? '将从金蝶工单重新汇总物料档案，旧的演示或失效物料档案会被清理。是否继续？'
+        : `将重新同步${config.label}档案，已有记录会按来源更新。是否继续？`;
+    Modal.confirm({
+      title: `确认同步${config.label}档案？`,
+      content: tip,
+      okText: '开始同步',
+      cancelText: '取消',
+      onOk: async () => {
+        setSyncing(true);
+        try {
+          const res = await api.post<any>('/archives/sync', undefined, { params: { type: seg } });
+          message.success(res?.message || '档案同步完成', 5);
+          await load(seg, keyword);
+        } finally {
+          setSyncing(false);
+        }
+      },
+    });
   };
 
   const display = (v: any) => {
@@ -63,6 +72,10 @@ export default function MobileArchives() {
     if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) return fmtDateTime(v);
     return String(v);
   };
+
+  const emptyText = seg === 'person'
+    ? '暂无注塑车间人员档案'
+    : `暂无${config.label}档案`;
 
   return (
     <div className="m-page">
@@ -80,7 +93,11 @@ export default function MobileArchives() {
             key={s.key}
             type="button"
             className={seg === s.key ? 'active' : ''}
-            onClick={() => { setSeg(s.key); load(s.key, keyword); }}
+            onClick={() => {
+              if (s.key === seg) return;
+              setSeg(s.key);
+              setKeyword('');
+            }}
           >
             {s.label}
           </button>
@@ -92,7 +109,11 @@ export default function MobileArchives() {
           <SearchOutlined />
           <input
             value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
+            onChange={(e) => {
+              const v = e.target.value;
+              setKeyword(v);
+              if (!v.trim()) load(seg, '');
+            }}
             onKeyDown={(e) => { if (e.key === 'Enter') load(seg, keyword); }}
             placeholder={`搜索${config.label}档案`}
           />
@@ -112,8 +133,12 @@ export default function MobileArchives() {
         {rows.length === 0 ? (
           <div className="m-empty">
             <div className="m-empty-icon"><DatabaseOutlined /></div>
-            <div className="m-empty-title">暂无{config.label}档案</div>
-            <div className="m-empty-desc">可更换关键词或同步档案数据</div>
+            <div className="m-empty-title">{emptyText}</div>
+            <div className="m-empty-desc">
+              {seg === 'person'
+                ? '点击「同步人员档案」拉取注塑一部、注塑二部飞书账号'
+                : '可更换关键词或点击同步档案数据'}
+            </div>
           </div>
         ) : (
           <div className="m-card-list">
@@ -146,10 +171,10 @@ export default function MobileArchives() {
       >
         {detail && (
           <div className="m-detail-list">
-            {Object.entries(detail).filter(([k]) => k !== 'changes').map(([k, v]) => (
-              <div className="m-detail-row" key={k}>
-                <span>{LABELS[k] || k}</span>
-                <b>{display(v)}</b>
+            {archiveDetailRows(seg, detail).map((row) => (
+              <div className="m-detail-row" key={row.key}>
+                <span>{row.label}</span>
+                <b>{display(row.value)}</b>
               </div>
             ))}
           </div>

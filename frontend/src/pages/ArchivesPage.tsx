@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { Tabs, Input, Button, Table, Tag, Space, Drawer, Descriptions, Timeline, message, Empty } from 'antd';
+import { Tabs, Input, Button, Table, Tag, Space, Drawer, Descriptions, Timeline, message, Empty, Modal, Select } from 'antd';
 import { SyncOutlined, ReloadOutlined, DownloadOutlined, EyeOutlined } from '@ant-design/icons';
 import { api } from '../api/client';
 import { useAuth } from '../auth';
 import type { ArchiveItem } from '../types';
 import { exportExcel, fmtDateTime } from '../utils/format';
+import { archiveDetailRows, isInjectionFeishuPerson } from '../utils/archive';
 
 interface SegConfig {
   key: string;
   label: string;
   nameField: string;
+  searchPlaceholder?: string;
   columns: { title: string; dataIndex: string; width?: number; align?: 'left' | 'right' | 'center'; ellipsis?: boolean; render?: (v: any, record?: any) => React.ReactNode }[];
 }
 
@@ -22,6 +24,7 @@ const statusRender = (v: any) => {
 const SEGMENTS: SegConfig[] = [
   {
     key: 'person', label: '人员档案', nameField: 'name',
+    searchPlaceholder: '搜索姓名 / 工号 / 岗位 / 车间',
     columns: [
       {
         title: '工号', dataIndex: 'userId', width: 150, ellipsis: true,
@@ -42,6 +45,7 @@ const SEGMENTS: SegConfig[] = [
   },
   {
     key: 'packaging', label: '包装档案', nameField: 'materialName',
+    searchPlaceholder: '搜索包材编码 / 名称 / 规格 / 状态',
     columns: [
       { title: '编码', dataIndex: 'id', width: 92 },
       { title: '包材名称', dataIndex: 'materialName', width: 130 },
@@ -57,6 +61,7 @@ const SEGMENTS: SegConfig[] = [
   },
   {
     key: 'product', label: '物料档案', nameField: 'name',
+    searchPlaceholder: '搜索物料编码 / 名称 / 规格 / 模具编号',
     columns: [
       { title: '物料编码', dataIndex: 'id', width: 130, ellipsis: true },
       { title: '物料名称', dataIndex: 'name', width: 180, ellipsis: true },
@@ -69,6 +74,7 @@ const SEGMENTS: SegConfig[] = [
   },
   {
     key: 'equipment', label: '设备档案', nameField: 'name',
+    searchPlaceholder: '搜索设备编号 / 名称 / 型号 / 状态',
     columns: [
       { title: '设备编号', dataIndex: 'id', width: 100 },
       { title: '设备名称', dataIndex: 'name', width: 150 },
@@ -89,14 +95,23 @@ export default function ArchivesPage() {
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [detail, setDetail] = useState<ArchiveItem | null>(null);
+  const [pageSize, setPageSize] = useState(20);
+  const [filterWorkshop, setFilterWorkshop] = useState<string | undefined>(undefined);
+  const [filterStatus, setFilterStatus] = useState<string | undefined>(undefined);
 
   const config = SEGMENTS.find((s) => s.key === seg) || SEGMENTS[0];
 
-  const isInjectionFeishuPerson = (r: any) => {
-    const dept = String(r?.workshop || r?.department || '');
-    const ds = String(r?.dataSource || '');
-    return dept.includes('注塑') && (ds === 'FEISHU_CONTACT' || ds === 'FEISHU_HUB');
-  };
+  const workshopOptions = Array.from(new Set(
+    rows.map((r) => String(r.workshop || '').trim()).filter(Boolean),
+  )).sort();
+  const statusOptions = Array.from(new Set(
+    rows.map((r) => String(r.status || '').trim()).filter(Boolean),
+  )).sort();
+  const displayRows = rows.filter((r) => {
+    if (filterWorkshop && String(r.workshop || '') !== filterWorkshop) return false;
+    if (filterStatus && String(r.status || '') !== filterStatus) return false;
+    return true;
+  });
 
   const load = async (s = seg, kw = keyword) => {
     setLoading(true);
@@ -104,6 +119,9 @@ export default function ArchivesPage() {
       const data = await api.get<ArchiveItem[]>('/archives', { params: { seg: s, keyword: kw || undefined } });
       const list = data || [];
       setRows(s === 'person' ? list.filter(isInjectionFeishuPerson) : list);
+    } catch {
+      setRows([]);
+      message.error('档案加载失败');
     } finally {
       setLoading(false);
     }
@@ -111,21 +129,36 @@ export default function ArchivesPage() {
 
   useEffect(() => { load(seg, keyword); }, [seg]);
 
-  const doSync = async () => {
-    setSyncing(true);
-    try {
-      const res = await api.post<any>('/archives/sync', undefined, { params: { type: seg } });
-      message.success(res?.message || '档案同步完成');
-      await load();
-    } finally {
-      setSyncing(false);
-    }
+  const doSync = () => {
+    const tip = seg === 'person'
+      ? '同步后将只保留注塑一部、注塑二部的飞书通讯录账号，演示人员、平台账号和其他部门档案会被清理。是否继续？'
+      : seg === 'product'
+        ? '将从金蝶工单重新汇总物料档案，旧的演示或失效物料档案会被清理。是否继续？'
+        : `将重新从飞书/金蝶同步${config.label}，已有记录会按来源更新。是否继续？`;
+    Modal.confirm({
+      title: `确认同步${config.label}？`,
+      content: tip,
+      okText: '开始同步',
+      cancelText: '取消',
+      onOk: async () => {
+        setSyncing(true);
+        try {
+          const res = await api.post<any>('/archives/sync', undefined, { params: { type: seg } });
+          message.success(res?.message || '档案同步完成', 5);
+          setFilterWorkshop(undefined);
+          setFilterStatus(undefined);
+          await load(seg, keyword);
+        } finally {
+          setSyncing(false);
+        }
+      },
+    });
   };
 
   const doExport = () => {
-    if (!rows.length) return message.info('暂无档案可导出');
+    if (!displayRows.length) return message.info('暂无档案可导出');
     const cols = config.columns;
-    const data = rows.map((r) => {
+    const data = displayRows.map((r) => {
       const o: Record<string, any> = {};
       cols.forEach((c) => {
         o[c.title] = c.dataIndex === 'userId'
@@ -136,6 +169,12 @@ export default function ArchivesPage() {
     });
     exportExcel(data, `${config.label}-${new Date().toISOString().slice(0, 10)}`, config.label);
   };
+
+  const emptyDescription = rows.length > 0
+    ? '当前筛选条件下暂无档案'
+    : seg === 'person'
+      ? '暂无注塑车间人员档案，请点击「同步档案」从飞书通讯录拉取'
+      : `暂无${config.label}数据`;
 
   return (
     <div className="page-shell">
@@ -149,12 +188,36 @@ export default function ArchivesPage() {
           </div>
         </div>
         <Space wrap>
+          {(seg === 'person' || seg === 'product') && workshopOptions.length > 0 && (
+            <Select
+              allowClear
+              placeholder="车间筛选"
+              style={{ width: 130 }}
+              value={filterWorkshop}
+              onChange={(v) => setFilterWorkshop(v)}
+              options={workshopOptions.map((v) => ({ label: v, value: v }))}
+            />
+          )}
+          {statusOptions.length > 1 && (
+            <Select
+              allowClear
+              placeholder="状态筛选"
+              style={{ width: 110 }}
+              value={filterStatus}
+              onChange={(v) => setFilterStatus(v)}
+              options={statusOptions.map((v) => ({ label: v, value: v }))}
+            />
+          )}
           <Input.Search
             allowClear
-            placeholder="搜索编号 / 名称 / 规格 / 状态"
+            placeholder={config.searchPlaceholder || '搜索编号 / 名称 / 规格 / 状态'}
             style={{ width: 260 }}
             value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
+            onChange={(e) => {
+              const v = e.target.value;
+              setKeyword(v);
+              if (!v.trim()) load(seg, '');
+            }}
             onSearch={(v) => load(seg, v)}
           />
           <Button icon={<ReloadOutlined />} onClick={() => load()} loading={loading}>刷新</Button>
@@ -166,16 +229,34 @@ export default function ArchivesPage() {
       <div className="panel">
         <Tabs
           activeKey={seg}
-          onChange={(k) => { setSeg(k); setKeyword(''); }}
+          onChange={(k) => { setSeg(k); setKeyword(''); setFilterWorkshop(undefined); setFilterStatus(undefined); }}
           items={SEGMENTS.map((s) => ({ key: s.key, label: s.label }))}
         />
         <Table<ArchiveItem>
           rowKey={(r) => `${seg}-${r.bizId || r.id}`}
           size="small"
           loading={loading}
-          dataSource={rows}
-          pagination={{ pageSize: 12, size: 'small', showSizeChanger: false }}
-          locale={{ emptyText: <Empty description="暂无档案数据" /> }}
+          dataSource={displayRows}
+          pagination={{
+            pageSize,
+            size: 'small',
+            showSizeChanger: true,
+            pageSizeOptions: [12, 20, 50, 100],
+            showTotal: (total) => `共 ${total} 条`,
+            onChange: (_page, size) => setPageSize(size),
+          }}
+          locale={{
+            emptyText: (
+              <Empty description={emptyDescription}>
+                {canSync && rows.length === 0 && seg === 'person' && (
+                  <Button type="primary" size="small" loading={syncing} onClick={doSync}>同步档案</Button>
+                )}
+                {rows.length > 0 && (
+                  <Button size="small" onClick={() => { setFilterWorkshop(undefined); setFilterStatus(undefined); }}>清空筛选</Button>
+                )}
+              </Empty>
+            ),
+          }}
           scroll={{ x: 1120 }}
           columns={[
             ...config.columns,
@@ -198,13 +279,11 @@ export default function ArchivesPage() {
         {detail && (
           <>
             <Descriptions bordered size="small" column={2} styles={{ label: { width: 104 } }}>
-              {Object.entries(detail)
-                .filter(([k]) => !['changes', 'change'].includes(k))
-                .map(([k, v]) => (
-                  <Descriptions.Item key={k} label={k}>
-                    {v === null || v === undefined || v === '' ? '—' : String(v)}
-                  </Descriptions.Item>
-                ))}
+              {archiveDetailRows(seg, detail).map((row) => (
+                <Descriptions.Item key={row.key} label={row.label}>
+                  {row.value || '—'}
+                </Descriptions.Item>
+              ))}
             </Descriptions>
             <div style={{ marginTop: 18, fontWeight: 700, color: '#14394f' }}>变更记录</div>
             <div style={{ marginTop: 12 }}>

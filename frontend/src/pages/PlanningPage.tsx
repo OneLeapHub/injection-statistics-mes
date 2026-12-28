@@ -741,7 +741,12 @@ export default function PlanningPage() {
       >
         {detailWo && (
           <Descriptions bordered size="small" column={2} styles={{ label: { width: 96 } }}>
-            <Descriptions.Item label="工单号">{detailWo.planWoNo || '—'}</Descriptions.Item>
+            <Descriptions.Item label="工单号">
+              <div>{detailWo.planWoNo || '—'}</div>
+              <div style={{ marginTop: 2, fontSize: 12, color: '#64748b', lineHeight: 1.5 }}>
+                派工单号：{detailWo.hubPgNo || '—'}
+              </div>
+            </Descriptions.Item>
             <Descriptions.Item label="产品名称">{detailWo.name || '—'}</Descriptions.Item>
             <Descriptions.Item label="物料编码">{detailWo.material || '—'}</Descriptions.Item>
             <Descriptions.Item label="规格">{detailWo.spec || '—'}</Descriptions.Item>

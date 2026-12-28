@@ -58,6 +58,7 @@ export interface ProductionPlan {
 export interface PlanWo {
   id?: number;
   planWoNo: string;
+  hubPgNo?: string;
   name: string;
   material: string;
   finished: string;

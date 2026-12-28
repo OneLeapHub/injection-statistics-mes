@@ -16,6 +16,8 @@ public class PlanWorkOrder {
     @TableId(type = IdType.AUTO)
     private Long id;
     private String planWoNo;
+    /** 派工单号（hub-dispatch.dispatch-head.pg_no） */
+    private String hubPgNo;
     /** 对应金蝶工单明细行标识（work_order.external_id） */
     private String externalId;
     private String name;

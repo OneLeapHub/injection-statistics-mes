@@ -75,6 +75,7 @@ public class PlanWorkOrderSyncService {
             boolean creating = p == null;
             if (creating) p = new PlanWorkOrder();
             p.setPlanWoNo(planWoNo);
+            p.setHubPgNo(cut(wo.getHubPgNo(), 64));
             p.setExternalId(key);
             p.setName(cut(wo.getName(), 128));
             p.setMaterial(cut(wo.getMaterial(), 64));

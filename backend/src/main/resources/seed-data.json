@@ -2072,7 +2072,7 @@
           "rowId": "pi_o7ee56q",
           "woId": "WO-20261218-018",
           "woNo": "WO-20261218-018",
-          "machine": "40#",
+          "machine": "40号机",
           "machineState": "清机换料",
           "name": "3.OA压力桶组件",
           "material": "ABS",
@@ -2094,7 +2094,7 @@
           "rowId": "pi_yzu7jdu",
           "woId": "WO-20261217-012",
           "woNo": "WO-20261217-012",
-          "machine": "42#",
+          "machine": "42号机",
           "machineState": "待调机",
           "name": "智能控制器K3",
           "material": "ABS",
@@ -2116,7 +2116,7 @@
           "rowId": "pi_zr0xtdi",
           "woId": "WO-20261220-011",
           "woNo": "WO-20261220-011",
-          "machine": "45#",
+          "machine": "45号机",
           "machineState": "待换模",
           "name": "RO反渗透X800",
           "material": "POM",
@@ -2138,7 +2138,7 @@
           "rowId": "pi_dznoouv",
           "woId": "WO-20261219-008",
           "woNo": "WO-20261219-008",
-          "machine": "41#",
+          "machine": "41号机",
           "machineState": "待调机",
           "name": "超滤净水器UF-300",
           "material": "超滤膜+活性炭",
@@ -2168,7 +2168,7 @@
           "rowId": "pi_ho1jwbt",
           "woId": "WO-20261221-027",
           "woNo": "WO-20261221-027",
-          "machine": "43#",
+          "machine": "43号机",
           "machineState": "待换模",
           "name": "3.OSBS组件",
           "material": "硅胶",
@@ -2190,7 +2190,7 @@
           "rowId": "pi_c90pib6",
           "woId": "WO-20261223-012",
           "woNo": "WO-20261223-012",
-          "machine": "39#",
+          "machine": "39号机",
           "machineState": "待调机",
           "name": "智能控制器K3",
           "material": "ABS",
@@ -2212,7 +2212,7 @@
           "rowId": "pi_8fj83ir",
           "woId": "WO-20261224-009",
           "woNo": "WO-20261224-009",
-          "machine": "42#",
+          "machine": "42号机",
           "machineState": "待换模",
           "name": "前置过滤器Q100",
           "material": "PP",
@@ -2242,7 +2242,7 @@
           "rowId": "pi_cov31wv",
           "woId": "WO-20261218-018",
           "woNo": "WO-20261218-018",
-          "machine": "40#",
+          "machine": "40号机",
           "machineState": "待换模",
           "name": "3.OA压力桶组件",
           "material": "ABS",
@@ -2264,7 +2264,7 @@
           "rowId": "pi_z4trco1",
           "woId": "WO-20261219-023",
           "woNo": "WO-20261219-023",
-          "machine": "38#",
+          "machine": "38号机",
           "machineState": "待调机",
           "name": "智能控制器K3",
           "material": "ABS",
@@ -2294,7 +2294,7 @@
           "rowId": "pi_j1a74k7",
           "woId": "WO-20261219-008",
           "woNo": "WO-20261219-008",
-          "machine": "41#",
+          "machine": "41号机",
           "machineState": "待调机",
           "name": "超滤净水器UF-300",
           "material": "超滤膜+活性炭",
@@ -2316,7 +2316,7 @@
           "rowId": "pi_08q5gdq",
           "woId": "WO-20261219-023",
           "woNo": "WO-20261219-023",
-          "machine": "39#",
+          "machine": "39号机",
           "machineState": "待换模",
           "name": "智能控制器K3",
           "material": "ABS",
@@ -2338,7 +2338,7 @@
           "rowId": "pi_qhncmct",
           "woId": "WO-20261220-011",
           "woNo": "WO-20261220-011",
-          "machine": "45#",
+          "machine": "45号机",
           "machineState": "待调机",
           "name": "RO反渗透X800",
           "material": "POM",
@@ -2360,7 +2360,7 @@
           "rowId": "pi_15vjjxc",
           "woId": "WO-20261221-019",
           "woNo": "WO-20261221-019",
-          "machine": "42#",
+          "machine": "42号机",
           "machineState": "待调机",
           "name": "前置过滤器Q100",
           "material": "PP",
@@ -2390,7 +2390,7 @@
           "rowId": "pi_txo14sd",
           "woId": "WO-20261218-018",
           "woNo": "WO-20261218-018",
-          "machine": "40#",
+          "machine": "40号机",
           "machineState": "待换模",
           "name": "3.OA压力桶组件",
           "material": "ABS",
@@ -2412,7 +2412,7 @@
           "rowId": "pi_82mdzmy",
           "woId": "WO-20261221-019",
           "woNo": "WO-20261221-019",
-          "machine": "42#",
+          "machine": "42号机",
           "machineState": "清机换料",
           "name": "前置过滤器Q100",
           "material": "PP",
@@ -2434,7 +2434,7 @@
           "rowId": "pi_6qjbh2z",
           "woId": "WO-20261217-012",
           "woNo": "WO-20261217-012",
-          "machine": "38#",
+          "machine": "38号机",
           "machineState": "待调机",
           "name": "智能控制器K3",
           "material": "ABS",
@@ -2457,7 +2457,7 @@
   ],
   "reportRows": [
     {
-      "machine": "38#",
+      "machine": "38号机",
       "state": "流水线",
       "operator": "张晨",
       "material": "硅胶",
@@ -2502,7 +2502,7 @@
       }
     },
     {
-      "machine": "38#",
+      "machine": "38号机",
       "state": "流水线",
       "operator": "吴佳红",
       "material": "硅胶",
@@ -2547,7 +2547,7 @@
       }
     },
     {
-      "machine": "39#",
+      "machine": "39号机",
       "state": "待调机",
       "operator": "李明",
       "material": "PP",
@@ -2592,7 +2592,7 @@
       }
     },
     {
-      "machine": "40#",
+      "machine": "40号机",
       "state": "生产",
       "operator": "王建国",
       "material": "ABS",
@@ -2637,7 +2637,7 @@
       }
     },
     {
-      "machine": "41#",
+      "machine": "41号机",
       "state": "生产",
       "operator": "陈思雨",
       "material": "ABS",
@@ -2682,7 +2682,7 @@
       }
     },
     {
-      "machine": "42#",
+      "machine": "42号机",
       "state": "生产",
       "operator": "赵海峰",
       "material": "ABS",
@@ -2727,7 +2727,7 @@
       }
     },
     {
-      "machine": "43#",
+      "machine": "43号机",
       "state": "生产",
       "operator": "郑春梅",
       "material": "PP",
@@ -2772,7 +2772,7 @@
       }
     },
     {
-      "machine": "45#",
+      "machine": "45号机",
       "state": "待换模",
       "operator": "刘洋",
       "material": "POM",
@@ -9516,7 +9516,7 @@
       "2026-12-22": [
         {
           "id": "wl001",
-          "machine": "43#",
+          "machine": "43号机",
           "state": "待调机",
           "operator": "",
           "woNo": "WO-20261218-015",
@@ -9525,7 +9525,7 @@
         },
         {
           "id": "wl002",
-          "machine": "38#",
+          "machine": "38号机",
           "state": "生产",
           "operator": "张晨",
           "woNo": "WO-20261212-010",
@@ -9534,7 +9534,7 @@
         },
         {
           "id": "wl003",
-          "machine": "39#",
+          "machine": "39号机",
           "state": "待调机",
           "operator": "李明",
           "woNo": "WO-20261215-013",
@@ -9543,7 +9543,7 @@
         },
         {
           "id": "wl004",
-          "machine": "40#",
+          "machine": "40号机",
           "state": "流水线",
           "operator": "王建国",
           "woNo": "WO-20261214-012",
@@ -9552,7 +9552,7 @@
         },
         {
           "id": "wl005",
-          "machine": "41#",
+          "machine": "41号机",
           "state": "生产",
           "operator": "陈思雨",
           "woNo": "WO-20261213-011",
@@ -9561,7 +9561,7 @@
         },
         {
           "id": "wl006",
-          "machine": "42#",
+          "machine": "42号机",
           "state": "待换模",
           "operator": "赵海峰",
           "woNo": "WO-20261216-014",
@@ -9575,7 +9575,7 @@
   },
   "capacity": [
     {
-      "id": "38#",
+      "id": "38号机",
       "model": "海天 MA1600III/570",
       "dayHours": 22,
       "base": 1600,
@@ -9583,7 +9583,7 @@
       "status": "正常"
     },
     {
-      "id": "39#",
+      "id": "39号机",
       "model": "海天 MA2500III/1000",
       "dayHours": 22,
       "base": 1800,
@@ -9591,7 +9591,7 @@
       "status": "正常"
     },
     {
-      "id": "40#",
+      "id": "40号机",
       "model": "震雄 JM268-A5",
       "dayHours": 22,
       "base": 2200,
@@ -9599,7 +9599,7 @@
       "status": "正常"
     },
     {
-      "id": "41#",
+      "id": "41号机",
       "model": "伊之密 UN320A5",
       "dayHours": 22,
       "base": 2400,
@@ -9607,7 +9607,7 @@
       "status": "正常"
     },
     {
-      "id": "42#",
+      "id": "42号机",
       "model": "海天 MA3800III/1700",
       "dayHours": 22,
       "base": 1900,
@@ -9615,7 +9615,7 @@
       "status": "正常"
     },
     {
-      "id": "43#",
+      "id": "43号机",
       "model": "海天 MA4500IV/2350",
       "dayHours": 22,
       "base": 2800,
@@ -9623,7 +9623,7 @@
       "status": "正常"
     },
     {
-      "id": "45#",
+      "id": "45号机",
       "model": "住友 SE180EV",
       "dayHours": 22,
       "base": 1500,

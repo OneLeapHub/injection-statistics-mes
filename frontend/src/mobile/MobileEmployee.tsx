@@ -182,7 +182,10 @@ export default function MobileEmployee() {
   const [machineOptions, setMachineOptions] = useState<string[]>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(MACHINE_STORE_KEY) || '[]');
-      if (Array.isArray(saved) && saved.length) return Array.from(new Set([...DEFAULT_MACHINES, ...saved.map(String)]));
+      if (Array.isArray(saved) && saved.length) {
+        const normalized = saved.map((m: any) => String(m).replace(/^(\d+)#$/, '$1号机'));
+        return Array.from(new Set([...DEFAULT_MACHINES, ...normalized]));
+      }
     } catch { /* ignore */ }
     return DEFAULT_MACHINES;
   });
@@ -407,7 +410,7 @@ export default function MobileEmployee() {
   };
 
   const addMachine = () => {
-    const code = newMachineCode.trim();
+    const code = newMachineCode.trim().replace(/^(\d+)#$/, '$1号机');
     if (!code) {
       message.warning('请输入机台编码');
       return;

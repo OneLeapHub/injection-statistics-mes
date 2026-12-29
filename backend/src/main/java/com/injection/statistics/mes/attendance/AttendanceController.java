@@ -378,7 +378,7 @@ public class AttendanceController {
 
     /**
      * 考勤名单来自基础档案 → 人员档案（飞书通讯录注塑车间在册员工）。
-     * 分组规则：岗位含“主管、统计、机修”归管理岗，其余归注塑打击工。
+     * 分组规则：岗位含“主管、统计、机修、上下模”归管理岗，其余归注塑打击工。
      */
     private List<RosterEmp> loadRoster() {
         Map<String, RosterEmp> unique = new LinkedHashMap<>();
@@ -414,7 +414,7 @@ public class AttendanceController {
 
     private boolean isManagementPosition(String position) {
         String p = position == null ? "" : position;
-        return p.contains("主管") || p.contains("统计") || p.contains("机修");
+        return p.contains("主管") || p.contains("统计") || p.contains("机修") || p.contains("上下模");
     }
 
     private String firstNonBlank(String... values) {

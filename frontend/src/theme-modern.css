@@ -168,7 +168,16 @@ html, body {
 /* 工单管理列表：紧凑行高与内边距，一屏展示更多工单 */
 .orders-table-compact .ant-table-thead > tr > th { padding: 8px 10px !important; font-size: 12.5px; }
 .orders-table-compact .ant-table-tbody > tr > td { padding: 6px 10px !important; line-height: 1.4 !important; font-size: 12.5px; }
-.orders-table-compact .ant-table-tbody > tr > td .ant-btn-link { padding: 0 !important; height: auto; font-size: 12.5px; }
+.orders-table-compact .ant-table-tbody > tr > td .ant-btn-link {
+  padding: 0 1px !important;
+  height: auto;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.orders-table-compact .ant-table-tbody > tr > td .ant-btn-link:hover { background: transparent !important; }
 .ant-table-wrapper .ant-table-cell-fix-left,
 .ant-table-wrapper .ant-table-cell-fix-right { background: #fff; }
 .ant-table-wrapper .ant-table-tbody > tr:hover .ant-table-cell-fix-left,

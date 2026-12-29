@@ -426,9 +426,9 @@ export default function OrdersPage() {
             { title: '客户', dataIndex: 'customer', width: 130, ellipsis: true },
             { title: '备注', dataIndex: 'systemRemark', width: 180, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.4 }}>{v || '—'}</span> },
             {
-              title: '操作', width: 178, fixed: 'right',
+              title: '操作', width: 196, fixed: 'right', align: 'center',
               render: (_: any, r: WorkOrder) => (
-                <Space size={2}>
+                <Space size={10} align="center" style={{ whiteSpace: 'nowrap' }}>
                   {r.status === '待开工' && canEdit && (
                     <Popconfirm title="前往报工记录登记开工？" description="保存开工记录后，本工单会自动变为生产中" onConfirm={() => startOrder(r)}>
                       <Button size="small" type="link" icon={<PlayCircleOutlined />}>开始</Button>

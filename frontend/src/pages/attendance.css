@@ -528,7 +528,7 @@ button.attp-metric .anticon {
 .attp-table .ant-table-tbody > tr.attp-row:hover > td { background: #fbf7ee !important; }
 .attp-table .ant-table-tbody > tr.attp-row:hover > td.weekend { background: #f2f6fc !important; }
 .attp-table .ant-table-cell-fix-left { z-index: 2; }
-.attp-table .ant-table-cell-fix-left-last::after { box-shadow: 6px 0 8px -6px rgba(80, 60, 30, .12); }
+.attp-table .ant-table-cell-fix-left-last::after { display: none !important; box-shadow: none !important; }
 .attp-rowno { color: #9c937f; font-size: 12px; font-variant-numeric: tabular-nums; }
 
 .attp-person {

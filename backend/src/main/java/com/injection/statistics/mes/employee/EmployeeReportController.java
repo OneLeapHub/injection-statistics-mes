@@ -189,6 +189,84 @@ public class EmployeeReportController {
         return ApiResponse.ok(result);
     }
 
+    @PostMapping("/manage/import")
+    @PreAuthorize("hasAnyRole('MANAGER','ADMIN')")
+    @Transactional
+    public ApiResponse<Map<String, Object>> manageImport(@RequestBody Map<String, Object> body) {
+        Object rawRows = body.get("rows");
+        if (!(rawRows instanceof List<?> list) || list.isEmpty()) {
+            throw new BusinessException("没有可导入的数据");
+        }
+        if (list.size() > 5000) throw new BusinessException("单次最多导入 5000 条记录");
+        int imported = 0;
+        int skipped = 0;
+        LocalDateTime now = LocalDateTime.now();
+        for (Object item : list) {
+            if (!(item instanceof Map<?, ?> m)) { skipped++; continue; }
+            LocalDate workDate = tryParseImportDate(str(m.get("workDate")));
+            if (workDate == null) { skipped++; continue; }
+            EmployeeInjectionReport entity = new EmployeeInjectionReport();
+            entity.setWorkDate(workDate);
+            String operator = str(m.get("operator")).trim();
+            String employeeName = str(m.get("employeeName")).trim();
+            String username = str(m.get("employeeUsername")).trim();
+            entity.setEmployeeUsername(username.isEmpty() ? ("excel_import" + (imported + 1)) : username);
+            entity.setEmployeeName(employeeName);
+            entity.setOperator(operator);
+            entity.setMachine(str(m.get("machine")).trim());
+            entity.setMachineCode(str(m.get("machineCode")).trim());
+            entity.setProductionLine(str(m.get("productionLine")).trim());
+            entity.setWorkshop(str(m.get("workshop")).trim());
+            entity.setOperationMethod(str(m.get("operationMethod")).trim());
+            String machineType = str(m.get("machineType")).trim();
+            entity.setMachineType(machineType);
+            entity.setProductName(str(m.get("productName")).trim());
+            entity.setSpecification(str(m.get("specification")).trim());
+            BigDecimal productionQty = safeDecimal(m.get("productionQty"));
+            int defectQty = (int) Math.max(0, safeDecimal(m.get("defectQty")).intValue());
+            if (productionQty.compareTo(BigDecimal.valueOf(defectQty)) < 0) defectQty = productionQty.intValue();
+            entity.setProductionQty(productionQty);
+            entity.setDefectQty(defectQty);
+            BigDecimal qualifiedQty = m.get("qualifiedQty") == null || str(m.get("qualifiedQty")).isBlank()
+                    ? productionQty.subtract(BigDecimal.valueOf(defectQty)).max(BigDecimal.ZERO)
+                    : safeDecimal(m.get("qualifiedQty"));
+            entity.setQualifiedQty(qualifiedQty);
+            entity.setDefectDesc(str(m.get("defectDesc")).trim());
+            entity.setShift(str(m.get("shift")).trim());
+            entity.setMachineHours(safeDecimal(m.get("machineHours")));
+            entity.setRemark(str(m.get("remark")).trim());
+            entity.setAbnormality(str(m.get("abnormality")).trim());
+            entity.setMaterialCode(str(m.get("materialCode")).trim());
+            entity.setProductCodeStart(str(m.get("productCodeStart")).trim());
+            entity.setProductCodeEnd(str(m.get("productCodeEnd")).trim());
+            entity.setCavityCount(safeInt(m.get("cavityCount"), calcMoldCount(machineType)));
+            entity.setCavityBlockedCount(safeInt(m.get("cavityBlockedCount"), 0));
+            entity.setMoldMaterialTypes(safeInt(m.get("moldMaterialTypes"), calcMoldCount(machineType)));
+            entity.setMoldBlockedProducts(safeInt(m.get("moldBlockedProducts"), 0));
+            String robotArm = str(m.get("robotArm")).trim();
+            entity.setRobotArm(robotArm.isEmpty() ? "否" : robotArm);
+            entity.setAbnormalStart(safeDateTime(m.get("abnormalStart")));
+            entity.setAbnormalEnd(safeDateTime(m.get("abnormalEnd")));
+            entity.setTotalMoldShots(safeInt(m.get("totalMoldShots"), 0));
+            entity.setWorkOrderCode(str(m.get("workOrderCode")).trim());
+            String status = str(m.get("status")).trim();
+            if (!ALLOWED_STATUS.contains(status)) status = "已提交";
+            entity.setStatus(status);
+            entity.setSubmittedAt("已提交".equals(status) ? now : null);
+            entity.setCreatedAt(now);
+            entity.setUpdatedAt(now);
+            mapper.insert(entity);
+            imported++;
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("imported", imported);
+        result.put("skipped", skipped);
+        result.put("message", skipped > 0
+                ? "导入完成：成功 " + imported + " 条，跳过无效行 " + skipped + " 条"
+                : "导入完成：成功 " + imported + " 条");
+        return ApiResponse.ok(result);
+    }
+
     @GetMapping("/manage/{id}")
     @PreAuthorize("hasAnyRole('STAT','MANAGER','ADMIN')")
     public ApiResponse<EmployeeInjectionReport> manageDetail(@PathVariable Long id) {
@@ -253,6 +331,50 @@ public class EmployeeReportController {
         item.put("createdAt", r.getCreatedAt());
         item.put("updatedAt", r.getUpdatedAt());
         return item;
+    }
+
+    private String str(Object o) {
+        return o == null ? "" : String.valueOf(o);
+    }
+
+    private LocalDate tryParseImportDate(String s) {
+        if (s == null || s.isBlank()) return null;
+        String t = s.trim().replace('/', '-').replace('.', '-');
+        if (t.length() > 10) t = t.substring(0, 10);
+        try {
+            return LocalDate.parse(t);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private BigDecimal safeDecimal(Object o) {
+        if (o == null || String.valueOf(o).isBlank()) return BigDecimal.ZERO;
+        try {
+            String s = String.valueOf(o).replace(",", "").replace("小时", "").replace("h", "").replace("H", "").trim();
+            if (s.isEmpty()) return BigDecimal.ZERO;
+            return new BigDecimal(s);
+        } catch (Exception e) {
+            return BigDecimal.ZERO;
+        }
+    }
+
+    private int safeInt(Object o, int def) {
+        if (o == null || String.valueOf(o).isBlank()) return def;
+        try {
+            return safeDecimal(o).intValue();
+        } catch (Exception e) {
+            return def;
+        }
+    }
+
+    private LocalDateTime safeDateTime(Object o) {
+        if (o == null || String.valueOf(o).isBlank()) return null;
+        try {
+            return toDateTime(o, "时间");
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private boolean notBlank(String s) {

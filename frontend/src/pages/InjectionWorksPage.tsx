@@ -1,16 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Button, DatePicker, Descriptions, Drawer, Empty, Image as AntImage, Input, Popconfirm,
   Select, Space, Table, Tag, message,
 } from 'antd';
 import {
-  DeleteOutlined, DownloadOutlined, EyeOutlined, ReloadOutlined, SearchOutlined,
+  DeleteOutlined, DownloadOutlined, EyeOutlined, ReloadOutlined, SearchOutlined, ImportOutlined,
 } from '@ant-design/icons';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import { api } from '../api/client';
 import { useAuth } from '../auth';
 import { exportExcel, fmtDateTime } from '../utils/format';
+import { parseInjectionWorksExcel } from '../utils/injectionWorksImport';
 
 interface EmpWorkRow {
   id: number;
@@ -78,6 +79,8 @@ export default function InjectionWorksPage() {
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detail, setDetail] = useState<EmpWorkRow | null>(null);
+  const [importing, setImporting] = useState(false);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const buildParams = (q: Query) => ({
     dateFrom: q.range?.[0] ? q.range[0].format('YYYY-MM-DD') : undefined,
@@ -129,6 +132,28 @@ export default function InjectionWorksPage() {
     await api.delete(`/employee-reports/manage/${row.id}`);
     message.success('注塑报工记录已删除');
     await load();
+  };
+
+  const doImport = async (file: File) => {
+    if (!/\.(xlsx|xls|csv)$/i.test(file.name)) {
+      message.warning('请选择 .xlsx / .xls / .csv 格式的 Excel 文件');
+      return;
+    }
+    setImporting(true);
+    try {
+      const rows = await parseInjectionWorksExcel(file);
+      if (!rows.length) {
+        message.warning('没有读取到可导入的数据，请检查表头是否包含“工作日期”');
+        return;
+      }
+      const res = await api.post<any>('/employee-reports/manage/import', { rows });
+      message.success(res?.message || `导入完成，共 ${rows.length} 条`);
+      await load();
+    } catch (e: any) {
+      message.error(e?.message || '导入失败');
+    } finally {
+      setImporting(false);
+    }
   };
 
   const doExport = () => {
@@ -239,6 +264,22 @@ export default function InjectionWorksPage() {
           <Button type="primary" icon={<SearchOutlined />} onClick={() => load()} loading={loading}>查询</Button>
           <Button onClick={reset}>重置</Button>
           <Button icon={<ReloadOutlined />} onClick={() => load()} loading={loading}>刷新</Button>
+          {canManage && (
+            <>
+              <input
+                ref={importInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) doImport(file);
+                }}
+              />
+              <Button icon={<ImportOutlined />} loading={importing} onClick={() => importInputRef.current?.click()}>导入 Excel</Button>
+            </>
+          )}
           <Button icon={<DownloadOutlined />} onClick={doExport}>导出 Excel</Button>
         </Space>
       </div>

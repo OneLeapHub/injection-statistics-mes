@@ -5,7 +5,7 @@ export const ARCHIVE_LABELS: Record<string, string> = {
   position: '岗位',
   workshop: '车间',
   department: '部门',
-  team: '班组',
+  team: '班制',
   shift: '班次',
   rest: '休息制度',
   status: '状态',

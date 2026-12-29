@@ -3,6 +3,7 @@ package com.injection.statistics.mes.archive;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.injection.statistics.mes.common.ApiResponse;
 import com.injection.statistics.mes.common.BusinessException;
@@ -18,7 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -100,6 +103,73 @@ public class ArchiveController {
         } catch (Exception e) {
             throw new BusinessException("档案保存失败：" + e.getMessage());
         }
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public ApiResponse<Long> update(@PathVariable String id, @RequestBody JsonNode body) {
+        String seg = body.path("seg").asText("person");
+        ArchiveRecord existing = resolve(id, seg);
+        if (existing == null) throw new BusinessException(404, "档案不存在");
+        if (!"person".equals(seg)) throw new BusinessException("仅支持编辑人员档案");
+        try {
+            JsonNode parsed = objectMapper.readTree(existing.getPayload());
+            if (!(parsed instanceof ObjectNode node)) throw new BusinessException("档案内容解析失败");
+            String nowStr = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+            Map<String, String> editable = new LinkedHashMap<>();
+            editable.put("name", "姓名");
+            editable.put("employeeNo", "工号");
+            editable.put("position", "岗位");
+            editable.put("workshop", "车间");
+            editable.put("team", "班制");
+            editable.put("shift", "班次");
+            editable.put("rest", "休息制度");
+            editable.put("status", "状态");
+            editable.put("email", "邮箱");
+            boolean changed = false;
+            for (Map.Entry<String, String> entry : editable.entrySet()) {
+                String key = entry.getKey();
+                if (!body.has(key) || body.get(key).isNull()) continue;
+                String oldValue = node.path(key).asText("");
+                String newValue = body.get(key).asText("").trim();
+                if (oldValue.equals(newValue)) continue;
+                recordChange(node, nowStr, entry.getValue(), oldValue, newValue);
+                node.put(key, newValue);
+                changed = true;
+                if ("workshop".equals(key)) node.put("department", newValue);
+            }
+            if (!changed) {
+                return ApiResponse.ok(existing.getId());
+            }
+            String name = node.path("name").asText(existing.getName());
+            if (name.isBlank()) throw new BusinessException("姓名不能为空");
+            node.put("updatedAt", nowStr);
+            node.put("updatedBy", "系统管理员");
+            existing.setName(name);
+            existing.setStatus(node.path("status").asText(existing.getStatus()));
+            existing.setPayload(objectMapper.writeValueAsString(node));
+            mapper.updateById(existing);
+            return ApiResponse.ok(existing.getId());
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException("档案保存失败：" + e.getMessage());
+        }
+    }
+
+    private void recordChange(ObjectNode node, String at, String field, String before, String after) {
+        ArrayNode changes = node.withArray("changes");
+        ArrayNode next = objectMapper.createArrayNode();
+        ObjectNode item = objectMapper.createObjectNode();
+        item.put("at", at);
+        item.put("by", "系统管理员");
+        item.put("field", field);
+        item.put("before", before == null ? "" : before);
+        item.put("after", after == null ? "" : after);
+        next.add(item);
+        next.addAll(changes);
+        node.set("changes", next);
     }
 
     @GetMapping("/{id}/changes")

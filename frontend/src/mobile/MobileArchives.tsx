@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Spin, Input, message, Modal } from 'antd';
-import { SearchOutlined, SyncOutlined, ReloadOutlined, DatabaseOutlined, RightOutlined } from '@ant-design/icons';
+import { Spin, Input, message, Modal, Form, Button } from 'antd';
+import { SearchOutlined, SyncOutlined, ReloadOutlined, DatabaseOutlined, RightOutlined, EditOutlined } from '@ant-design/icons';
 import { api } from '../api/client';
 import { useAuth } from '../auth';
 import type { ArchiveItem } from '../types';
@@ -15,14 +15,52 @@ const SEGMENTS = [
 ];
 
 export default function MobileArchives() {
-  const { hasRole } = useAuth();
+  const { hasRole, role } = useAuth();
   const canSync = hasRole('SUPERVISOR', 'ADMIN');
+  const canEdit = role === 'ADMIN';
   const [seg, setSeg] = useState('person');
   const [keyword, setKeyword] = useState('');
   const [rows, setRows] = useState<ArchiveItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [detail, setDetail] = useState<ArchiveItem | null>(null);
+  const [editing, setEditing] = useState<ArchiveItem | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [form] = Form.useForm();
+
+  useEffect(() => {
+    if (!editing) return;
+    form.setFieldsValue({
+      name: editing.name || '',
+      employeeNo: editing.employeeNo || '',
+      position: editing.position || '',
+      workshop: editing.workshop || '',
+      team: editing.team || '',
+      shift: editing.shift || '',
+      rest: editing.rest || '',
+      status: editing.status || '在岗',
+      email: editing.email || '',
+    });
+  }, [editing]);
+
+  const submitEdit = async () => {
+    if (!editing) return;
+    try {
+      const values = await form.validateFields();
+      setSaving(true);
+      const bizId = editing.bizId || editing.id;
+      await api.put(`/archives/${encodeURIComponent(String(bizId))}`, { seg: 'person', ...values });
+      message.success('人员档案已更新');
+      setDetail({ ...editing, ...values });
+      setEditing(null);
+      await load('person', keyword);
+    } catch (e: any) {
+      if (e?.errorFields) return;
+      message.error(e?.message || '档案更新失败');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const config = SEGMENTS.find((s) => s.key === seg) || SEGMENTS[0];
 
@@ -169,16 +207,65 @@ export default function MobileArchives() {
         className="m-drawer"
       >
         {detail && (
-          <div className="m-detail-list">
-            {archiveDetailRows(seg, detail).map((row) => (
-              <div className="m-detail-row" key={row.key}>
-                <span>{row.label}</span>
-                <b>{display(row.value)}</b>
+          <>
+            {canEdit && seg === 'person' && (
+              <div style={{ marginBottom: 12 }}>
+                <Button type="primary" block icon={<EditOutlined />} onClick={() => setEditing(detail)}>编辑人员档案</Button>
               </div>
-            ))}
-          </div>
+            )}
+            <div className="m-detail-list">
+              {archiveDetailRows(seg, detail).map((row) => (
+                <div className="m-detail-row" key={row.key}>
+                  <span>{row.label}</span>
+                  <b>{display(row.value)}</b>
+                </div>
+              ))}
+            </div>
+          </>
         )}
       </Drawer>
+
+      <Modal
+        title={`编辑人员档案 · ${editing?.name || ''}`}
+        open={!!editing}
+        onCancel={() => setEditing(null)}
+        onOk={submitEdit}
+        okText="保存"
+        cancelText="取消"
+        confirmLoading={saving}
+        forceRender
+        width="94%"
+      >
+        <Form form={form} layout="vertical">
+          <Form.Item name="name" label="姓名" rules={[{ required: true, message: '请输入姓名' }]}>
+            <Input placeholder="请输入姓名" />
+          </Form.Item>
+          <Form.Item name="employeeNo" label="工号">
+            <Input placeholder="请输入工号" />
+          </Form.Item>
+          <Form.Item name="position" label="岗位">
+            <Input placeholder="请输入岗位" />
+          </Form.Item>
+          <Form.Item name="workshop" label="车间">
+            <Input placeholder="请输入车间" />
+          </Form.Item>
+          <Form.Item name="team" label="班制">
+            <Input placeholder="请输入班制" />
+          </Form.Item>
+          <Form.Item name="shift" label="班次">
+            <Input placeholder="请输入班次" />
+          </Form.Item>
+          <Form.Item name="rest" label="休息制度">
+            <Input placeholder="请输入休息制度" />
+          </Form.Item>
+          <Form.Item name="status" label="状态">
+            <Input placeholder="请输入状态" />
+          </Form.Item>
+          <Form.Item name="email" label="邮箱">
+            <Input placeholder="请输入邮箱" />
+          </Form.Item>
+        </Form>
+      </Modal>
     </div>
   );
 }

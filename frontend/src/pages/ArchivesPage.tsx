@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Tabs, Input, Button, Table, Tag, Space, Drawer, Descriptions, Timeline, message, Empty, Modal, Select } from 'antd';
-import { SyncOutlined, ReloadOutlined, DownloadOutlined, EyeOutlined } from '@ant-design/icons';
+import { Tabs, Input, Button, Table, Tag, Space, Drawer, Descriptions, Timeline, message, Empty, Modal, Select, Form } from 'antd';
+import { SyncOutlined, ReloadOutlined, DownloadOutlined, EyeOutlined, EditOutlined } from '@ant-design/icons';
 import { api } from '../api/client';
 import { useAuth } from '../auth';
 import type { ArchiveItem } from '../types';
@@ -54,7 +54,7 @@ const SEGMENTS: SegConfig[] = [
       { title: '姓名', dataIndex: 'name', width: 96, ellipsis: true },
       { title: '岗位', dataIndex: 'position', width: 120, ellipsis: true },
       { title: '车间', dataIndex: 'workshop', width: 100, ellipsis: true },
-      { title: '班组', dataIndex: 'team', width: 90, ellipsis: true },
+      { title: '班制', dataIndex: 'team', width: 90, ellipsis: true },
       { title: '班次', dataIndex: 'shift', width: 90, ellipsis: true },
       { title: '休息制度', dataIndex: 'rest', width: 120, ellipsis: true },
       { title: '状态', dataIndex: 'status', width: 80, render: statusRender },
@@ -88,8 +88,9 @@ const SEGMENTS: SegConfig[] = [
 ];
 
 export default function ArchivesPage() {
-  const { hasRole } = useAuth();
+  const { hasRole, role } = useAuth();
   const canSync = hasRole('SUPERVISOR', 'ADMIN');
+  const canEdit = role === 'ADMIN';
   const [seg, setSeg] = useState('person');
   const [keyword, setKeyword] = useState('');
   const [rows, setRows] = useState<ArchiveItem[]>([]);
@@ -99,6 +100,45 @@ export default function ArchivesPage() {
   const [pageSize, setPageSize] = useState(20);
   const [filterWorkshop, setFilterWorkshop] = useState<string | undefined>(undefined);
   const [filterStatus, setFilterStatus] = useState<string | undefined>(undefined);
+  const [editing, setEditing] = useState<ArchiveItem | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [form] = Form.useForm();
+
+  useEffect(() => {
+    if (!editing) return;
+    form.setFieldsValue({
+      name: editing.name || '',
+      employeeNo: editing.employeeNo || '',
+      position: editing.position || '',
+      workshop: editing.workshop || '',
+      team: editing.team || '',
+      shift: editing.shift || '',
+      rest: editing.rest || '',
+      status: editing.status || '在岗',
+      email: editing.email || '',
+    });
+  }, [editing]);
+
+  const submitEdit = async () => {
+    if (!editing) return;
+    try {
+      const values = await form.validateFields();
+      setSaving(true);
+      const bizId = editing.bizId || editing.id;
+      await api.put(`/archives/${encodeURIComponent(String(bizId))}`, { seg: 'person', ...values });
+      message.success('人员档案已更新');
+      setEditing(null);
+      await load('person', keyword);
+      if (detail && (detail.bizId || detail.id) === bizId) {
+        setDetail({ ...detail, ...values });
+      }
+    } catch (e: any) {
+      if (e?.errorFields) return;
+      message.error(e?.message || '档案更新失败');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const config = SEGMENTS.find((s) => s.key === seg) || SEGMENTS[0];
 
@@ -258,18 +298,70 @@ export default function ArchivesPage() {
               </Empty>
             ),
           }}
-          scroll={{ x: 1120 }}
+          scroll={{ x: 1180 }}
           columns={[
             ...config.columns,
             {
-              title: '操作', width: 86, fixed: 'right',
+              title: '操作', width: canEdit && seg === 'person' ? 146 : 86, fixed: 'right',
               render: (_: any, r: ArchiveItem) => (
-                <Button size="small" type="link" icon={<EyeOutlined />} onClick={() => setDetail(r)}>详情</Button>
+                <Space size={0}>
+                  <Button size="small" type="link" icon={<EyeOutlined />} onClick={() => setDetail(r)}>详情</Button>
+                  {canEdit && seg === 'person' && (
+                    <Button size="small" type="link" icon={<EditOutlined />} onClick={() => setEditing(r)}>编辑</Button>
+                  )}
+                </Space>
               ),
             },
           ]}
         />
       </div>
+
+      <Modal
+        title={`编辑人员档案 · ${editing?.name || ''}`}
+        open={!!editing}
+        onCancel={() => setEditing(null)}
+        onOk={submitEdit}
+        okText="保存"
+        cancelText="取消"
+        confirmLoading={saving}
+        forceRender
+        width={560}
+      >
+        <Form form={form} layout="vertical" style={{ marginTop: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' }}>
+            <Form.Item name="name" label="姓名" rules={[{ required: true, message: '请输入姓名' }]}>
+              <Input placeholder="请输入姓名" />
+            </Form.Item>
+            <Form.Item name="employeeNo" label="工号">
+              <Input placeholder="请输入工号" />
+            </Form.Item>
+            <Form.Item name="position" label="岗位">
+              <Input placeholder="请输入岗位" />
+            </Form.Item>
+            <Form.Item name="workshop" label="车间">
+              <Input placeholder="请输入车间" />
+            </Form.Item>
+            <Form.Item name="team" label="班制">
+              <Input placeholder="请输入班制" />
+            </Form.Item>
+            <Form.Item name="shift" label="班次">
+              <Input placeholder="请输入班次" />
+            </Form.Item>
+            <Form.Item name="rest" label="休息制度">
+              <Input placeholder="请输入休息制度" />
+            </Form.Item>
+            <Form.Item name="status" label="状态">
+              <Select
+                options={Array.from(new Set(['在岗', '离职', '停用', editing?.status].filter(Boolean) as string[]))
+                  .map((v) => ({ label: v, value: v }))}
+              />
+            </Form.Item>
+            <Form.Item name="email" label="邮箱" style={{ gridColumn: '1 / -1' }}>
+              <Input placeholder="请输入邮箱" />
+            </Form.Item>
+          </div>
+        </Form>
+      </Modal>
 
       <Drawer
         title={`${config.label}详情 · ${detail?.[config.nameField] || detail?.id || ''}`}

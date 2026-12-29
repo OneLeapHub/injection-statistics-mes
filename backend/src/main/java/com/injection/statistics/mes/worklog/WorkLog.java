@@ -27,4 +27,7 @@ public class WorkLog {
     /** 由工单号带出的派工单号（仅展示，不落 work_log 表） */
     @TableField(exist = false)
     private String hubPgNo;
+    /** 由工单号带出的产品名称（仅展示，不落 work_log 表） */
+    @TableField(exist = false)
+    private String productName;
 }

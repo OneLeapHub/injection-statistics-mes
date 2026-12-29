@@ -76,14 +76,16 @@ public class WorkLogController {
         if (woNos.isEmpty()) return;
         List<WorkOrder> orders = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
                 .in(WorkOrder::getOrderNo, woNos));
-        Map<String, String> pgByWoNo = new HashMap<>();
+        Map<String, WorkOrder> orderByWoNo = new HashMap<>();
         for (WorkOrder wo : orders) {
             if (wo.getOrderNo() == null) continue;
-            pgByWoNo.putIfAbsent(wo.getOrderNo().trim(), wo.getHubPgNo() == null ? "" : wo.getHubPgNo());
+            orderByWoNo.putIfAbsent(wo.getOrderNo().trim(), wo);
         }
         for (WorkLog row : rows) {
             if (row.getWoNo() == null) continue;
-            row.setHubPgNo(pgByWoNo.getOrDefault(row.getWoNo().trim(), ""));
+            WorkOrder wo = orderByWoNo.get(row.getWoNo().trim());
+            row.setHubPgNo(wo == null || wo.getHubPgNo() == null ? "" : wo.getHubPgNo());
+            row.setProductName(wo == null || wo.getName() == null ? "" : wo.getName());
         }
     }
 

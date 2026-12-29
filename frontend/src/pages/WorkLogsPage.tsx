@@ -50,6 +50,7 @@ export default function WorkLogsPage() {
         started: !!r.started,
         startTime: r.startTime || '',
         hubPgNo: r.hubPgNo || optionByNo.get(String(r.woNo || '').trim())?.hubPgNo || '',
+        productName: r.productName || optionByNo.get(String(r.woNo || '').trim())?.name || '',
       }));
       let dirtyNow = false;
       if (applyStart && startWoNo) {
@@ -82,6 +83,7 @@ export default function WorkLogsPage() {
             operator: '',
             woNo: startWoNo,
             hubPgNo: optionByNo.get(startWoNo)?.hubPgNo || '',
+            productName: optionByNo.get(startWoNo)?.name || '',
             started: true,
             startTime: dayjs().format('HH:mm'),
           }];
@@ -118,6 +120,7 @@ export default function WorkLogsPage() {
       operator: '',
       woNo: '',
       hubPgNo: '',
+      productName: '',
       started: false,
       startTime: '',
     }]);
@@ -140,6 +143,7 @@ export default function WorkLogsPage() {
         operator: '',
         woNo: it.woNo,
         hubPgNo: orderOptions.find((o) => o.orderNo === it.woNo)?.hubPgNo || '',
+        productName: orderOptions.find((o) => o.orderNo === it.woNo)?.name || '',
         started: false,
         startTime: '',
       });
@@ -204,6 +208,7 @@ export default function WorkLogsPage() {
       状态: r.state,
       作业者: r.operator,
       派工单号: r.hubPgNo || '',
+      产品名称: r.productName || '',
       工单号: r.woNo,
       是否开工: r.started ? '是' : '否',
       开始时间: r.startTime,
@@ -254,7 +259,7 @@ export default function WorkLogsPage() {
             pagination={false}
             dataSource={rows}
             locale={{ emptyText: <Empty description="暂无报工记录，可点击“从当日计划带入机台”或“新增机台”" /> }}
-            scroll={{ x: 1020 }}
+            scroll={{ x: 1200 }}
             columns={[
               {
                 title: '机台', width: 118,
@@ -309,11 +314,17 @@ export default function WorkLogsPage() {
                       options={orderOptions.map((o) => ({ label: o.hubPgNo || o.orderNo, value: o.hubPgNo || o.orderNo }))}
                       onChange={(v) => {
                         const opt = orderOptions.find((o) => (o.hubPgNo || o.orderNo) === v);
-                        patch(idx, { hubPgNo: opt?.hubPgNo || '', woNo: opt?.orderNo || '' });
+                        patch(idx, { hubPgNo: opt?.hubPgNo || '', woNo: opt?.orderNo || '', productName: opt?.name || '' });
                       }}
                     />
                     <div style={{ fontSize: 12, color: '#6d8492', lineHeight: 1.4 }}>工单号：{r.woNo || '—'}</div>
                   </div>
+                ),
+              },
+              {
+                title: '产品名称', width: 170,
+                render: (_: any, r: WorkLogRow) => (
+                  <div style={{ lineHeight: 1.4, wordBreak: 'break-word' }}>{r.productName || '—'}</div>
                 ),
               },
               {

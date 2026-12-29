@@ -178,6 +178,7 @@ export interface WorkLogRow {
   operator: string;
   woNo: string;
   hubPgNo?: string;
+  productName?: string;
   started: boolean | number;
   startTime: string;
 }

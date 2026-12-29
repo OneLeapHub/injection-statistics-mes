@@ -405,7 +405,7 @@ export default function PlanningPage() {
             pagination={{ pageSize: 6, size: 'small', showSizeChanger: false }}
             dataSource={filteredWos}
             locale={{ emptyText: <Empty description="暂无可用工单" /> }}
-            scroll={{ x: 1090 }}
+            scroll={{ x: 1240 }}
             columns={[
               {
                 title: '工单号', dataIndex: 'planWoNo', width: 150,
@@ -419,6 +419,10 @@ export default function PlanningPage() {
                     {v}
                   </Button>
                 ),
+              },
+              {
+                title: '派工单号', dataIndex: 'hubPgNo', width: 150,
+                render: (v: string) => <span style={{ whiteSpace: 'normal', wordBreak: 'break-all' }}>{v || '—'}</span>,
               },
               {
                 title: '产品名称', dataIndex: 'name', width: 210,

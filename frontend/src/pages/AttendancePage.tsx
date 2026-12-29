@@ -238,6 +238,12 @@ export default function AttendancePage() {
   }, [today, month, weeks.length]);
 
   const roleOf = (empId: string) => att?.positions?.[empId] || (group === 'mgmt' ? '管理岗' : '注塑打击工');
+  const teamOf = (empId: string) => att?.teams?.[empId] || '';
+  const roleWithTeam = (empId: string) => {
+    const role = roleOf(empId);
+    const team = teamOf(empId);
+    return team ? `${role}·${team}` : role;
+  };
   const avatarColor = (key: string) => {
     let h = 0;
     for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) & 0xffff;
@@ -723,7 +729,7 @@ export default function AttendancePage() {
       render: (_: any, __: string, idx: number) => <span className="attp-rowno">{idx + 1}</span>,
     },
     {
-      title: '姓名 / 岗位',
+      title: '姓名 / 岗位 / 班制',
       key: 'emp',
       width: 178,
       fixed: 'left',
@@ -736,7 +742,7 @@ export default function AttendancePage() {
             <span className="attp-avatar" style={{ background: avatarColor(empId) }}>{name.slice(0, 1)}</span>
             <div className="attp-person-text">
               <b>{name}</b>
-              <span>{roleOf(empId)}</span>
+              <span>{roleWithTeam(empId)}</span>
             </div>
           </div>
         );
@@ -812,7 +818,7 @@ export default function AttendancePage() {
           <div className="attp-dwho">
             <div className="attp-dname-row">
               <b>{name}</b>
-              <span>{roleOf(drawerEmpId)}</span>
+              <span>{roleWithTeam(drawerEmpId)}</span>
             </div>
             <p>{d.format('M月D日')} {WEEKDAYS[d.day()]} · {d.format('YYYY年M月')} · {GROUP_META[group].label}</p>
           </div>

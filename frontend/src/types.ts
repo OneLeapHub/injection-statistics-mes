@@ -158,6 +158,7 @@ export interface AttendanceResponse {
   data: Record<string, Record<string, Record<string, AttendanceCellData>>>;
   names: Record<string, string>;
   positions?: Record<string, string>;
+  teams?: Record<string, string>;
   groups?: Record<string, string>;
   std: Record<string, number>;
   savedAt: string;

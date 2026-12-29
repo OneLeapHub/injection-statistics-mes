@@ -49,12 +49,14 @@ public class AttendanceController {
         Map<String, Map<String, Map<String, Object>>> data = new LinkedHashMap<>();
         Map<String, String> names = new LinkedHashMap<>();
         Map<String, String> positions = new LinkedHashMap<>();
+        Map<String, String> teams = new LinkedHashMap<>();
         Map<String, String> groups = new LinkedHashMap<>();
         // 考勤名单直接取基础档案（人员档案）里的真实在册员工，不再显示虚拟人员
         for (RosterEmp e : roster) {
             data.computeIfAbsent(e.group, k -> new LinkedHashMap<>()).put(e.id, new LinkedHashMap<>());
             names.put(e.id, e.name);
             positions.put(e.id, e.position);
+            teams.put(e.id, e.team);
             groups.put(e.id, e.group);
         }
         for (AttendanceCell c : cells) {
@@ -68,6 +70,7 @@ public class AttendanceController {
             names.putIfAbsent(empId, c.getEmpName() == null ? empId : c.getEmpName());
             if (re != null) {
                 positions.put(empId, re.position);
+                teams.put(empId, re.team);
                 groups.put(empId, group);
             }
         }
@@ -80,6 +83,7 @@ public class AttendanceController {
         result.put("data", data);
         result.put("names", names);
         result.put("positions", positions);
+        result.put("teams", teams);
         result.put("groups", groups);
         result.put("std", std);
         result.put("savedAt", settingService.get("attendanceSavedAt", ""));
@@ -368,6 +372,7 @@ public class AttendanceController {
         String id;
         String name;
         String position;
+        String team;
         String group;
     }
 
@@ -398,6 +403,7 @@ public class AttendanceController {
                 String nm = node.path("name").asText("").trim();
                 e.name = nm.isEmpty() ? id : nm;
                 e.position = node.path("position").asText("").trim();
+                e.team = node.path("team").asText("").trim();
                 e.group = isManagementPosition(e.position) ? "mgmt" : "worker";
                 unique.putIfAbsent(id, e);
             } catch (Exception ignored) {

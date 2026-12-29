@@ -96,7 +96,7 @@ export default function PlanningPage() {
   const [detailWo, setDetailWo] = useState<PlanWo | null>(null);
   const [flashDraft, setFlashDraft] = useState(false);
   const [baseDate, setBaseDate] = useState(beijingToday());
-  const [statusMachine, setStatusMachine] = useState('38#');
+  const [statusMachine, setStatusMachine] = useState('1号机');
   const [statusState, setStatusState] = useState('待调机');
   const [statusRemark, setStatusRemark] = useState('');
   // 草稿行「改量」：与生产计划页一致的变更弹窗，变更记录随发布一并留痕

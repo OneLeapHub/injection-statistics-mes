@@ -243,7 +243,7 @@ export default function WorkLogsPage() {
               {
                 title: '机台', width: 110,
                 render: (_: any, r: WorkLogRow, idx: number) => (
-                  <Input size="small" disabled={!canEdit} value={r.machine} placeholder="如 38#" onChange={(e) => patch(idx, { machine: e.target.value })} />
+                  <Input size="small" disabled={!canEdit} value={r.machine} placeholder="如 1号机" onChange={(e) => patch(idx, { machine: e.target.value })} />
                 ),
               },
               {

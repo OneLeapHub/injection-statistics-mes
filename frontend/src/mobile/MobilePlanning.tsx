@@ -344,7 +344,7 @@ export default function MobilePlanning() {
           <div className="m-reg-row">
             <input
               list="m-machine-list"
-              placeholder="机台号，如 38#"
+              placeholder="机台号，如 1号机"
               value={statusMachine}
               onChange={(e) => setStatusMachine(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') registerMachineStatus(); }}

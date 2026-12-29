@@ -958,7 +958,7 @@ export default function MobileEmployee() {
           <Input
             size="large"
             value={newMachineCode}
-            placeholder="如 46#"
+            placeholder="如 1号机"
             onChange={(e) => setNewMachineCode(e.target.value)}
             onPressEnter={addMachine}
           />

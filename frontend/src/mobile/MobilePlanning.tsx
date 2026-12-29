@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Spin, message } from 'antd';
 import {
   LeftOutlined, RightOutlined, CloseOutlined, DeleteOutlined, PlusOutlined,
-  MinusOutlined, InboxOutlined, ProjectOutlined, CheckOutlined, WarningOutlined, SearchOutlined, CalendarOutlined, DownOutlined,
+  MinusOutlined, InboxOutlined, ProjectOutlined, CheckOutlined, WarningOutlined, SearchOutlined, CalendarOutlined, DownOutlined, SaveOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -11,6 +11,7 @@ import { api } from '../api/client';
 import type { PlanItem, PlanWo, ProductionPlan } from '../types';
 import { num } from '../utils/format';
 import { clearRevokedDraft, readRevokedDraft } from '../utils/revokedDraft';
+import { clearPlanDraft, readPlanDraft, savePlanDraft } from '../utils/savedDraft';
 import { MACHINES } from '../utils/machines';
 
 const STATES = ['生产', '流水线', '待调机', '待换模', '待换状态', '待计划', '待人', '修模', '修模堵孔飞边', '修模前膜热流道'];
@@ -74,6 +75,13 @@ export default function MobilePlanning() {
         api.get<ProductionPlan>('/production-plans', { params: { date: d } }),
       ]);
       setPlanWos(wos || []);
+      const saved = readPlanDraft(d);
+      if (saved && saved.items.length > 0) {
+        setPlanNo(saved.planNo || plan?.planNo || '');
+        setRevokedNo(saved.revokedNo || '');
+        setDraft(saved.items.map((it) => ({ ...it, remark: it.remark || '', planStatus: '草稿' })));
+        return;
+      }
       const publishedItems = plan?.items || [];
       if (publishedItems.length > 0) {
         clearRevokedDraft(d);
@@ -260,7 +268,7 @@ export default function MobilePlanning() {
     const next = draft.filter((it) => !(it.woId === key || draftKeyOf(it) === key
       || (it.woNo === wo.planWoNo && it.name === wo.name && it.material === wo.material)));
     setDraft(next);
-    if (!next.length) { clearRevokedDraft(date); setRevokedNo(''); }
+    if (!next.length) { clearRevokedDraft(date); clearPlanDraft(date); setRevokedNo(''); }
     message.info('已移出编制计划');
   };
 
@@ -271,7 +279,7 @@ export default function MobilePlanning() {
   const removeRow = (rowId: string) => {
     const next = draft.filter((it) => it.rowId !== rowId);
     setDraft(next);
-    if (!next.length) { clearRevokedDraft(date); setRevokedNo(''); }
+    if (!next.length) { clearRevokedDraft(date); clearPlanDraft(date); setRevokedNo(''); }
   };
 
   const registerMachineStatus = () => {
@@ -297,6 +305,13 @@ export default function MobilePlanning() {
     message.success(`已登记 ${m} · ${statusState}`);
   };
 
+  const saveCurrentDraft = () => {
+    if (!draft.length) return message.warning('当前编制计划为空，无需暂存');
+    const savedAt = savePlanDraft(date, planNo, revokedNo, draft);
+    if (!savedAt) return message.error('暂存失败，请检查浏览器存储权限');
+    message.success('已暂存当前编制计划，刷新或切换日期后可恢复');
+  };
+
   const publish = async () => {
     if (!draft.length) return message.warning('请先加入计划明细');
     const bad = draft.find((it) => !it.machine || it.machine === '未分配');
@@ -309,6 +324,7 @@ export default function MobilePlanning() {
     try {
       const res = await api.post<ProductionPlan>('/production-plans/publish', { planDate: date, items: draft });
       clearRevokedDraft(date);
+      clearPlanDraft(date);
       setRevokedNo('');
       message.success(`生产计划发布成功：${res?.planNo || ''}`);
       setSheetOpen(false);
@@ -578,6 +594,14 @@ export default function MobilePlanning() {
               </div>
             </div>
             <div className="m-panel-head-ops">
+              <button
+                type="button"
+                className="m-btn-line"
+                disabled={!draft.length || publishing}
+                onClick={saveCurrentDraft}
+              >
+                <SaveOutlined /> 暂存
+              </button>
               <button
                 type="button"
                 className="m-btn primary"

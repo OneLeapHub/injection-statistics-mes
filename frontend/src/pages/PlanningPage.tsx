@@ -1,13 +1,14 @@
 import { beijingToday } from '../beijingDate';
 import React, { useEffect, useMemo, useState } from 'react';
 import { DatePicker, Button, Table, Tag, Space, Input, Select, InputNumber, message, Empty, Spin, Popconfirm, Modal, Descriptions, Form, Upload, Segmented } from 'antd';
-import { PlusOutlined, SyncOutlined, SendOutlined, DeleteOutlined, ReloadOutlined, ProjectOutlined, CalendarOutlined, EditOutlined, UploadOutlined } from '@ant-design/icons';
+import { PlusOutlined, SyncOutlined, SendOutlined, DeleteOutlined, ReloadOutlined, ProjectOutlined, CalendarOutlined, EditOutlined, UploadOutlined, SaveOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import type { PlanItem, PlanWo, ProductionPlan, QtyChange } from '../types';
 import { num, fmtDate, fmtDateTime } from '../utils/format';
 import { clearRevokedDraft, readRevokedDraft } from '../utils/revokedDraft';
+import { clearPlanDraft, readPlanDraft, savePlanDraft } from '../utils/savedDraft';
 import { MACHINES } from '../utils/machines';
 import { fileToCompressedDataUrl } from '../utils/image';
 
@@ -122,6 +123,15 @@ export default function PlanningPage() {
         api.get<PlanItem[]>('/production-plans/carry-over', { params: { date: d } }).catch(() => [] as PlanItem[]),
       ]);
       setPlanWos(wos || []);
+      const saved = readPlanDraft(d);
+      if (saved && saved.items.length > 0) {
+        setPlanNo(saved.planNo || plan?.planNo || '');
+        setRevokedNo(saved.revokedNo || '');
+        setDraft(saved.items.map((it) => ({ ...it, remark: it.remark || '', planStatus: '草稿' as const })));
+        setPendingChanges(saved.qtyChanges || []);
+        setCarriedCount(0);
+        return;
+      }
       const publishedItems = plan?.items || [];
       const carriedItems = carried || [];
       if (publishedItems.length > 0) {
@@ -293,6 +303,13 @@ export default function PlanningPage() {
     setChangeOpen(false);
   };
 
+  const saveCurrentDraft = () => {
+    if (!draft.length) return message.warning('当前编制计划为空，无需暂存');
+    const savedAt = savePlanDraft(date, planNo, revokedNo, draft, pendingChanges);
+    if (!savedAt) return message.error('暂存失败，请检查浏览器存储权限');
+    message.success('已暂存当前编制计划，刷新或切换日期后可恢复');
+  };
+
   const publish = async () => {
     if (!draft.length) return message.warning('请先从左侧可用工单中添加排产明细');
     const bad = draft.find((it) => !it.machine || it.machine === '未分配');
@@ -303,6 +320,7 @@ export default function PlanningPage() {
     try {
       const res = await api.post<ProductionPlan>('/production-plans/publish', { planDate: date, items: draft, qtyChanges: pendingChanges });
       clearRevokedDraft(date);
+      clearPlanDraft(date);
       setRevokedNo('');
       setPendingChanges([]);
       message.success(`生产计划发布成功：${res?.planNo || ''}`);
@@ -495,9 +513,10 @@ export default function PlanningPage() {
               </div>
             </div>
             <Space wrap>
-              <Popconfirm title="重置当前草稿？" description="不影响已发布计划，重置后可重新编排" onConfirm={() => { setDraft([]); setRevokedNo(''); setCarriedCount(0); clearRevokedDraft(date); message.success('草稿已重置'); }}>
+              <Popconfirm title="重置当前草稿？" description="不影响已发布计划，重置后可重新编排" onConfirm={() => { setDraft([]); setRevokedNo(''); setCarriedCount(0); clearRevokedDraft(date); clearPlanDraft(date); message.success('草稿已重置'); }}>
                 <Button icon={<ReloadOutlined />} disabled={!draft.length}>重置</Button>
               </Popconfirm>
+              <Button icon={<SaveOutlined />} disabled={!draft.length} onClick={saveCurrentDraft}>暂存</Button>
               <Button type="primary" icon={<SendOutlined />} onClick={publish} loading={publishing}>发布计划</Button>
             </Space>
           </div>

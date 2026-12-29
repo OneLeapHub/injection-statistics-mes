@@ -10,9 +10,8 @@ import { Drawer } from 'antd';
 
 const SEGMENTS = [
   { key: 'person', label: '人员', nameField: 'name', subFields: ['position', 'team', 'status'] },
-  { key: 'packaging', label: '包装', nameField: 'materialName', subFields: ['spec', 'container', 'status'] },
   { key: 'product', label: '物料', nameField: 'name', subFields: ['spec', 'mold', 'status'] },
-  { key: 'equipment', label: '设备', nameField: 'name', subFields: ['model', 'weight', 'status'] },
+  { key: 'equipment', label: '设备', nameField: 'name', subFields: ['weight', 'manufacturer', 'status'] },
 ];
 
 export default function MobileArchives() {

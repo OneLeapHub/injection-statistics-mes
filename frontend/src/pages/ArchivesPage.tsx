@@ -62,22 +62,6 @@ const SEGMENTS: SegConfig[] = [
     ],
   },
   {
-    key: 'packaging', label: '包装档案', nameField: 'materialName',
-    searchPlaceholder: '搜索包材编码 / 名称 / 规格 / 状态',
-    columns: [
-      { title: '编码', dataIndex: 'id', width: 92 },
-      { title: '包材名称', dataIndex: 'materialName', width: 130 },
-      { title: '容器', dataIndex: 'container', width: 100 },
-      { title: '类型', dataIndex: 'type', width: 90 },
-      { title: '颜色', dataIndex: 'color', width: 80 },
-      { title: '规格', dataIndex: 'spec', width: 130 },
-      { title: '装载量', dataIndex: 'loadQty', width: 84, align: 'right' },
-      { title: '单位', dataIndex: 'unit', width: 64 },
-      { title: '状态', dataIndex: 'status', width: 80, render: statusRender },
-      { title: '版本', dataIndex: 'version', width: 66 },
-    ],
-  },
-  {
     key: 'product', label: '物料档案', nameField: 'name',
     searchPlaceholder: '搜索物料编码 / 名称 / 规格 / 模具编号',
     columns: [

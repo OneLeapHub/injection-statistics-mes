@@ -22,5 +22,8 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addViewController("/admin").setViewName("forward:/index.html");
         registry.addViewController("/employee").setViewName("forward:/index.html");
         registry.addViewController("/p4").setViewName("forward:/index.html");
+        // H5 移动端独立地址前缀：/h5、/h5/xxx
+        registry.addViewController("/h5").setViewName("forward:/index.html");
+        registry.addViewController("/h5/**").setViewName("forward:/index.html");
     }
 }

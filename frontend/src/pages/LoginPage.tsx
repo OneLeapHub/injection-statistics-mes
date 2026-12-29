@@ -6,6 +6,7 @@ import { api } from '../api/client';
 import { useAuth } from '../auth';
 import type { LoginResult } from '../types';
 import { useIsMobile } from '../mobile/useIsMobile';
+import { toH5AwareHref } from '../mobile/h5Path';
 
 export default function LoginPage() {
   const { login, token, user } = useAuth();
@@ -140,7 +141,7 @@ export default function LoginPage() {
               <Button
                 type="link"
                 size="small"
-                onClick={() => { window.location.href = '/login?local=1'; }}
+                onClick={() => { window.location.href = toH5AwareHref('/login?local=1'); }}
                 style={{ color: '#8b9aa5', fontSize: 12 }}
               >
                 使用本地账号密码登录

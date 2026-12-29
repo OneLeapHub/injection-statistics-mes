@@ -13,6 +13,7 @@ import { api } from '../api/client';
 import { useIsMobile, setViewMode } from '../mobile/useIsMobile';
 import MobileShell from '../mobile/MobileShell';
 import { confirmNavigation } from '../utils/navigationGuard';
+import { currentH5Href } from '../mobile/h5Path';
 
 const { Header, Sider, Content } = Layout;
 const { useBreakpoint } = Grid;
@@ -214,6 +215,7 @@ function DesktopLayout() {
                       if (!ok) return;
                       setViewMode('mobile');
                       message.success('已切换到移动端');
+                      window.location.assign(currentH5Href());
                     });
                   }
                 },

@@ -1,5 +1,6 @@
 import axios, { AxiosRequestConfig } from 'axios';
 import { message } from 'antd';
+import { toH5AwareHref } from '../mobile/h5Path';
 
 export const TOKEN_KEY = 'injection_statistics_mes_token';
 export const USER_KEY = 'injection_statistics_mes_user';
@@ -30,8 +31,9 @@ instance.interceptors.response.use(
     if (status === 401) {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(USER_KEY);
-      if (!window.location.pathname.startsWith('/login')) {
-        window.location.href = '/login';
+      const loginPath = toH5AwareHref('/login');
+      if (window.location.pathname !== loginPath) {
+        window.location.href = loginPath;
       }
     }
     message.error(msg);

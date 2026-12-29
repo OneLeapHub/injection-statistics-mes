@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isH5Route } from './h5Path';
 
 const VIEW_MODE_KEY = 'injection_statistics_mes_view_mode';
 const VIEW_MODE_EVENT = 'injection-statistics-mes:view-mode';
@@ -44,6 +45,8 @@ export function useIsMobile(breakpoint = 820) {
     };
   }, [query]);
 
+  // 只要访问的是 /h5/... 地址，就固定按移动端 H5 渲染（方便电脑上预览/分享 H5 链接）
+  if (isH5Route()) return true;
   if (forced === 'mobile') return true;
   if (forced === 'desktop') return false;
   return mqMobile;

@@ -11,6 +11,7 @@ import { useAuth, ROLE_LABEL } from '../auth';
 import { api } from '../api/client';
 import { confirmNavigation } from '../utils/navigationGuard';
 import { setViewMode } from './useIsMobile';
+import { desktopHrefFromH5 } from './h5Path';
 
 const PAGE_TITLES: Record<string, string> = {
   '/dashboard': '工作台',
@@ -290,6 +291,7 @@ export default function MobileShell() {
                     if (!(await confirmNavigation())) return;
                     setViewMode('desktop');
                     message.success('已切换到电脑端');
+                    window.location.assign(desktopHrefFromH5());
                   } else if (key === 'logout') {
                     if (!(await confirmNavigation())) return;
                     logout();

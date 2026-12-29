@@ -561,7 +561,7 @@ export default function PlanningPage() {
               <Select
                 style={{ width: 104 }}
                 value={statusMachine}
-                options={MACHINES.map((m) => ({ label: m, value: m }))}
+                options={MACHINES.map((m) => ({ label: m === '1号机' ? '一号机' : m, value: m }))}
                 onChange={setStatusMachine}
               />
               <Select

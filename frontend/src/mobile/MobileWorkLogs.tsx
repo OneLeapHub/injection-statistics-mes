@@ -268,6 +268,9 @@ export default function MobileWorkLogs() {
                       style={{ width: '100%' }}
                       value={r.machine || undefined}
                       placeholder="选择机台"
+                      allowClear
+                      showSearch
+                      optionFilterProp="label"
                       options={MACHINES.map((m) => ({ label: m, value: m }))}
                       onChange={(v) => patch(idx, { machine: v })}
                     />

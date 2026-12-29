@@ -8,6 +8,7 @@ import { api } from '../api/client';
 import { useAuth } from '../auth';
 import type { ProductionPlan, WorkLogRow, WorkOrderOption } from '../types';
 import { exportExcel } from '../utils/format';
+import { MACHINES } from '../utils/machines';
 
 const STATES = ['生产', '流水线', '待调机', '待换模', '待换状态', '待计划', '待人', '修模', '修模堵孔飞边', '修模前膜热流道'];
 
@@ -256,9 +257,20 @@ export default function WorkLogsPage() {
             scroll={{ x: 1020 }}
             columns={[
               {
-                title: '机台', width: 110,
+                title: '机台', width: 118,
                 render: (_: any, r: WorkLogRow, idx: number) => (
-                  <Input size="small" disabled={!canEdit} value={r.machine} placeholder="如 1号机" onChange={(e) => patch(idx, { machine: e.target.value })} />
+                  <Select
+                    size="small"
+                    style={{ width: 102 }}
+                    disabled={!canEdit}
+                    value={r.machine || undefined}
+                    placeholder="选择机台"
+                    allowClear
+                    showSearch
+                    optionFilterProp="label"
+                    options={MACHINES.map((m) => ({ label: m, value: m }))}
+                    onChange={(v) => patch(idx, { machine: v || '' })}
+                  />
                 ),
               },
               {

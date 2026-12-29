@@ -11,7 +11,7 @@ import { clearRevokedDraft, readRevokedDraft } from '../utils/revokedDraft';
 import { MACHINES } from '../utils/machines';
 import { fileToCompressedDataUrl } from '../utils/image';
 
-const REASONS = ['订单追加', '订单减少', '插单调整', '机台产能调整', '物料异常', '其他'];
+const REASONS = ['销售通知', '机台异常', '物料异常'];
 
 // 模具编号在排产工单表格/详情中高亮显示，方便现场快速识别
 const MOLD_HIGHLIGHT: React.CSSProperties = {
@@ -105,7 +105,7 @@ export default function PlanningPage() {
   const [changeOpen, setChangeOpen] = useState(false);
   const [currentItem, setCurrentItem] = useState<PlanItem | null>(null);
   const [delta, setDelta] = useState<number>(0);
-  const [reason, setReason] = useState('订单追加');
+  const [reason, setReason] = useState('销售通知');
   const [changeRemark, setChangeRemark] = useState('');
   const [basisType, setBasisType] = useState<'通知人' | '群消息截图'>('通知人');
   const [basisText, setBasisText] = useState('');
@@ -248,7 +248,7 @@ export default function PlanningPage() {
   const openChange = (item: PlanItem) => {
     setCurrentItem(item);
     setDelta(0);
-    setReason('订单追加');
+    setReason('销售通知');
     setChangeRemark('');
     setBasisType('通知人');
     setBasisText('');

@@ -11,7 +11,7 @@ import { exportExcel, fmtDateTime, num } from '../utils/format';
 import { saveRevokedDraft } from '../utils/revokedDraft';
 import { fileToCompressedDataUrl } from '../utils/image';
 
-const REASONS = ['订单追加', '订单减少', '插单调整', '机台产能调整', '物料异常', '其他'];
+const REASONS = ['销售通知', '机台异常', '物料异常'];
 
 function BasisCell({ record }: { record: QtyChange }) {
   if (record.basisType === '群消息截图') {
@@ -33,7 +33,7 @@ export default function PlansPage() {
   const [changeOpen, setChangeOpen] = useState(false);
   const [currentItem, setCurrentItem] = useState<PlanItem | null>(null);
   const [delta, setDelta] = useState<number>(0);
-  const [reason, setReason] = useState('订单追加');
+  const [reason, setReason] = useState('销售通知');
   const [remark, setRemark] = useState('');
   const [basisType, setBasisType] = useState<'通知人' | '群消息截图'>('通知人');
   const [basisText, setBasisText] = useState('');
@@ -92,7 +92,7 @@ export default function PlansPage() {
   const openChange = (item: PlanItem) => {
     setCurrentItem(item);
     setDelta(0);
-    setReason('订单追加');
+    setReason('销售通知');
     setRemark('');
     setBasisType('通知人');
     setBasisText('');

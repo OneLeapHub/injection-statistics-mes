@@ -284,23 +284,23 @@ export default function MobileWorkLogs() {
                   </label>
                 </div>
                 <label className="m-field">
-                  <span>工单号</span>
+                  <span>派工单号</span>
                   <Select
                     size="large"
                     style={{ width: '100%' }}
-                    value={r.woNo || undefined}
-                    placeholder="选择前一日下达工单"
+                    value={r.hubPgNo || undefined}
+                    placeholder="选择前一日下达派工单"
                     allowClear
                     showSearch
                     optionFilterProp="label"
-                    notFoundContent="前一日暂无下达工单"
-                    options={orderOptions.map((o) => ({ label: o.orderNo, value: o.orderNo }))}
+                    notFoundContent="前一日暂无下达派工单"
+                    options={orderOptions.map((o) => ({ label: o.hubPgNo || o.orderNo, value: o.hubPgNo || o.orderNo }))}
                     onChange={(v) => {
-                      const opt = orderOptions.find((o) => o.orderNo === v);
-                      patch(idx, { woNo: v || '', hubPgNo: opt?.hubPgNo || '' });
+                      const opt = orderOptions.find((o) => (o.hubPgNo || o.orderNo) === v);
+                      patch(idx, { hubPgNo: opt?.hubPgNo || '', woNo: opt?.orderNo || '' });
                     }}
                   />
-                  <div className="m-dispatch-no">派工单号：<b>{r.hubPgNo || '—'}</b></div>
+                  <div className="m-dispatch-no">工单号：<b>{r.woNo || '—'}</b></div>
                 </label>
                 <label className="m-field">
                   <span>作业者</span>

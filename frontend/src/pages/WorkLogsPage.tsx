@@ -202,8 +202,8 @@ export default function WorkLogsPage() {
       机台: r.machine,
       状态: r.state,
       作业者: r.operator,
-      工单号: r.woNo,
       派工单号: r.hubPgNo || '',
+      工单号: r.woNo,
       是否开工: r.started ? '是' : '否',
       开始时间: r.startTime,
     })), `报工记录-${date}`, '报工记录');
@@ -281,26 +281,26 @@ export default function WorkLogsPage() {
                 ),
               },
               {
-                title: '工单号', width: 196,
+                title: '派工单号', width: 196,
                 render: (_: any, r: WorkLogRow, idx: number) => (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                     <Select
                       size="small"
                       style={{ width: '100%' }}
                       disabled={!canEdit}
-                      value={r.woNo || undefined}
-                      placeholder="选择前一日下达工单"
+                      value={r.hubPgNo || undefined}
+                      placeholder="选择前一日下达派工单"
                       allowClear
                       showSearch
                       optionFilterProp="label"
-                      notFoundContent="前一日暂无下达工单"
-                      options={orderOptions.map((o) => ({ label: o.orderNo, value: o.orderNo }))}
+                      notFoundContent="前一日暂无下达派工单"
+                      options={orderOptions.map((o) => ({ label: o.hubPgNo || o.orderNo, value: o.hubPgNo || o.orderNo }))}
                       onChange={(v) => {
-                        const opt = orderOptions.find((o) => o.orderNo === v);
-                        patch(idx, { woNo: v || '', hubPgNo: opt?.hubPgNo || '' });
+                        const opt = orderOptions.find((o) => (o.hubPgNo || o.orderNo) === v);
+                        patch(idx, { hubPgNo: opt?.hubPgNo || '', woNo: opt?.orderNo || '' });
                       }}
                     />
-                    <div style={{ fontSize: 12, color: '#6d8492', lineHeight: 1.4 }}>派工单号：{r.hubPgNo || '—'}</div>
+                    <div style={{ fontSize: 12, color: '#6d8492', lineHeight: 1.4 }}>工单号：{r.woNo || '—'}</div>
                   </div>
                 ),
               },

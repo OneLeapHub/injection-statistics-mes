@@ -176,8 +176,18 @@ export interface WorkLogRow {
   state: string;
   operator: string;
   woNo: string;
+  hubPgNo?: string;
   started: boolean | number;
   startTime: string;
+}
+
+export interface WorkOrderOption {
+  orderNo: string;
+  hubPgNo?: string;
+  name?: string;
+  model?: string;
+  orderDate?: string;
+  status?: string;
 }
 
 export interface ArchiveItem {

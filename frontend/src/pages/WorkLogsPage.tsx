@@ -6,7 +6,7 @@ import dayjs from 'dayjs';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth';
-import type { ProductionPlan, WorkLogRow } from '../types';
+import type { ProductionPlan, WorkLogRow, WorkOrderOption } from '../types';
 import { exportExcel } from '../utils/format';
 
 const STATES = ['生产', '流水线', '待调机', '待换模', '待换状态', '待计划', '待人', '修模', '修模堵孔飞边', '修模前膜热流道'];
@@ -20,6 +20,7 @@ export default function WorkLogsPage() {
   const canSync = hasRole('STAT', 'ADMIN');
   const [date, setDate] = useState(beijingToday());
   const [rows, setRows] = useState<WorkLogRow[]>([]);
+  const [orderOptions, setOrderOptions] = useState<WorkOrderOption[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -37,8 +38,18 @@ export default function WorkLogsPage() {
   const load = async (d = date, applyStart = false) => {
     setLoading(true);
     try {
-      const data = await api.get<WorkLogRow[]>('/work-logs', { params: { date: d } });
-      let next = (data || []).map((r) => ({ ...r, started: !!r.started, startTime: r.startTime || '' }));
+      const [data, options] = await Promise.all([
+        api.get<WorkLogRow[]>('/work-logs', { params: { date: d } }),
+        api.get<WorkOrderOption[]>('/work-logs/work-order-options', { params: { date: d } }).catch(() => []),
+      ]);
+      setOrderOptions(options || []);
+      const optionByNo = new Map((options || []).map((o) => [String(o.orderNo || '').trim(), o]));
+      let next = (data || []).map((r) => ({
+        ...r,
+        started: !!r.started,
+        startTime: r.startTime || '',
+        hubPgNo: r.hubPgNo || optionByNo.get(String(r.woNo || '').trim())?.hubPgNo || '',
+      }));
       let dirtyNow = false;
       if (applyStart && startWoNo) {
         const idx = next.findIndex((r) => String(r.woNo || '').trim() === startWoNo);
@@ -69,6 +80,7 @@ export default function WorkLogsPage() {
             state,
             operator: '',
             woNo: startWoNo,
+            hubPgNo: optionByNo.get(startWoNo)?.hubPgNo || '',
             started: true,
             startTime: dayjs().format('HH:mm'),
           }];
@@ -104,6 +116,7 @@ export default function WorkLogsPage() {
       state: '待调机',
       operator: '',
       woNo: '',
+      hubPgNo: '',
       started: false,
       startTime: '',
     }]);
@@ -125,6 +138,7 @@ export default function WorkLogsPage() {
         state: it.machineState || '待调机',
         operator: '',
         woNo: it.woNo,
+        hubPgNo: orderOptions.find((o) => o.orderNo === it.woNo)?.hubPgNo || '',
         started: false,
         startTime: '',
       });
@@ -189,6 +203,7 @@ export default function WorkLogsPage() {
       状态: r.state,
       作业者: r.operator,
       工单号: r.woNo,
+      派工单号: r.hubPgNo || '',
       是否开工: r.started ? '是' : '否',
       开始时间: r.startTime,
     })), `报工记录-${date}`, '报工记录');
@@ -266,9 +281,27 @@ export default function WorkLogsPage() {
                 ),
               },
               {
-                title: '工单号', width: 170,
+                title: '工单号', width: 196,
                 render: (_: any, r: WorkLogRow, idx: number) => (
-                  <Input size="small" disabled={!canEdit} value={r.woNo} placeholder="WO-..." onChange={(e) => patch(idx, { woNo: e.target.value })} />
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <Select
+                      size="small"
+                      style={{ width: '100%' }}
+                      disabled={!canEdit}
+                      value={r.woNo || undefined}
+                      placeholder="选择前一日下达工单"
+                      allowClear
+                      showSearch
+                      optionFilterProp="label"
+                      notFoundContent="前一日暂无下达工单"
+                      options={orderOptions.map((o) => ({ label: o.orderNo, value: o.orderNo }))}
+                      onChange={(v) => {
+                        const opt = orderOptions.find((o) => o.orderNo === v);
+                        patch(idx, { woNo: v || '', hubPgNo: opt?.hubPgNo || '' });
+                      }}
+                    />
+                    <div style={{ fontSize: 12, color: '#6d8492', lineHeight: 1.4 }}>派工单号：{r.hubPgNo || '—'}</div>
+                  </div>
                 ),
               },
               {

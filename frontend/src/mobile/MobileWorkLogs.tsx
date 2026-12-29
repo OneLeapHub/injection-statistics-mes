@@ -8,7 +8,7 @@ import {
 import dayjs from 'dayjs';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
-import type { ProductionPlan, WorkLogRow } from '../types';
+import type { ProductionPlan, WorkLogRow, WorkOrderOption } from '../types';
 import { MACHINES } from '../utils/machines';
 
 const STATES = ['生产', '流水线', '待调机', '待换模', '待换状态', '待计划', '待人', '修模', '修模堵孔飞边', '修模前膜热流道'];
@@ -20,6 +20,7 @@ export default function MobileWorkLogs() {
   const [date, setDate] = useState(beijingToday());
   const [today, setToday] = useState(beijingToday());
   const [rows, setRows] = useState<WorkLogRow[]>([]);
+  const [orderOptions, setOrderOptions] = useState<WorkOrderOption[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -38,8 +39,18 @@ export default function MobileWorkLogs() {
   const load = async (d = date, applyStart = false) => {
     setLoading(true);
     try {
-      const data = await api.get<WorkLogRow[]>('/work-logs', { params: { date: d } });
-      let next = (data || []).map((r) => ({ ...r, started: !!r.started, startTime: r.startTime || '' }));
+      const [data, options] = await Promise.all([
+        api.get<WorkLogRow[]>('/work-logs', { params: { date: d } }),
+        api.get<WorkOrderOption[]>('/work-logs/work-order-options', { params: { date: d } }).catch(() => []),
+      ]);
+      setOrderOptions(options || []);
+      const optionByNo = new Map((options || []).map((o) => [String(o.orderNo || '').trim(), o]));
+      let next = (data || []).map((r) => ({
+        ...r,
+        started: !!r.started,
+        startTime: r.startTime || '',
+        hubPgNo: r.hubPgNo || optionByNo.get(String(r.woNo || '').trim())?.hubPgNo || '',
+      }));
       let dirtyNow = false;
       if (applyStart && startWoNo) {
         const idx = next.findIndex((r) => String(r.woNo || '').trim() === startWoNo);
@@ -70,6 +81,7 @@ export default function MobileWorkLogs() {
             state,
             operator: '',
             woNo: startWoNo,
+            hubPgNo: optionByNo.get(startWoNo)?.hubPgNo || '',
             started: true,
             startTime: dayjs().format('HH:mm'),
           }];
@@ -108,6 +120,7 @@ export default function MobileWorkLogs() {
       state: '待调机',
       operator: '',
       woNo: '',
+      hubPgNo: '',
       started: false,
       startTime: '',
     }]);
@@ -131,6 +144,7 @@ export default function MobileWorkLogs() {
           state: it.machineState || '待调机',
           operator: '',
           woNo: it.woNo || '',
+          hubPgNo: orderOptions.find((o) => o.orderNo === it.woNo)?.hubPgNo || '',
           started: false,
           startTime: '',
         });
@@ -271,7 +285,22 @@ export default function MobileWorkLogs() {
                 </div>
                 <label className="m-field">
                   <span>工单号</span>
-                  <Input size="large" value={r.woNo} placeholder="关联工单号" onChange={(e) => patch(idx, { woNo: e.target.value })} />
+                  <Select
+                    size="large"
+                    style={{ width: '100%' }}
+                    value={r.woNo || undefined}
+                    placeholder="选择前一日下达工单"
+                    allowClear
+                    showSearch
+                    optionFilterProp="label"
+                    notFoundContent="前一日暂无下达工单"
+                    options={orderOptions.map((o) => ({ label: o.orderNo, value: o.orderNo }))}
+                    onChange={(v) => {
+                      const opt = orderOptions.find((o) => o.orderNo === v);
+                      patch(idx, { woNo: v || '', hubPgNo: opt?.hubPgNo || '' });
+                    }}
+                  />
+                  <div className="m-dispatch-no">派工单号：<b>{r.hubPgNo || '—'}</b></div>
                 </label>
                 <label className="m-field">
                   <span>作业者</span>

@@ -1,6 +1,7 @@
 package com.injection.statistics.mes.worklog;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -23,4 +24,7 @@ public class WorkLog {
     private String startTime;
     private Integer sortOrder;
     private LocalDateTime updatedAt;
+    /** 由工单号带出的派工单号（仅展示，不落 work_log 表） */
+    @TableField(exist = false)
+    private String hubPgNo;
 }

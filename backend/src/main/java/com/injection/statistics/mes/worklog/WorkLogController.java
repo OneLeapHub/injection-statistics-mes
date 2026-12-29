@@ -38,7 +38,53 @@ public class WorkLogController {
         LocalDate d = LocalDate.parse(date);
         List<WorkLog> rows = mapper.selectList(Wrappers.<WorkLog>lambdaQuery()
                 .eq(WorkLog::getLogDate, d).orderByAsc(WorkLog::getSortOrder).orderByAsc(WorkLog::getId));
+        fillHubPgNo(rows);
         return ApiResponse.ok(rows);
+    }
+
+    /**
+     * 报工记录「工单号」下拉选项：返回所选日期前一日下达的工单，并带出派工单号。
+     */
+    @GetMapping("/work-order-options")
+    public ApiResponse<List<Map<String, Object>>> workOrderOptions(@RequestParam String date) {
+        LocalDate selected = LocalDate.parse(date);
+        LocalDate releaseDate = selected.minusDays(1);
+        List<WorkOrder> orders = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
+                .eq(WorkOrder::getOrderDate, releaseDate)
+                .orderByAsc(WorkOrder::getId));
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (WorkOrder wo : orders) {
+            if (wo.getOrderNo() == null || wo.getOrderNo().isBlank()) continue;
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("orderNo", wo.getOrderNo());
+            item.put("hubPgNo", wo.getHubPgNo() == null ? "" : wo.getHubPgNo());
+            item.put("name", wo.getName() == null ? "" : wo.getName());
+            item.put("model", wo.getModel() == null ? "" : wo.getModel());
+            item.put("orderDate", wo.getOrderDate() == null ? "" : wo.getOrderDate().toString());
+            item.put("status", wo.getStatus() == null ? "" : wo.getStatus());
+            result.add(item);
+        }
+        return ApiResponse.ok(result);
+    }
+
+    private void fillHubPgNo(List<WorkLog> rows) {
+        if (rows == null || rows.isEmpty()) return;
+        Set<String> woNos = new LinkedHashSet<>();
+        for (WorkLog row : rows) {
+            if (row.getWoNo() != null && !row.getWoNo().isBlank()) woNos.add(row.getWoNo().trim());
+        }
+        if (woNos.isEmpty()) return;
+        List<WorkOrder> orders = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
+                .in(WorkOrder::getOrderNo, woNos));
+        Map<String, String> pgByWoNo = new HashMap<>();
+        for (WorkOrder wo : orders) {
+            if (wo.getOrderNo() == null) continue;
+            pgByWoNo.putIfAbsent(wo.getOrderNo().trim(), wo.getHubPgNo() == null ? "" : wo.getHubPgNo());
+        }
+        for (WorkLog row : rows) {
+            if (row.getWoNo() == null) continue;
+            row.setHubPgNo(pgByWoNo.getOrDefault(row.getWoNo().trim(), ""));
+        }
     }
 
     @PutMapping

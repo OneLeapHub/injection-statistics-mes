@@ -21,6 +21,7 @@ interface AdminUser {
   displayName: string;
   role: string;
   department: string;
+  position?: string;
   status: number;
   createdAt: string;
   updatedAt: string;
@@ -324,7 +325,7 @@ export default function AdminPage() {
   const filteredUsers = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
     if (!kw) return users;
-    return users.filter((u) => [u.displayName, u.username, u.department, ROLE_LABEL[u.role] || u.role]
+    return users.filter((u) => [u.displayName, u.username, u.department, u.position, ROLE_LABEL[u.role] || u.role]
       .some((v) => String(v || '').toLowerCase().includes(kw)));
   }, [users, keyword]);
 
@@ -648,7 +649,7 @@ export default function AdminPage() {
                 <Input
                   allowClear
                   prefix={<SearchOutlined />}
-                  placeholder="搜索姓名 / 用户名 / 部门"
+                  placeholder="搜索姓名 / 用户名 / 部门 / 岗位"
                   style={{ width: 230 }}
                   value={keyword}
                   onChange={(e) => setKeyword(e.target.value)}
@@ -683,6 +684,7 @@ export default function AdminPage() {
                   render: (v: string) => <span className={`admin-role role-${v}`}>{ROLE_LABEL[v] || v}</span>,
                 },
                 { title: '部门', dataIndex: 'department', width: 140, render: (v: string) => v || '—' },
+                { title: '岗位', dataIndex: 'position', width: 140, render: (v: string) => v || '—' },
                 {
                   title: '状态',
                   dataIndex: 'status',

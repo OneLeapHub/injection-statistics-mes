@@ -1,6 +1,8 @@
 package com.injection.statistics.mes.system;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.injection.statistics.mes.archive.ArchiveRecord;
 import com.injection.statistics.mes.archive.ArchiveRecordMapper;
 import com.injection.statistics.mes.auth.SysUser;
@@ -43,6 +45,7 @@ public class AdminController {
     private final WorkOrderMapper workOrderMapper;
     private final HubIdentityService hubIdentityService;
     private final IntegrationIdentityMapper integrationIdentityMapper;
+    private final ObjectMapper objectMapper;
 
     @Value("${app.business-date:2026-12-22}")
     private String defaultBusinessDate;
@@ -117,7 +120,8 @@ public class AdminController {
         List<SysUser> list = userMapper.selectList(Wrappers.<SysUser>lambdaQuery()
                 .ne(SysUser::getUsername, BUILTIN_ADMIN).orderByAsc(SysUser::getId));
         List<Map<String, Object>> rows = new ArrayList<>();
-        for (SysUser u : list) rows.add(userView(u));
+        Map<String, String> positions = loadPersonPositions();
+        for (SysUser u : list) rows.add(userView(u, positions));
         return ApiResponse.ok(rows);
     }
 
@@ -301,16 +305,44 @@ public class AdminController {
     }
 
     private Map<String, Object> userView(SysUser u) {
+        return userView(u, loadPersonPositions());
+    }
+
+    private Map<String, Object> userView(SysUser u, Map<String, String> positions) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", u.getId());
         m.put("username", u.getUsername());
         m.put("displayName", u.getDisplayName());
         m.put("role", u.getRole());
         m.put("department", u.getDepartment() == null ? "" : u.getDepartment());
+        m.put("position", positions.getOrDefault(u.getUsername() == null ? "" : u.getUsername(), ""));
         m.put("status", u.getStatus());
         m.put("createdAt", u.getCreatedAt() == null ? "" : u.getCreatedAt().format(MINUTE_FMT));
         m.put("updatedAt", u.getUpdatedAt() == null ? "" : u.getUpdatedAt().format(MINUTE_FMT));
         return m;
+    }
+
+    /** 读取基础档案 → 人员档案里的岗位，与用户账号按工号/飞书标识匹配 */
+    private Map<String, String> loadPersonPositions() {
+        Map<String, String> positions = new HashMap<>();
+        try {
+            List<ArchiveRecord> records = archiveRecordMapper.selectList(Wrappers.<ArchiveRecord>lambdaQuery()
+                    .eq(ArchiveRecord::getSeg, "person"));
+            for (ArchiveRecord record : records) {
+                if (record.getPayload() == null || record.getPayload().isBlank()) continue;
+                JsonNode node = objectMapper.readTree(record.getPayload());
+                String position = node.path("position").asText("").trim();
+                if (position.isEmpty()) continue;
+                for (String key : new String[]{
+                        node.path("userId").asText(""), node.path("employeeNo").asText(""),
+                        node.path("identityKey").asText(""), node.path("openId").asText(""),
+                        node.path("id").asText(""), record.getBizId()}) {
+                    if (key != null && !key.isBlank()) positions.putIfAbsent(key, position);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return positions;
     }
 
     private void audit(String action, String resource, String resourceId, String detail) {

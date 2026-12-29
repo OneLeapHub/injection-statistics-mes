@@ -14,7 +14,7 @@ import '../pages/admin.css';
 
 interface AdminUser {
   id: number; username: string; displayName: string; role: string;
-  department: string; status: number; updatedAt: string;
+  department: string; position?: string; status: number; updatedAt: string;
 }
 interface Overview {
   totalUsers: number; activeUsers: number; roleCounts: Record<string, number>;
@@ -418,7 +418,7 @@ export default function MobileAdmin() {
                       <span className={`m-admin-avatar role-${u.role}`}>{u.displayName.slice(0, 1)}</span>
                       <div className="m-admin-user-main">
                         <b>{u.displayName}{u.username === currentUser?.username && <i>当前登录</i>}</b>
-                        <span>@{u.username} · {u.department || '未填部门'}</span>
+                        <span>@{u.username} · {u.department || '未填部门'}{u.position ? ` · ${u.position}` : ''}</span>
                       </div>
                       <span className={`m-admin-role role-${u.role}`}>{ROLE_LABEL[u.role] || u.role}</span>
                     </div>

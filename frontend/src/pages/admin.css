@@ -161,7 +161,7 @@
   font-size: 11px;
   font-weight: 700;
 }
-.admin-user-cell span { display: block; color: #7c88a0; font-size: 12px; font-weight: 600; line-height: 16px; }
+.admin-user-cell > div > span { display: block; color: #7c88a0; font-size: 12px; font-weight: 600; line-height: 16px; }
 
 .admin-role {
   display: inline-flex;

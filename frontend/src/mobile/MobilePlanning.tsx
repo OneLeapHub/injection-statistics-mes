@@ -654,7 +654,11 @@ export default function MobilePlanning() {
                           </select>
                         </label>
                         <label>
-                          <span>计划数量 <em>需求 {num(it.reqQty).toLocaleString()}</em></span>
+                          <span>需求数量</span>
+                          <span className="m-drow-static qty">{it.woNo ? num(it.reqQty).toLocaleString() : '—'}</span>
+                        </label>
+                        <label>
+                          <span>计划数量</span>
                           <input
                             type="number"
                             inputMode="numeric"
@@ -662,6 +666,10 @@ export default function MobilePlanning() {
                             value={it.qty}
                             onChange={(e) => patchItem(it.rowId, { qty: num(e.target.value) })}
                           />
+                        </label>
+                        <label>
+                          <span>下达日期</span>
+                          <span className="m-drow-static date">{it.releaseDate || '—'}</span>
                         </label>
                         <label className="full">
                           <span>备注</span>

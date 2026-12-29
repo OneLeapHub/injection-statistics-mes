@@ -1206,6 +1206,23 @@ body:has(.m-boot) {
 .m-drow-grid select:focus,
 .m-drow-grid input:focus { border-color: var(--m-primary); background-color: #fff; }
 .m-drow-grid input[type="number"] { font-weight: 700; font-variant-numeric: tabular-nums; }
+.m-drow-static {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 9px;
+  border: 1px solid var(--m-line);
+  background: #f7f3e9;
+  color: var(--m-text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.m-drow-static.qty { font-weight: 800; font-variant-numeric: tabular-nums; }
+.m-drow-static.date { color: #6f7d8c; font-variant-numeric: tabular-nums; }
 .m-drow-noqty b {
   height: 34px;
   border-radius: 9px;
@@ -1569,9 +1586,8 @@ body:has(.m-boot) {
 @media (max-width: 365px) {
   .m-brand h1 { font-size: 15.5px; letter-spacing: 1px; }
   .m-date-pill { display: none; }
-  .m-wo-table-head, .m-wo-row { grid-template-columns: 1.2fr 1.15fr .5fr .56fr .56fr 26px; padding: 0 8px; gap: 4px; }
   .m-drow-grid { grid-template-columns: 1fr 1fr; }
-  .m-drow-grid label:nth-child(3) { grid-column: 1 / -1; }
+  .m-drow-grid label:nth-child(5) { grid-column: 1 / -1; }
   .m-drow-noqty { grid-column: 1 / -1; }
 }
 /* 手机端 · 数量变更依据 */

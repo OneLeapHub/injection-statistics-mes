@@ -480,7 +480,7 @@ export default function PlanningPage() {
               { title: '模具编号', dataIndex: 'mold', width: 210, render: (v: string) => renderMoldTags(v) },
               { title: '需求数量', dataIndex: 'qty', width: 92, align: 'right' },
               { title: '开工日期', dataIndex: 'startDate', width: 112, sorter: (a, b) => compareDate(a.startDate, b.startDate), sortDirections: ['ascend', 'descend'], render: (v) => fmtDate(v) },
-              { title: '下达日期', dataIndex: 'releaseDate', width: 112, sorter: (a, b) => compareDate(a.releaseDate, b.releaseDate), sortDirections: ['ascend', 'descend'], render: (v) => fmtDate(v) },
+              { title: '下达日期', dataIndex: 'releaseDate', width: 112, defaultSortOrder: 'descend', sorter: (a, b) => compareDate(a.releaseDate, b.releaseDate), sortDirections: ['descend', 'ascend'], render: (v) => fmtDate(v) },
               { title: '状态', dataIndex: 'finished', width: 86, render: (v) => <Tag color={WO_STATUS_COLOR[v] || 'default'}>{displayWoStatus(v)}</Tag> },
               { title: '客户', dataIndex: 'customer', width: 128, ellipsis: true },
               { title: '物料编码', dataIndex: 'material', width: 140, render: (v) => <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v || '—'}</span> },

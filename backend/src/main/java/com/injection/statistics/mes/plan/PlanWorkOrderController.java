@@ -24,7 +24,7 @@ public class PlanWorkOrderController {
     public ApiResponse<List<PlanWorkOrder>> list(@RequestParam(required = false) String keyword) {
         var query = Wrappers.<PlanWorkOrder>lambdaQuery()
                 .and(w -> w.isNull(PlanWorkOrder::getFinished).or().ne(PlanWorkOrder::getFinished, "已完工"))
-                .orderByDesc(PlanWorkOrder::getStartDate).orderByDesc(PlanWorkOrder::getId);
+                .orderByDesc(PlanWorkOrder::getReleaseDate).orderByDesc(PlanWorkOrder::getStartDate).orderByDesc(PlanWorkOrder::getId);
         if (keyword != null && !keyword.isBlank()) {
             query.and(w -> w.like(PlanWorkOrder::getPlanWoNo, keyword).or().like(PlanWorkOrder::getName, keyword)
                     .or().like(PlanWorkOrder::getCustomer, keyword).or().like(PlanWorkOrder::getMaterial, keyword)

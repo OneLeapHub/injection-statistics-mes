@@ -190,7 +190,7 @@ public class EmployeeReportController {
     }
 
     @PostMapping("/manage/import")
-    @PreAuthorize("hasAnyRole('MANAGER','ADMIN')")
+    @PreAuthorize("hasAnyRole('STAT','MANAGER','ADMIN')")
     @Transactional
     public ApiResponse<Map<String, Object>> manageImport(@RequestBody Map<String, Object> body) {
         Object rawRows = body.get("rows");

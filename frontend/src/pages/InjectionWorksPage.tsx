@@ -72,6 +72,7 @@ const EMPTY_QUERY: Query = { range: null, status: '', machine: '', shift: '', ke
 export default function InjectionWorksPage() {
   const { hasRole } = useAuth();
   const canManage = hasRole('ADMIN', 'MANAGER');
+  const canImport = hasRole('ADMIN', 'MANAGER', 'STAT');
   const title = canManage ? '注塑报工管理' : '注塑车间工作明细';
   const [rows, setRows] = useState<EmpWorkRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -264,7 +265,7 @@ export default function InjectionWorksPage() {
           <Button type="primary" icon={<SearchOutlined />} onClick={() => load()} loading={loading}>查询</Button>
           <Button onClick={reset}>重置</Button>
           <Button icon={<ReloadOutlined />} onClick={() => load()} loading={loading}>刷新</Button>
-          {canManage && (
+          {canImport && (
             <>
               <input
                 ref={importInputRef}

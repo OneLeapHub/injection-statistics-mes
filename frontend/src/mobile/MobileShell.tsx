@@ -1,10 +1,10 @@
 import { beijingToday } from '../beijingDate';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Drawer, message } from 'antd';
+import { Drawer, Dropdown, message } from 'antd';
 import {
   AppstoreOutlined, ScheduleOutlined, ProjectOutlined, BarChartOutlined,
   FormOutlined, CalendarOutlined, ProfileOutlined, DatabaseOutlined,
-  LogoutOutlined, RightOutlined, CloseOutlined, SyncOutlined, MenuOutlined, SettingOutlined, UserOutlined, DesktopOutlined,
+  LogoutOutlined, RightOutlined, CloseOutlined, SyncOutlined, MenuOutlined, SettingOutlined, UserOutlined, DesktopOutlined, CheckOutlined,
 } from '@ant-design/icons';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, ROLE_LABEL } from '../auth';
@@ -149,6 +149,43 @@ export default function MobileShell() {
   const title = PAGE_TITLES[location.pathname] || '生产计划';
   const activeKey = tabs.some((t) => t.key === location.pathname) ? location.pathname : '__more';
   const showSync = location.pathname === '/plans' || location.pathname === '/planning';
+  const roleLabel = ROLE_LABEL[role || ''] || role || '';
+  const mobileRoleHome = (r: string) => (
+    r === 'SUPERVISOR'
+      ? '/plans'
+      : r === 'STAT'
+        ? '/worklogs'
+        : r === 'MANAGER'
+          ? '/injection-reports'
+          : r === 'SALES'
+            ? '/reports'
+            : r === 'EMPLOYEE'
+              ? '/employee'
+              : '/dashboard'
+  );
+  const switchRoleInMobile = async (nextRole: string) => {
+    if (nextRole === role) return;
+    if (!(await confirmNavigation())) return;
+    switchRole(nextRole);
+    message.success(`已切换为「${ROLE_LABEL[nextRole] || nextRole}」视角`);
+    navigate(mobileRoleHome(nextRole), { replace: true });
+  };
+  const accountMenuItems: any[] = [
+    { key: 'role', label: `当前视角：${roleLabel}${actualRole === 'ADMIN' && role !== 'ADMIN' ? '（系统管理员）' : ''}`, disabled: true },
+    ...(actualRole === 'ADMIN' ? [
+      { type: 'divider' as const },
+      { key: 'switch-title', label: '切换角色视角', disabled: true },
+      ...['SUPERVISOR', 'STAT', 'MANAGER', 'ADMIN', 'SALES', 'EMPLOYEE'].map((r) => ({
+        key: `switch-${r}`,
+        label: ROLE_LABEL[r] || r,
+        icon: r === role ? <CheckOutlined /> : undefined,
+      })),
+    ] : []),
+    { type: 'divider' as const },
+    { key: 'desktop', icon: <DesktopOutlined />, label: '电脑端' },
+    { type: 'divider' as const },
+    { key: 'logout', icon: <LogoutOutlined />, label: '退出登录' },
+  ];
 
   const onTab = async (key: string) => {
     if (key === '__more') {
@@ -241,9 +278,30 @@ export default function MobileShell() {
               </button>
             )}
             <span className="m-date-pill">{today.slice(5)}</span>
-            <button className="m-avatar" type="button" onClick={() => setMoreOpen(true)} aria-label="打开更多菜单">
-              {user?.displayName?.slice(0, 1) || '我'}
-            </button>
+            <Dropdown
+              trigger={['click']}
+              placement="bottomRight"
+              menu={{
+                items: accountMenuItems,
+                onClick: async ({ key }) => {
+                  if (key.startsWith('switch-')) {
+                    await switchRoleInMobile(key.slice('switch-'.length));
+                  } else if (key === 'desktop') {
+                    if (!(await confirmNavigation())) return;
+                    setViewMode('desktop');
+                    message.success('已切换到电脑端');
+                  } else if (key === 'logout') {
+                    if (!(await confirmNavigation())) return;
+                    logout();
+                    navigate('/login');
+                  }
+                },
+              }}
+            >
+              <button className="m-avatar" type="button" aria-label="打开账户菜单">
+                {user?.displayName?.slice(0, 1) || '我'}
+              </button>
+            </Dropdown>
           </div>
         </div>
       </header>
@@ -293,53 +351,6 @@ export default function MobileShell() {
               <CloseOutlined />
             </button>
           </div>
-          {actualRole === 'ADMIN' && (
-            <div style={{ padding: '0 18px 14px' }}>
-              <div style={{ fontSize: 12, color: '#7a8d9a', marginBottom: 8 }}>切换角色视角</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {['SUPERVISOR', 'STAT', 'MANAGER', 'ADMIN', 'SALES', 'EMPLOYEE'].map((r) => {
-                  const active = r === role;
-                  return (
-                    <button
-                      key={r}
-                      type="button"
-                      onClick={async () => {
-                        if (r === role) return;
-                        if (!(await confirmNavigation())) return;
-                        switchRole(r);
-                        setMoreOpen(false);
-                        message.success(`已切换为「${ROLE_LABEL[r] || r}」视角`);
-                        const nextHome = r === 'SUPERVISOR'
-                          ? '/plans'
-                          : r === 'STAT'
-                            ? '/worklogs'
-                            : r === 'MANAGER'
-                              ? '/injection-reports'
-                              : r === 'SALES'
-                                ? '/reports'
-                                : r === 'EMPLOYEE'
-                                  ? '/employee'
-                                  : '/dashboard';
-                        navigate(nextHome, { replace: true });
-                      }}
-                      style={{
-                        border: '1px solid ' + (active ? '#6366f1' : '#e5e9f2'),
-                        background: active ? '#eef0ff' : '#fff',
-                        color: active ? '#4f46e5' : '#56637b',
-                        borderRadius: 999,
-                        padding: '6px 12px',
-                        fontSize: 12,
-                        fontWeight: active ? 600 : 500,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {ROLE_LABEL[r] || r}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
           <div className="m-more-grid">
             {allowedItems.map((it) => (
               <button
@@ -354,19 +365,6 @@ export default function MobileShell() {
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            className="m-logout"
-            style={{ marginBottom: 8, color: '#4f46e5' }}
-            onClick={async () => {
-              if (!(await confirmNavigation())) return;
-              setMoreOpen(false);
-              setViewMode('desktop');
-              message.success('已切换到电脑端');
-            }}
-          >
-            <DesktopOutlined /> 电脑端
-          </button>
           <button
             type="button"
             className="m-logout"

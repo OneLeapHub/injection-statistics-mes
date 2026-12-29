@@ -232,7 +232,7 @@ export default function PlansPage() {
             pagination={false}
             dataSource={items}
             locale={{ emptyText: <Empty description="当日暂无已发布计划，请到“排产编制”发布" /> }}
-            scroll={{ x: 1840 }}
+            scroll={{ x: 1990 }}
             columns={[
               { title: '机台', dataIndex: 'machine', width: 66, fixed: 'left' },
               { title: '机台状态', dataIndex: 'machineState', width: 88, render: (v) => <Tag color={v === '生产' ? 'green' : v === '待调机' ? 'orange' : 'default'}>{v || '—'}</Tag> },
@@ -250,6 +250,7 @@ export default function PlansPage() {
                   </Button>
                 ) : <span style={{ color: '#94a3b8' }}>机台登记</span>),
               },
+              { title: '派工单号', dataIndex: 'hubPgNo', width: 150, render: (v) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-word', fontWeight: 600 }}>{v || '—'}</span> },
               { title: '产品名称', dataIndex: 'name', width: 220, render: (v) => <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v}</span> },
               { title: '用料', dataIndex: 'material', width: 160, render: (v) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.6 }}>{v || '—'}</span> },
               { title: '规格', dataIndex: 'spec', width: 190, render: (v) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.6 }}>{v || '—'}</span> },

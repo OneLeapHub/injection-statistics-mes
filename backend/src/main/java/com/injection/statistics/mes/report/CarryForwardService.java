@@ -124,6 +124,7 @@ public class CarryForwardService {
             item.setRowId("carry_" + (prevId.isBlank() ? UUID.randomUUID().toString().replace("-", "").substring(0, 8) : prevId));
             item.setWoId(pwo != null ? "pwo_" + pwo.getId() : "");
             item.setWoNo(woNo);
+            item.setHubPgNo(pwo != null ? pwo.getHubPgNo() : (wo != null ? wo.getHubPgNo() : ""));
             item.setMachine(machine);
             String state = text(row, "state").trim();
             item.setMachineState(state.isEmpty() ? "待调机" : state);

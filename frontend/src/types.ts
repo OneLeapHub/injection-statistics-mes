@@ -24,6 +24,7 @@ export interface PlanItem {
   rowId: string;
   woId?: string;
   woNo: string;
+  hubPgNo?: string;
   machine: string;
   machineState: string;
   name: string;

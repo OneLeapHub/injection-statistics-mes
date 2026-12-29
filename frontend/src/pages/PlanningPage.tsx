@@ -226,6 +226,7 @@ export default function PlanningPage() {
       rowId: `pi_${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`,
       woId: key,
       woNo: wo.planWoNo,
+      hubPgNo: wo.hubPgNo || '',
       machine: '未分配',
       machineState: '待调机',
       name: wo.name,
@@ -590,7 +591,7 @@ export default function PlanningPage() {
             pagination={false}
             dataSource={draft}
             locale={{ emptyText: <Empty description="从上方可用工单加入草稿后在此分配机台" /> }}
-            scroll={{ x: 1480 }}
+            scroll={{ x: 1630 }}
             columns={[
               {
                 title: '机台', width: 100, fixed: 'left',
@@ -631,6 +632,7 @@ export default function PlanningPage() {
                         || planWos.find((w) => w.planWoNo === v);
                       setDetailWo(matched || {
                         planWoNo: v,
+                        hubPgNo: r.hubPgNo || '',
                         name: r.name,
                         material: r.material,
                         finished: r.finishedState || '',
@@ -649,6 +651,14 @@ export default function PlanningPage() {
                     {v}
                   </Button>
                   );
+                },
+              },
+              {
+                title: '派工单号', dataIndex: 'hubPgNo', width: 150,
+                render: (v: string, r: PlanItem) => {
+                  const pg = v || planWos.find((w) => w.planWoNo === r.woNo && w.name === r.name && w.material === r.material)?.hubPgNo
+                    || planWos.find((w) => w.planWoNo === r.woNo)?.hubPgNo || '';
+                  return <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', fontWeight: 600 }}>{pg || '—'}</span>;
                 },
               },
               {

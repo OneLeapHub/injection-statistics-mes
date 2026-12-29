@@ -18,6 +18,7 @@ public class PlanItem {
     private String rowId;
     private String woId;
     private String woNo;
+    private String hubPgNo;
     private String machine;
     private String machineState;
     private String name;

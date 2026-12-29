@@ -389,7 +389,7 @@ export default function OrdersPage() {
           scroll={{ x: 2250 }}
           columns={[
             {
-              title: '工单号', dataIndex: 'orderNo', width: 210, fixed: 'left', ellipsis: true,
+              title: '工单号', dataIndex: 'orderNo', width: 130, fixed: 'left', ellipsis: true,
               render: (v: string, r: WorkOrder) => (
                 <Button
                   type="link"
@@ -412,7 +412,7 @@ export default function OrdersPage() {
               ),
             },
             {
-              title: '派工单号', dataIndex: 'hubPgNo', width: 190, ellipsis: true,
+              title: '派工单号', dataIndex: 'hubPgNo', width: 160, fixed: 'left', ellipsis: true,
               render: (v: string) => <span title={v || ''} style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.4 }}>{v || '—'}</span>,
             },
             { title: '用料', dataIndex: 'feedMaterial', width: 320, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.4 }}>{v || '—'}</span> },

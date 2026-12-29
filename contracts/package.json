@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "集成中心契约包（R1 契约仓，只读包；写权在平台侧）",
   "private": true,
-  "contractVersion": "contract-r12",
+  "contractVersion": "contract-r13",
   "compatibleSince": "contract-r9",
   "files": [
     "ownership.json",

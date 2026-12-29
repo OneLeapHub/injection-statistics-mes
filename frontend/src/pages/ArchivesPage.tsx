@@ -65,7 +65,7 @@ const SEGMENTS: SegConfig[] = [
     key: 'product', label: '物料档案', nameField: 'name',
     searchPlaceholder: '搜索物料编码 / 名称 / 规格 / 模具编号',
     columns: [
-      { title: '物料编码', dataIndex: 'id', width: 130, ellipsis: true },
+      { title: '物料编码', dataIndex: 'id', width: 180, render: (v: any) => <span style={{ whiteSpace: 'nowrap' }}>{v || '—'}</span> },
       { title: '物料名称', dataIndex: 'name', width: 180, ellipsis: true },
       { title: '规格', dataIndex: 'spec', width: 180, ellipsis: true },
       { title: '模具编号', dataIndex: 'mold', width: 240, render: (v: string) => renderMoldCell(v) },

@@ -3,6 +3,8 @@ package com.injection.statistics.mes.attendance;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.injection.statistics.mes.archive.ArchiveRecord;
+import com.injection.statistics.mes.archive.ArchiveRecordMapper;
 import com.injection.statistics.mes.common.ApiResponse;
 import com.injection.statistics.mes.common.BusinessException;
 import com.injection.statistics.mes.system.SettingService;
@@ -30,6 +32,7 @@ public class AttendanceController {
     private final SyncLogMapper syncLogMapper;
     private final SettingService settingService;
     private final ObjectMapper objectMapper;
+    private final ArchiveRecordMapper archiveRecordMapper;
     private static final Set<String> ALLOWED_STATUS = Set.of("present", "rest", "away", "official", "personal", "sick", "late", "early", "off", "absent", "empty");
 
     @Value("${app.attendance-month:2026-12}")
@@ -38,16 +41,35 @@ public class AttendanceController {
     @GetMapping
     public ApiResponse<Map<String, Object>> month(@RequestParam(required = false) String month) {
         String m = month == null || month.isBlank() ? defaultMonth : month;
+        List<RosterEmp> roster = loadRoster();
+        Map<String, RosterEmp> rosterById = new LinkedHashMap<>();
+        for (RosterEmp e : roster) rosterById.put(e.id, e);
         List<AttendanceCell> cells = cellMapper.selectList(Wrappers.<AttendanceCell>lambdaQuery()
                 .eq(AttendanceCell::getAttMonth, m).orderByAsc(AttendanceCell::getEmpId).orderByAsc(AttendanceCell::getAttDate));
         Map<String, Map<String, Map<String, Object>>> data = new LinkedHashMap<>();
         Map<String, String> names = new LinkedHashMap<>();
+        Map<String, String> positions = new LinkedHashMap<>();
+        Map<String, String> groups = new LinkedHashMap<>();
+        // 考勤名单直接取基础档案（人员档案）里的真实在册员工，不再显示虚拟人员
+        for (RosterEmp e : roster) {
+            data.computeIfAbsent(e.group, k -> new LinkedHashMap<>()).put(e.id, new LinkedHashMap<>());
+            names.put(e.id, e.name);
+            positions.put(e.id, e.position);
+            groups.put(e.id, e.group);
+        }
         for (AttendanceCell c : cells) {
-            String group = c.getWorkerGroup() == null ? "worker" : c.getWorkerGroup();
+            String empId = c.getEmpId();
+            if (!roster.isEmpty() && !rosterById.containsKey(empId)) continue;
+            RosterEmp re = rosterById.get(empId);
+            String group = re != null ? re.group : (c.getWorkerGroup() == null ? "worker" : c.getWorkerGroup());
             data.computeIfAbsent(group, k -> new LinkedHashMap<>())
-                    .computeIfAbsent(c.getEmpId(), k -> new LinkedHashMap<>())
+                    .computeIfAbsent(empId, k -> new LinkedHashMap<>())
                     .put(c.getAttDate().toString(), toCellMap(c));
-            names.put(c.getEmpId(), c.getEmpName() == null ? c.getEmpId() : c.getEmpName());
+            names.putIfAbsent(empId, c.getEmpName() == null ? empId : c.getEmpName());
+            if (re != null) {
+                positions.put(empId, re.position);
+                groups.put(empId, group);
+            }
         }
         Map<String, Object> std = new LinkedHashMap<>();
         List<AttendanceSetting> settings = settingMapper.selectList(Wrappers.<AttendanceSetting>lambdaQuery()
@@ -57,6 +79,8 @@ public class AttendanceController {
         result.put("month", m);
         result.put("data", data);
         result.put("names", names);
+        result.put("positions", positions);
+        result.put("groups", groups);
         result.put("std", std);
         result.put("savedAt", settingService.get("attendanceSavedAt", ""));
         result.put("feishuLastSync", settingService.get("attendanceFeishuLastSync", ""));
@@ -338,6 +362,60 @@ public class AttendanceController {
             }
         }
         return ApiResponse.ok(result);
+    }
+
+    private static class RosterEmp {
+        String id;
+        String name;
+        String position;
+        String group;
+    }
+
+    /**
+     * 考勤名单来自基础档案 → 人员档案（飞书通讯录注塑车间在册员工）。
+     * 分组规则：岗位含“主管、统计、机修”归管理岗，其余归注塑打击工。
+     */
+    private List<RosterEmp> loadRoster() {
+        Map<String, RosterEmp> unique = new LinkedHashMap<>();
+        List<ArchiveRecord> records = archiveRecordMapper.selectList(Wrappers.<ArchiveRecord>lambdaQuery()
+                .eq(ArchiveRecord::getSeg, "person").orderByAsc(ArchiveRecord::getId));
+        for (ArchiveRecord record : records) {
+            if (record.getPayload() == null || record.getPayload().isBlank()) continue;
+            try {
+                JsonNode node = objectMapper.readTree(record.getPayload());
+                String source = node.path("dataSource").asText("");
+                if (!"FEISHU_CONTACT".equals(source) && !"FEISHU_HUB".equals(source)) continue;
+                String dept = node.path("workshop").asText(node.path("department").asText(""));
+                if (!dept.contains("注塑")) continue;
+                String archiveStatus = node.path("status").asText("");
+                if (archiveStatus.contains("离职") || archiveStatus.contains("停用") || archiveStatus.equalsIgnoreCase("inactive")) continue;
+                String id = firstNonBlank(node.path("userId").asText(""), node.path("employeeNo").asText(""),
+                        node.path("identityKey").asText(""), node.path("openId").asText(""),
+                        node.path("id").asText(""), record.getBizId());
+                if (id.isBlank()) continue;
+                RosterEmp e = new RosterEmp();
+                e.id = id;
+                String nm = node.path("name").asText("").trim();
+                e.name = nm.isEmpty() ? id : nm;
+                e.position = node.path("position").asText("").trim();
+                e.group = isManagementPosition(e.position) ? "mgmt" : "worker";
+                unique.putIfAbsent(id, e);
+            } catch (Exception ignored) {
+            }
+        }
+        return new ArrayList<>(unique.values());
+    }
+
+    private boolean isManagementPosition(String position) {
+        String p = position == null ? "" : position;
+        return p.contains("主管") || p.contains("统计") || p.contains("机修");
+    }
+
+    private String firstNonBlank(String... values) {
+        for (String v : values) {
+            if (v != null && !v.isBlank()) return v.trim();
+        }
+        return "";
     }
 
     private Map<String, Object> toCellMap(AttendanceCell c) {

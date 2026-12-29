@@ -68,12 +68,12 @@ public class DataInitializer implements ApplicationRunner {
         try (InputStream is = new ClassPathResource("seed-data.json").getInputStream()) {
             JsonNode root = objectMapper.readTree(is);
             seedUsers();
-            Map<String, String> personNames = seedArchives(root.path("archives"));
+            seedArchives(root.path("archives"));
             seedPlanWorkOrders(root.path("planWos"));
             seedOrders(root.path("orders"));
             seedPlans(root.path("plans"));
             seedReports(root);
-            seedAttendance(root.path("attendance"), personNames);
+            // 考勤人员实时读取基础档案（真实人员档案），不再初始化虚拟考勤数据
             seedWorkLogs(root.path("worklogs").path("byDate"));
             seedMeta(root.path("meta"));
             userDirectoryService.syncFromFeishuContacts();

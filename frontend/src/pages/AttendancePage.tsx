@@ -52,15 +52,6 @@ const STATUS_META: Record<string, { label: string; short: string; hint: string }
   empty: { label: '未填', short: '—', hint: '未填' },
 };
 
-const EMP_ROLE: Record<string, string> = {
-  EMP001: '车间主管',
-  EMP002: '车间统计',
-  EMP003: '生产计划员',
-  EMP004: '机修工程师',
-  EMP005: '质检员',
-  EMP006: '工艺技术员',
-};
-
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 const AVATAR_COLORS = ['#4d7c6b', '#b7843c', '#7169a9', '#3e806f', '#587ba9', '#3d7970', '#a67449', '#856657'];
 
@@ -246,7 +237,7 @@ export default function AttendancePage() {
     setWeekOffset(Math.max(0, Math.min(idx, weeks.length - 1)));
   }, [today, month, weeks.length]);
 
-  const roleOf = (empId: string) => EMP_ROLE[empId] || (group === 'mgmt' ? '技术支持' : '注塑操作工');
+  const roleOf = (empId: string) => att?.positions?.[empId] || (group === 'mgmt' ? '管理岗' : '注塑打击工');
   const avatarColor = (key: string) => {
     let h = 0;
     for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) & 0xffff;

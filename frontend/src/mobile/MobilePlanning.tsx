@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Spin, message } from 'antd';
 import {
   LeftOutlined, RightOutlined, CloseOutlined, DeleteOutlined, PlusOutlined,
-  MinusOutlined, InboxOutlined, ProjectOutlined, CheckOutlined, WarningOutlined, SearchOutlined,
+  MinusOutlined, InboxOutlined, ProjectOutlined, CheckOutlined, WarningOutlined, SearchOutlined, CalendarOutlined, DownOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -62,6 +62,8 @@ export default function MobilePlanning() {
   const [freshRowId, setFreshRowId] = useState('');
   const [woKeyword, setWoKeyword] = useState('');
   const [woStatusFilter, setWoStatusFilter] = useState<'all' | '待生产' | '生产中'>('all');
+  const [woReleaseDates, setWoReleaseDates] = useState<string[]>([]);
+  const [dateFilterOpen, setDateFilterOpen] = useState(false);
   const [woVisibleCount, setWoVisibleCount] = useState(50);
 
   const load = async (d = date) => {
@@ -128,19 +130,27 @@ export default function MobilePlanning() {
 
   const draftWoSet = useMemo(() => new Set(draft.filter((d) => d.woNo).map((d) => draftKeyOf(d))), [draft]);
   const isWoAdded = (w: PlanWo) => draftWoSet.has(woRowKey(w)) || draftWoSet.has(`${w.planWoNo}__${w.material || ''}__${w.name || ''}`);
+  const releaseDateOptions = useMemo(
+    () => Array.from(new Set(planWos.map((w) => w.releaseDate || '').filter(Boolean))).sort((a, b) => b.localeCompare(a)),
+    [planWos],
+  );
+  const toggleWoReleaseDate = (d: string) => {
+    setWoReleaseDates((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]));
+  };
   const filteredWos = useMemo(() => {
     const kw = woKeyword.trim().toLowerCase();
     return planWos.filter((wo) => {
       const okStatus = woStatusFilter === 'all'
         || (woStatusFilter === '待生产' ? ['待开工', '待生产'].includes(wo.finished || '') : wo.finished === woStatusFilter);
       if (!okStatus) return false;
+      if (woReleaseDates.length && !(wo.releaseDate && woReleaseDates.includes(wo.releaseDate))) return false;
       if (!kw) return true;
       return [wo.planWoNo, wo.hubPgNo, wo.mold, wo.name, wo.customer, wo.spec, wo.material]
         .some((v) => String(v || '').toLowerCase().includes(kw));
     });
-  }, [planWos, woKeyword, woStatusFilter]);
+  }, [planWos, woKeyword, woStatusFilter, woReleaseDates]);
   const visibleWos = useMemo(() => filteredWos.slice(0, woVisibleCount), [filteredWos, woVisibleCount]);
-  useEffect(() => { setWoVisibleCount(50); }, [woKeyword, woStatusFilter, date]);
+  useEffect(() => { setWoVisibleCount(50); }, [woKeyword, woStatusFilter, date, woReleaseDates.join(',')]);
   const pendingWoCount = useMemo(() => planWos.filter((w) => ['待开工', '待生产'].includes(w.finished || '')).length, [planWos]);
   const producingWoCount = useMemo(() => planWos.filter((w) => w.finished === '生产中').length, [planWos]);
   const woRows = useMemo(() => draft.filter((it) => !!it.woNo), [draft]);
@@ -390,7 +400,7 @@ export default function MobilePlanning() {
           <div className="m-wo-head">
             <div className="m-wo-title">
               <h3>待排工单</h3>
-              <span className="m-wo-count">{woKeyword.trim() ? `${filteredWos.length}/${planWos.length}` : planWos.length}</span>
+              <span className="m-wo-count">{woKeyword.trim() || woReleaseDates.length ? `${filteredWos.length}/${planWos.length}` : planWos.length}</span>
             </div>
             <p>点击工单号看详情 · 点击品名、整行或 + 加入编制计划</p>
             <div className="m-wo-search">
@@ -423,6 +433,39 @@ export default function MobilePlanning() {
                 </button>
               ))}
             </div>
+            <div className="m-wo-date-filter">
+              <button
+                type="button"
+                className={`m-wo-date-trigger ${woReleaseDates.length ? 'active' : ''}`}
+                onClick={() => setDateFilterOpen((v) => !v)}
+              >
+                <CalendarOutlined />
+                <span>下达日期{woReleaseDates.length ? ` · 已选 ${woReleaseDates.length} 天` : '（可多选）'}</span>
+                <DownOutlined className={dateFilterOpen ? 'open' : ''} />
+              </button>
+              {woReleaseDates.length > 0 && (
+                <button type="button" className="m-wo-date-clear" onClick={() => setWoReleaseDates([])}>清空</button>
+              )}
+            </div>
+            {dateFilterOpen && (
+              <div className="m-wo-date-panel">
+                {releaseDateOptions.length === 0 ? (
+                  <span className="m-wo-date-empty">暂无下达日期</span>
+                ) : releaseDateOptions.map((d) => {
+                  const selected = woReleaseDates.includes(d);
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      className={selected ? 'active' : ''}
+                      onClick={() => toggleWoReleaseDate(d)}
+                    >
+                      {selected && <CheckOutlined />} {d}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
           <div className="m-wo-scroll">
             <div className={`m-wo-sheet ${filteredWos.length ? '' : 'empty'}`}>

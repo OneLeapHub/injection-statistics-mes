@@ -92,6 +92,7 @@ export default function PlanningPage() {
   const [publishing, setPublishing] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | '待生产' | '生产中'>('all');
+  const [releaseDates, setReleaseDates] = useState<string[]>([]);
   const [orderType, setOrderType] = useState<'全部' | '工单' | '桶单'>('全部');
   const [detailWo, setDetailWo] = useState<PlanWo | null>(null);
   const [flashDraft, setFlashDraft] = useState(false);
@@ -164,20 +165,25 @@ export default function PlanningPage() {
   }, []);
 
   const draftWoSet = useMemo(() => new Set(draft.filter((d) => d.woNo).map((d) => draftKeyOf(d))), [draft]);
+  const releaseDateOptions = useMemo(
+    () => Array.from(new Set(planWos.map((w) => w.releaseDate || '').filter(Boolean))).sort((a, b) => b.localeCompare(a)),
+    [planWos],
+  );
   const filteredWos = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
     return planWos.filter((w) => {
       const okStatus = statusFilter === 'all'
         || (statusFilter === '待生产' ? ['待开工', '待生产'].includes(w.finished || '') : w.finished === statusFilter);
       if (!okStatus) return false;
+      if (releaseDates.length && !(w.releaseDate && releaseDates.includes(w.releaseDate))) return false;
       if (orderType !== '全部') {
         const isBucket = String(w.name || '').includes('桶');
         if (orderType === '桶单' ? !isBucket : isBucket) return false;
       }
       if (!kw) return true;
-      return `${w.planWoNo} ${w.name} ${w.customer} ${w.material} ${w.spec} ${w.mold}`.toLowerCase().includes(kw);
+      return `${w.planWoNo} ${w.hubPgNo || ''} ${w.name} ${w.customer} ${w.material} ${w.spec} ${w.mold}`.toLowerCase().includes(kw);
     });
-  }, [planWos, keyword, statusFilter, orderType]);
+  }, [planWos, keyword, statusFilter, releaseDates, orderType]);
 
   const flyToDraft = (sourceEl: HTMLElement | null, label: string) => {
     if (!sourceEl) return;
@@ -390,9 +396,21 @@ export default function PlanningPage() {
                   { value: '生产中', label: '生产中' },
                 ]}
               />
+              <Select
+                mode="multiple"
+                allowClear
+                maxTagCount="responsive"
+                placeholder="下达日期（可多选）"
+                value={releaseDates}
+                onChange={(v) => setReleaseDates(v)}
+                style={{ width: 220 }}
+                options={releaseDateOptions.map((d) => ({ value: d, label: d }))}
+                showSearch
+                optionFilterProp="label"
+              />
               <Input.Search
                 allowClear
-                placeholder="搜索工单号 / 产品 / 客户 / 物料"
+                placeholder="搜索工单号 / 派工单号 / 产品 / 客户 / 物料 / 模具"
                 style={{ width: 260 }}
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}

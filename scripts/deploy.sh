@@ -79,6 +79,10 @@ send_report() {
     echo "[deploy] 无法换取服务令牌，deploy-report 未发送" >&2
     return 1
   fi
+  if [ -z "$CONTRACT_VERSION" ]; then
+    CONTRACT_VERSION="$(node -p "require('./contracts/package.json').contractVersion" 2>/dev/null || true)"
+    [ -n "$CONTRACT_VERSION" ] || CONTRACT_VERSION="contract-r13"
+  fi
   body="$(REPORT_COMMIT="$COMMIT_FULL" REPORT_ENV="$ENV_NAME" REPORT_CV="$CONTRACT_VERSION" REPORT_RESULT="$result" REPORT_STEP="$step" REPORT_LOG="$log" node -e '
     const p = {
       commit: process.env.REPORT_COMMIT || "",
@@ -128,7 +132,7 @@ echo "[deploy] env=$ENV_NAME branch=$BRANCH commit=${COMMIT_ARG:-<branch-head>} 
 if [ "$ENV_NAME" = "prod" ] && [ -z "$COMMIT_ARG" ]; then
   fail git "prod 部署必须传 --commit <sha> 锁定 commit"
 fi
-run_step git-fetch timeout 60 git fetch origin "$BRANCH"
+run_step git-fetch timeout 300 git fetch origin "$BRANCH"
 if [ -n "$COMMIT_ARG" ]; then
   if ! git cat-file -e "${COMMIT_ARG}^{commit}" 2>/dev/null; then
     timeout 30 git fetch origin "$COMMIT_ARG" >/dev/null 2>&1 || true

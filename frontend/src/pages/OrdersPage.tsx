@@ -317,7 +317,7 @@ export default function OrdersPage() {
     }
   };
 
-  const copyOrderNo = async (value: string) => {
+  const copyOrderNo = async (value: string, label = '工单号') => {
     if (!value) return;
     try {
       if (navigator.clipboard?.writeText) {
@@ -332,7 +332,7 @@ export default function OrdersPage() {
         document.execCommand('copy');
         document.body.removeChild(ta);
       }
-      message.success('工单号已复制');
+      message.success(`${label}已复制`);
     } catch {
       message.error('复制失败，请手动复制');
     }
@@ -440,15 +440,31 @@ export default function OrdersPage() {
                     aria-label="复制工单号"
                     onClick={(e) => {
                       e.stopPropagation();
-                      copyOrderNo(v);
+                      copyOrderNo(v, '工单号');
                     }}
                   />
                 </span>
               ),
             },
             {
-              title: '派工单号', dataIndex: 'hubPgNo', width: 160, fixed: 'left', ellipsis: true,
-              render: (v: string) => <span title={v || ''} style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.4 }}>{v || '—'}</span>,
+              title: '派工单号', dataIndex: 'hubPgNo', width: 180, fixed: 'left', ellipsis: true,
+              render: (v: string) => (
+                v ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                  <span title={v} style={{ whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.4 }}>{v}</span>
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={<CopyOutlined />}
+                    style={{ padding: 0, height: 'auto' }}
+                    title="复制派工单号"
+                    aria-label="复制派工单号"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      copyOrderNo(v, '派工单号');
+                    }}
+                  />
+                </span> : '—'
+              ),
             },
             { title: '用料', dataIndex: 'feedMaterial', width: 320, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.4 }}>{v || '—'}</span> },
             { title: '产品名称', dataIndex: 'name', width: 220, render: (v) => <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.4 }}>{v}</span> },

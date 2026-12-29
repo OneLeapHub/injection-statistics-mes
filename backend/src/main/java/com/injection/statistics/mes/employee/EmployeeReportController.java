@@ -178,6 +178,7 @@ public class EmployeeReportController {
             String kw = keyword.trim();
             q.and(w -> w.like(EmployeeInjectionReport::getEmployeeName, kw)
                     .or().like(EmployeeInjectionReport::getOperator, kw)
+                    .or().like(EmployeeInjectionReport::getProductName, kw)
                     .or().like(EmployeeInjectionReport::getMachine, kw)
                     .or().like(EmployeeInjectionReport::getMaterialCode, kw)
                     .or().like(EmployeeInjectionReport::getDefectDesc, kw)
@@ -224,13 +225,19 @@ public class EmployeeReportController {
             entity.setProductName(str(m.get("productName")).trim());
             entity.setSpecification(str(m.get("specification")).trim());
             BigDecimal productionQty = safeDecimal(m.get("productionQty"));
-            int defectQty = (int) Math.max(0, safeDecimal(m.get("defectQty")).intValue());
+            BigDecimal defectDec = safeDecimal(m.get("defectQty"));
+            int defectQty = (int) Math.max(0, defectDec.intValue());
+            BigDecimal qualifiedInput = m.get("qualifiedQty") == null || str(m.get("qualifiedQty")).isBlank()
+                    ? null : safeDecimal(m.get("qualifiedQty"));
+            // 精简 Excel 只提供“生产数量（合格）”时，生产数量按合格数量落库，避免生产数量为 0
+            boolean productionBlank = m.get("productionQty") == null || str(m.get("productionQty")).isBlank();
+            if (productionBlank && qualifiedInput != null) productionQty = qualifiedInput;
             if (productionQty.compareTo(BigDecimal.valueOf(defectQty)) < 0) defectQty = productionQty.intValue();
             entity.setProductionQty(productionQty);
             entity.setDefectQty(defectQty);
-            BigDecimal qualifiedQty = m.get("qualifiedQty") == null || str(m.get("qualifiedQty")).isBlank()
+            BigDecimal qualifiedQty = qualifiedInput == null
                     ? productionQty.subtract(BigDecimal.valueOf(defectQty)).max(BigDecimal.ZERO)
-                    : safeDecimal(m.get("qualifiedQty"));
+                    : qualifiedInput;
             entity.setQualifiedQty(qualifiedQty);
             entity.setDefectDesc(str(m.get("defectDesc")).trim());
             entity.setShift(str(m.get("shift")).trim());

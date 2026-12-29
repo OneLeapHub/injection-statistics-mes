@@ -7,6 +7,7 @@ const HEADER_MAP: Record<string, string> = {
   '员工': 'employeeName',
   '员工姓名': 'employeeName',
   '操作人员': 'operator',
+  '操作人': 'operator',
   '设备机台号': 'machine',
   '机台号': 'machine',
   '机台编码': 'machineCode',
@@ -21,6 +22,8 @@ const HEADER_MAP: Record<string, string> = {
   '物料编码': 'materialCode',
   '生产数量': 'productionQty',
   '合格数量': 'qualifiedQty',
+  '生产数量（合格）': 'qualifiedQty',
+  '生产数量(合格)': 'qualifiedQty',
   '次品数量': 'defectQty',
   '次品描述': 'defectDesc',
   '产品编码开始': 'productCodeStart',
@@ -28,6 +31,9 @@ const HEADER_MAP: Record<string, string> = {
   '总机时': 'machineHours',
   '总机时(h)': 'machineHours',
   '总机时（h）': 'machineHours',
+  '生产工时': 'machineHours',
+  '生产工时(h)': 'machineHours',
+  '生产工时（h）': 'machineHours',
   '本物料型腔数': 'cavityCount',
   '本物料型腔堵孔数': 'cavityBlockedCount',
   '模具型物料种类数量': 'moldMaterialTypes',
@@ -117,7 +123,7 @@ export async function parseInjectionWorksExcel(file: File): Promise<any[]> {
   const headerIdx = aoa.findIndex((r) => Array.isArray(r)
     && r.some((c) => ['工作日期', '日期'].includes(norm(c))));
   if (headerIdx < 0) {
-    throw new Error('未找到有效表头，请使用系统导出的「注塑车间工作明细」Excel 格式（至少包含“工作日期”列）');
+    throw new Error('未找到有效表头，请使用包含“工作日期、班次、操作人、产品名称、生产数量（合格）、生产工时、备注”的 Excel 格式（至少包含“工作日期”列）');
   }
   const headers = (aoa[headerIdx] || []).map(norm);
   const keys = headers.map((h) => HEADER_MAP[h] || '');

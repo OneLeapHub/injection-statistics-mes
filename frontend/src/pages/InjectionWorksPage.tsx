@@ -178,38 +178,12 @@ export default function InjectionWorksPage() {
     if (!rows.length) return message.info('暂无注塑车间工作明细可导出');
     exportExcel(rows.map((r) => ({
       工作日期: r.workDate,
-      员工: r.employeeName || '',
-      操作人员: r.operator || '',
-      机台编码: r.machineCode || '',
-      设备机台号: r.machine || '',
-      生产车间: r.workshop || '',
       班次: r.shift || '',
-      生产线: r.productionLine || '',
-      操作方式: r.operationMethod || '',
-      机台类型: r.machineType || '',
+      操作人: r.operator || '',
       产品名称: r.productName || '',
-      名称规格: r.specification || '',
-      物料编码: r.materialCode || '',
-      生产数量: r.productionQty ?? 0,
-      合格数量: r.qualifiedQty ?? 0,
-      次品数量: r.defectQty ?? 0,
-      次品描述: r.defectDesc || '',
-      产品编码开始: r.productCodeStart || '',
-      产品编码结束: r.productCodeEnd || '',
-      总机时: r.machineHours ?? 0,
-      本物料型腔数: r.cavityCount ?? 0,
-      本物料型腔堵孔数: r.cavityBlockedCount ?? 0,
-      模具型物料种类数量: r.moldMaterialTypes ?? 0,
-      模具型堵孔几种产品: r.moldBlockedProducts ?? 0,
+      '生产数量（合格）': r.qualifiedQty ?? 0,
+      生产工时: r.machineHours ?? 0,
       备注: r.remark || '',
-      是否使用机械臂: r.robotArm || '',
-      异常情况: r.abnormality || '',
-      异常时间起: fmtDateTime(r.abnormalStart),
-      异常时间止: fmtDateTime(r.abnormalEnd),
-      出模总次数: r.totalMoldShots ?? 0,
-      工单码: r.workOrderCode || '',
-      状态: r.status || '',
-      提交时间: r.submittedAt ? fmtDateTime(r.submittedAt) : '',
     })), `注塑车间工作明细-${dayjs().format('YYYYMMDD')}`, '注塑车间工作明细');
   };
 
@@ -273,7 +247,7 @@ export default function InjectionWorksPage() {
           />
           <Input.Search
             allowClear
-            placeholder="员工 / 操作人员 / 物料编码 / 次品描述"
+            placeholder="操作人 / 产品名称 / 备注"
             style={{ width: 250 }}
             value={query.keyword}
             onChange={(e) => setQuery((q) => ({ ...q, keyword: e.target.value }))}
@@ -316,34 +290,17 @@ export default function InjectionWorksPage() {
           size="small"
           loading={loading}
           dataSource={rows}
-          scroll={{ x: 2880 }}
+          scroll={{ x: 1180 }}
           pagination={{ pageSize: 12, size: 'small', showSizeChanger: false }}
           locale={{ emptyText: <Empty description="暂无注塑车间工作明细，员工在移动端提交报工后会显示在这里" /> }}
           columns={[
-            { title: '工作日期', dataIndex: 'workDate', width: 108, fixed: 'left', sorter: (a, b) => String(a.workDate || '').localeCompare(String(b.workDate || '')) },
-            { title: '员工', dataIndex: 'employeeName', width: 96, fixed: 'left', render: (v) => v || '—' },
-            { title: '操作人员', dataIndex: 'operator', width: 104, render: (v) => v || '—' },
-            { title: '设备机台号', dataIndex: 'machine', width: 100, render: (v) => v || '—' },
-            { title: '机台编码', dataIndex: 'machineCode', width: 98, render: (v) => v || '—' },
-            { title: '生产车间', dataIndex: 'workshop', width: 96, render: (v) => v || '—' },
-            { title: '班次', dataIndex: 'shift', width: 76, render: (v) => v || '—' },
-            { title: '生产线', dataIndex: 'productionLine', width: 96, render: (v) => v || '—' },
-            { title: '操作方式', dataIndex: 'operationMethod', width: 90, render: (v) => v || '—' },
-            { title: '机台类型', dataIndex: 'machineType', width: 90, render: (v) => v || '—' },
-            { title: '产品名称', dataIndex: 'productName', width: 150, render: (v) => v ? <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v}</span> : '—' },
-            { title: '名称规格', dataIndex: 'specification', width: 150, render: (v) => v ? <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v}</span> : '—' },
-            { title: '物料编码', dataIndex: 'materialCode', width: 180, render: (v) => v ? <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v}</span> : '—' },
-            { title: '生产数量', dataIndex: 'productionQty', width: 90, align: 'right', render: (v) => Number(v) || 0 },
-            { title: '合格数量', dataIndex: 'qualifiedQty', width: 90, align: 'right', render: (v) => Number(v) || 0 },
-            { title: '总机时(h)', dataIndex: 'machineHours', width: 94, align: 'right', sorter: (a, b) => Number(a.machineHours || 0) - Number(b.machineHours || 0), render: (v) => Number(v) || 0 },
-            { title: '次品数量', dataIndex: 'defectQty', width: 88, align: 'right', render: (v) => Number(v) || 0 },
-            { title: '次品描述', dataIndex: 'defectDesc', width: 150, render: (v) => v ? <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v}</span> : '—' },
-            { title: '工单码', dataIndex: 'workOrderCode', width: 130, render: (v) => v || '—' },
-            { title: '异常情况', dataIndex: 'abnormality', width: 100, render: (v) => v && v !== '无' ? <Tag color="red">{v}</Tag> : '无' },
-            { title: '备注', dataIndex: 'remark', width: 160, render: (v) => v ? <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v}</span> : '—' },
-            { title: '照片', dataIndex: 'hasPhoto', width: 88, render: (v, r) => (v || r.hasTagPhoto || r.hasLabelPhoto) ? <Tag color="blue">已上传{Number(!!v) + Number(!!r.hasTagPhoto) + Number(!!r.hasLabelPhoto)}张</Tag> : '—' },
-            { title: '状态', dataIndex: 'status', width: 82, render: (v) => <Tag color={v === '已提交' ? 'green' : 'orange'}>{v || '—'}</Tag> },
-            { title: '提交时间', dataIndex: 'submittedAt', width: 142, render: (v) => fmtDateTime(v) },
+            { title: '工作日期', dataIndex: 'workDate', width: 120, fixed: 'left', sorter: (a, b) => String(a.workDate || '').localeCompare(String(b.workDate || '')) },
+            { title: '班次', dataIndex: 'shift', width: 90, render: (v) => v || '—' },
+            { title: '操作人', dataIndex: 'operator', width: 120, render: (v) => v || '—' },
+            { title: '产品名称', dataIndex: 'productName', width: 220, render: (v) => v ? <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v}</span> : '—' },
+            { title: '生产数量（合格）', dataIndex: 'qualifiedQty', width: 150, align: 'right', render: (v) => Number(v) || 0 },
+            { title: '生产工时', dataIndex: 'machineHours', width: 120, align: 'right', sorter: (a, b) => Number(a.machineHours || 0) - Number(b.machineHours || 0), render: (v) => Number(v) || 0 },
+            { title: '备注', dataIndex: 'remark', width: 200, render: (v) => v ? <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v}</span> : '—' },
             {
               title: '操作', width: 142, fixed: 'right',
               render: (_, r) => (

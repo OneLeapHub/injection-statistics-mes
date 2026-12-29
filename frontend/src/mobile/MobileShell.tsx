@@ -4,12 +4,13 @@ import { Drawer, message } from 'antd';
 import {
   AppstoreOutlined, ScheduleOutlined, ProjectOutlined, BarChartOutlined,
   FormOutlined, CalendarOutlined, ProfileOutlined, DatabaseOutlined,
-  LogoutOutlined, RightOutlined, CloseOutlined, SyncOutlined, MenuOutlined, SettingOutlined, UserOutlined,
+  LogoutOutlined, RightOutlined, CloseOutlined, SyncOutlined, MenuOutlined, SettingOutlined, UserOutlined, DesktopOutlined,
 } from '@ant-design/icons';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, ROLE_LABEL } from '../auth';
 import { api } from '../api/client';
 import { confirmNavigation } from '../utils/navigationGuard';
+import { setViewMode } from './useIsMobile';
 
 const PAGE_TITLES: Record<string, string> = {
   '/dashboard': '工作台',
@@ -353,6 +354,19 @@ export default function MobileShell() {
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            className="m-logout"
+            style={{ marginBottom: 8, color: '#4f46e5' }}
+            onClick={async () => {
+              if (!(await confirmNavigation())) return;
+              setMoreOpen(false);
+              setViewMode('desktop');
+              message.success('已切换到电脑端');
+            }}
+          >
+            <DesktopOutlined /> 电脑端
+          </button>
           <button
             type="button"
             className="m-logout"

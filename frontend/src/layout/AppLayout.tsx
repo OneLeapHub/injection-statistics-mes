@@ -5,12 +5,12 @@ import {
   DashboardOutlined, ScheduleOutlined, ProjectOutlined, BarChartOutlined,
   FormOutlined, CalendarOutlined, ProfileOutlined, DatabaseOutlined,
   SettingOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, UserOutlined,
-  FileTextOutlined, CheckOutlined, DownOutlined,
+  FileTextOutlined, CheckOutlined, DownOutlined, MobileOutlined,
 } from '@ant-design/icons';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, ROLE_LABEL } from '../auth';
 import { api } from '../api/client';
-import { useIsMobile } from '../mobile/useIsMobile';
+import { useIsMobile, setViewMode } from '../mobile/useIsMobile';
 import MobileShell from '../mobile/MobileShell';
 import { confirmNavigation } from '../utils/navigationGuard';
 
@@ -203,10 +203,19 @@ function DesktopLayout() {
                     })),
                   ] : []),
                   { type: 'divider' as const },
+                  { key: 'mobile', icon: <MobileOutlined />, label: '移动端' },
+                  { type: 'divider' as const },
                   { key: 'logout', icon: <LogoutOutlined />, label: '退出登录', onClick: async () => { if (await confirmNavigation()) { logout(); navigate('/login'); } } },
                 ],
                 onClick: ({ key }) => {
                   if (key.startsWith('switch-')) switchRoleView(key.slice('switch-'.length));
+                  if (key === 'mobile') {
+                    confirmNavigation().then((ok) => {
+                      if (!ok) return;
+                      setViewMode('mobile');
+                      message.success('已切换到移动端');
+                    });
+                  }
                 },
               }}
             >

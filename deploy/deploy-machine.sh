@@ -6,7 +6,7 @@ set -u
 
 BRANCH="${1:-${DEPLOY_BRANCH:-main}}"
 SYSTEM_ID="injection-statistics-mes"
-HUB_BASE="${HUB_BASE:-http://8.136.125.31:3100}"
+HUB_BASE="${HUB_BASE:-http://118.178.175.240:3100}"
 
 # 凭据：优先环境变量，其次仓库根目录 .env（.env 已被 .gitignore 忽略）
 if [ -z "${HUB_CLIENT_SECRET:-}" ] && [ -f .env ]; then

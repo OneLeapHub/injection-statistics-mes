@@ -39,12 +39,13 @@ public class HubClient {
     private long cachedTokenExpireAt = 0L;
 
     public HubClient(ObjectMapper objectMapper, SettingService settingService,
-                     @Value("${app.hub.base-url:http://8.136.125.31:3100}") String baseUrl,
+                     @Value("${app.hub.base-url:http://118.178.175.240:3100}") String baseUrl,
                      @Value("${app.hub.client-id:injection-statistics-mes}") String clientId,
                      @Value("${app.hub.client-secret:}") String configuredSecret) {
         this.objectMapper = objectMapper;
         this.settingService = settingService;
-        this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+        String normalized = baseUrl == null ? "" : baseUrl.trim().replace("8.136.125.31", "118.178.175.240");
+        this.baseUrl = normalized.endsWith("/") ? normalized.substring(0, normalized.length() - 1) : normalized;
         this.clientId = clientId;
         this.configuredSecret = configuredSecret;
     }

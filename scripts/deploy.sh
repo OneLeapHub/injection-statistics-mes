@@ -45,7 +45,7 @@ env_get() {
 }
 
 SYSTEM_ID="injection-statistics-mes"
-HUB_BASE="$(env_get HUB_BASE http://8.136.125.31:3100)"
+HUB_BASE="$(env_get HUB_BASE http://118.178.175.240:3100)"
 HUB_CLIENT_ID="$(env_get HUB_CLIENT_ID "$SYSTEM_ID")"
 HUB_CLIENT_SECRET="$(env_get HUB_CLIENT_SECRET "")"
 DEPLOY_BRANCH="$(env_get DEPLOY_BRANCH main)"

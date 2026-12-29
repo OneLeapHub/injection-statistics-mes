@@ -271,7 +271,7 @@ export default function OrdersPage() {
     const cfg = await api.get<any>('/kingdee/config');
     setKdConfig(cfg);
     kdForm.setFieldsValue({
-      baseUrl: cfg?.baseUrl || 'http://8.136.125.31:3100',
+      baseUrl: cfg?.baseUrl || 'http://118.178.175.240:3100',
       tokenUrl: cfg?.tokenUrl || '/api/v1/integrations/token',
       workOrdersPath: cfg?.workOrdersPath || '/api/v1/integrations/kingdee/work-orders',
       clientId: cfg?.clientId || 'injection-statistics-mes',
@@ -633,7 +633,7 @@ export default function OrdersPage() {
         <Form form={kdForm} layout="vertical" requiredMark={false}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 14px' }}>
             <Form.Item name="baseUrl" label="集成平台地址" rules={[{ required: true, message: '请输入集成平台地址' }]}>
-              <Input placeholder="http://8.136.125.31:3100" />
+              <Input placeholder="http://118.178.175.240:3100" />
             </Form.Item>
             <Form.Item name="tokenUrl" label="令牌接口地址" rules={[{ required: true, message: '请输入令牌接口地址' }]}>
               <Input placeholder="/api/v1/integrations/token" />

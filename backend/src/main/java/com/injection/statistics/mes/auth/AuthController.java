@@ -30,7 +30,7 @@ public class AuthController {
     private final JwtService jwtService;
     private final HubIdentityService hubIdentityService;
 
-    @Value("${app.hub.base-url:http://8.136.125.31:3100}")
+    @Value("${app.hub.base-url:http://118.178.175.240:3100}")
     private String hubBaseUrl;
 
     @Value("${app.hub.client-id:injection-statistics-mes}")
@@ -76,7 +76,7 @@ public class AuthController {
 
     @GetMapping("/feishu/authorize-url")
     public ApiResponse<Map<String, Object>> feishuAuthorizeUrl() {
-        String base = hubBaseUrl == null ? "" : hubBaseUrl.trim();
+        String base = hubBaseUrl == null ? "" : hubBaseUrl.trim().replace("8.136.125.31", "118.178.175.240");
         if (base.endsWith("/")) base = base.substring(0, base.length() - 1);
         String clientId = hubClientId == null ? "" : hubClientId.trim();
         String nextPath = clientId.isBlank() ? "/" : "/apps/" + clientId;

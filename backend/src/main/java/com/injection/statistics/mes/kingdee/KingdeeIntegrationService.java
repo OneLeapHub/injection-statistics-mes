@@ -39,7 +39,7 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class KingdeeIntegrationService {
-    private static final String DEF_BASE_URL = "http://8.136.125.31:3100";
+    private static final String DEF_BASE_URL = "http://118.178.175.240:3100";
     private static final String DEF_TOKEN_URL = "/api/v1/integrations/token";
     private static final String DEF_WORK_ORDERS_PATH = "/api/v1/integrations/kingdee/work-orders";
     private static final String DEF_DISPATCH_HEAD_PATH = "/api/v1/integrations/hub-dispatch/dispatch-head";
@@ -59,7 +59,7 @@ public class KingdeeIntegrationService {
 
     public Map<String, Object> getConfig() {
         Map<String, Object> cfg = new LinkedHashMap<>();
-        String baseUrl = settingService.get("kingdeeBaseUrl", DEF_BASE_URL);
+        String baseUrl = normalizeHubUrl(settingService.get("kingdeeBaseUrl", DEF_BASE_URL));
         String tokenUrl = settingService.get("kingdeeTokenUrl", DEF_TOKEN_URL);
         String clientId = settingService.get("kingdeeClientId", "");
         String clientSecret = settingService.get("kingdeeClientSecret", "");
@@ -86,7 +86,7 @@ public class KingdeeIntegrationService {
 
     @Transactional
     public Map<String, Object> saveConfig(Map<String, Object> body) {
-        String baseUrl = trimToDefault(body.get("baseUrl"), DEF_BASE_URL);
+        String baseUrl = normalizeHubUrl(trimToDefault(body.get("baseUrl"), DEF_BASE_URL));
         String tokenUrl = trimToDefault(body.get("tokenUrl"), DEF_TOKEN_URL);
         String workOrdersPath = trimToDefault(body.get("workOrdersPath"), DEF_WORK_ORDERS_PATH);
         String authHeader = trimToDefault(body.get("authHeader"), DEF_AUTH_HEADER);
@@ -920,8 +920,14 @@ public class KingdeeIntegrationService {
         return null;
     }
 
+    private String normalizeHubUrl(String value) {
+        String v = value == null ? "" : value.trim();
+        if (v.isBlank()) v = DEF_BASE_URL;
+        return v.replace("8.136.125.31", "118.178.175.240");
+    }
+
     private String baseUrl() {
-        String base = settingService.get("kingdeeBaseUrl", DEF_BASE_URL).trim();
+        String base = normalizeHubUrl(settingService.get("kingdeeBaseUrl", DEF_BASE_URL));
         return base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
     }
 

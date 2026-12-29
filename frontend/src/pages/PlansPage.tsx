@@ -11,7 +11,7 @@ import { exportExcel, fmtDateTime, num } from '../utils/format';
 import { saveRevokedDraft } from '../utils/revokedDraft';
 import { fileToCompressedDataUrl } from '../utils/image';
 
-const REASONS = ['销售通知', '机台异常', '物料异常'];
+const REASONS = ['销售通知', '机台异常', '物料异常', '其他'];
 
 function BasisCell({ record }: { record: QtyChange }) {
   if (record.basisType === '群消息截图') {

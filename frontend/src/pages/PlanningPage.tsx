@@ -12,7 +12,7 @@ import { clearPlanDraft, readPlanDraft, savePlanDraft } from '../utils/savedDraf
 import { MACHINES } from '../utils/machines';
 import { fileToCompressedDataUrl } from '../utils/image';
 
-const REASONS = ['销售通知', '机台异常', '物料异常'];
+const REASONS = ['销售通知', '机台异常', '物料异常', '其他'];
 
 // 模具编号在排产工单表格/详情中高亮显示，方便现场快速识别
 const MOLD_HIGHLIGHT: React.CSSProperties = {

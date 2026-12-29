@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -291,6 +292,33 @@ public class EmployeeReportController {
         EmployeeInjectionReport row = mapper.selectById(id);
         if (row == null) throw new BusinessException(404, "注塑报工记录不存在");
         return ApiResponse.ok(row);
+    }
+
+    @PostMapping("/manage/batch-delete")
+    @PreAuthorize("hasAnyRole('MANAGER','ADMIN')")
+    @Transactional
+    public ApiResponse<Map<String, Object>> manageBatchDelete(@RequestBody(required = false) Map<String, Object> body) {
+        Object raw = body == null ? null : body.get("ids");
+        if (!(raw instanceof List<?> list) || list.isEmpty()) {
+            throw new BusinessException("请选择要删除的注塑报工记录");
+        }
+        Set<Long> ids = new LinkedHashSet<>();
+        for (Object o : list) {
+            if (o == null) continue;
+            if (o instanceof Number n) ids.add(n.longValue());
+            else {
+                try { ids.add(Long.parseLong(String.valueOf(o).trim())); } catch (Exception ignored) { }
+            }
+        }
+        if (ids.isEmpty()) throw new BusinessException("请选择要删除的注塑报工记录");
+        int deleted = 0;
+        for (Long id : ids) {
+            deleted += mapper.deleteById(id);
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("deletedCount", deleted);
+        result.put("message", "已删除 " + deleted + " 条注塑报工记录");
+        return ApiResponse.ok(result);
     }
 
     @DeleteMapping("/manage/{id}")

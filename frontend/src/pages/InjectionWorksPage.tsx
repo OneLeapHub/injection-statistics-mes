@@ -82,6 +82,8 @@ export default function InjectionWorksPage() {
   const [detail, setDetail] = useState<EmpWorkRow | null>(null);
   const [importing, setImporting] = useState(false);
   const [feishuImporting, setFeishuImporting] = useState(false);
+  const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+  const [batchDeleting, setBatchDeleting] = useState(false);
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const buildParams = (q: Query) => ({
@@ -98,6 +100,7 @@ export default function InjectionWorksPage() {
     try {
       const data = await api.get<EmpWorkRow[]>('/employee-reports/manage', { params: buildParams(q) });
       setRows(data || []);
+      setSelectedRowKeys([]);
     } finally {
       setLoading(false);
     }
@@ -134,6 +137,20 @@ export default function InjectionWorksPage() {
     await api.delete(`/employee-reports/manage/${row.id}`);
     message.success('注塑报工记录已删除');
     await load();
+  };
+
+  const batchRemove = async () => {
+    if (!selectedRowKeys.length) return;
+    setBatchDeleting(true);
+    try {
+      const res = await api.post<any>('/employee-reports/manage/batch-delete', { ids: selectedRowKeys });
+      message.success(res?.message || `已删除 ${selectedRowKeys.length} 条注塑报工记录`);
+      await load();
+    } catch (e: any) {
+      message.error(e?.message || '批量删除失败');
+    } finally {
+      setBatchDeleting(false);
+    }
   };
 
   const doImport = async (file: File) => {
@@ -274,6 +291,17 @@ export default function InjectionWorksPage() {
             </>
           )}
           <Button icon={<DownloadOutlined />} onClick={doExport}>导出 Excel</Button>
+          {canManage && (
+            <Popconfirm
+              title={`确认删除选中的 ${selectedRowKeys.length} 条注塑报工记录？`}
+              disabled={!selectedRowKeys.length}
+              onConfirm={batchRemove}
+            >
+              <Button danger icon={<DeleteOutlined />} disabled={!selectedRowKeys.length} loading={batchDeleting}>
+                批量删除{selectedRowKeys.length ? `（${selectedRowKeys.length}）` : ''}
+              </Button>
+            </Popconfirm>
+          )}
         </Space>
       </div>
 
@@ -290,7 +318,12 @@ export default function InjectionWorksPage() {
           size="small"
           loading={loading}
           dataSource={rows}
-          scroll={{ x: 1180 }}
+          rowSelection={canManage ? {
+            selectedRowKeys,
+            onChange: (keys) => setSelectedRowKeys(keys),
+            preserveSelectedRowKeys: true,
+          } : undefined}
+          scroll={{ x: 1240 }}
           pagination={{ pageSize: 12, size: 'small', showSizeChanger: false }}
           locale={{ emptyText: <Empty description="暂无注塑车间工作明细，员工在移动端提交报工后会显示在这里" /> }}
           columns={[

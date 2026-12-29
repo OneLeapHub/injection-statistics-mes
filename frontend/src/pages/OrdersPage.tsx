@@ -3,7 +3,7 @@ import {
   Button, Table, Tag, Space, Input, Select, Modal, Form, DatePicker, InputNumber,
   Popconfirm, message, Empty, Segmented, Tooltip, Descriptions,
 } from 'antd';
-import { PlusOutlined, SyncOutlined, ReloadOutlined, DownloadOutlined, PlayCircleOutlined, CheckCircleOutlined, ApiOutlined } from '@ant-design/icons';
+import { PlusOutlined, SyncOutlined, ReloadOutlined, DownloadOutlined, PlayCircleOutlined, CheckCircleOutlined, ApiOutlined, CopyOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
@@ -317,11 +317,32 @@ export default function OrdersPage() {
     }
   };
 
+  const copyOrderNo = async (value: string) => {
+    if (!value) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = value;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      message.success('工单号已复制');
+    } catch {
+      message.error('复制失败，请手动复制');
+    }
+  };
+
   const doExport = () => {
     if (!filteredRows.length) return message.info('暂无工单可导出');
     exportExcel(filteredRows.map((r) => ({
       工单号: r.orderNo, 派工单号: r.hubPgNo || '', 产品名称: r.name, 物料规格: r.model, 用料: r.feedMaterial || '', 需求数量: r.reqQty,
-      备注: r.systemRemark || '', 下达日期: r.orderDate, 实际开工日期: r.actualStartDate, 完工日期: r.finishDate, 状态: r.status, 客户: r.customer,
+      备注: r.systemRemark || '', 下达日期: r.orderDate, 实际开工日期: r.actualStartDate, 完工日期: r.finishDate, 状态: r.status,
     })), `工单列表-${dayjs().format('YYYYMMDD')}`, '工单');
   };
 
@@ -386,29 +407,43 @@ export default function OrdersPage() {
           dataSource={filteredRows}
           pagination={{ pageSize: 12, size: 'small', showSizeChanger: false }}
           locale={{ emptyText: <Empty description="暂无工单" /> }}
-          scroll={{ x: 2250 }}
+          scroll={{ x: 2120 }}
           columns={[
             {
-              title: '工单号', dataIndex: 'orderNo', width: 130, fixed: 'left', ellipsis: true,
+              title: '工单号', dataIndex: 'orderNo', width: 150, fixed: 'left', ellipsis: true,
               render: (v: string, r: WorkOrder) => (
-                <Button
-                  type="link"
-                  size="small"
-                  style={{ padding: 0, fontWeight: 600 }}
-                  title="点击查看工单详情"
-                  onClick={async () => {
-                    if (r.id) {
-                      try {
-                        const d = await api.get<WorkOrder>(`/work-orders/${r.id}`);
-                        setDetailRow(d || r);
-                        return;
-                      } catch { /* 回退用行数据 */ }
-                    }
-                    setDetailRow(r);
-                  }}
-                >
-                  {v}
-                </Button>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                  <Button
+                    type="link"
+                    size="small"
+                    style={{ padding: 0, fontWeight: 600 }}
+                    title="点击查看工单详情"
+                    onClick={async () => {
+                      if (r.id) {
+                        try {
+                          const d = await api.get<WorkOrder>(`/work-orders/${r.id}`);
+                          setDetailRow(d || r);
+                          return;
+                        } catch { /* 回退用行数据 */ }
+                      }
+                      setDetailRow(r);
+                    }}
+                  >
+                    {v}
+                  </Button>
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={<CopyOutlined />}
+                    style={{ padding: 0, height: 'auto' }}
+                    title="复制工单号"
+                    aria-label="复制工单号"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      copyOrderNo(v);
+                    }}
+                  />
+                </span>
               ),
             },
             {
@@ -423,7 +458,6 @@ export default function OrdersPage() {
             { title: '实际开工日期', dataIndex: 'actualStartDate', width: 124, sorter: (a, b) => compareDate(a.actualStartDate, b.actualStartDate), sortDirections: ['ascend', 'descend'], render: (v) => fmtDate(v) },
             { title: '完工日期', dataIndex: 'finishDate', width: 112, sorter: (a, b) => compareDate(a.finishDate, b.finishDate), sortDirections: ['ascend', 'descend'], render: (v) => fmtDate(v) },
             { title: '状态', dataIndex: 'status', width: 82, render: (v) => <Tag color={STATUS_COLOR[v] || 'default'}>{v}</Tag> },
-            { title: '客户', dataIndex: 'customer', width: 130, ellipsis: true },
             { title: '备注', dataIndex: 'systemRemark', width: 180, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.4 }}>{v || '—'}</span> },
             {
               title: '操作', width: 196, fixed: 'right', align: 'center',

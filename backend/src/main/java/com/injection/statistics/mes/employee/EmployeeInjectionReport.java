@@ -51,6 +51,8 @@ public class EmployeeInjectionReport {
     private String workOrderCode;
     private String status;
     private LocalDateTime submittedAt;
+    private String source;
+    private String sourceRecordId;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

@@ -32,6 +32,7 @@ public class EmployeeReportController {
     private final EmployeeInjectionReportMapper mapper;
     private final SysUserMapper userMapper;
     private final HubIdentityService hubIdentityService;
+    private final FeishuInjectionReportImportService feishuInjectionReportImportService;
 
     @GetMapping("/my")
     @PreAuthorize("hasAnyRole('EMPLOYEE','STAT','SUPERVISOR','ADMIN')")
@@ -252,6 +253,7 @@ public class EmployeeReportController {
             String status = str(m.get("status")).trim();
             if (!ALLOWED_STATUS.contains(status)) status = "已提交";
             entity.setStatus(status);
+            entity.setSource("EXCEL");
             entity.setSubmittedAt("已提交".equals(status) ? now : null);
             entity.setCreatedAt(now);
             entity.setUpdatedAt(now);
@@ -265,6 +267,15 @@ public class EmployeeReportController {
                 ? "导入完成：成功 " + imported + " 条，跳过无效行 " + skipped + " 条"
                 : "导入完成：成功 " + imported + " 条");
         return ApiResponse.ok(result);
+    }
+
+    /**
+     * 从飞书「注塑报工表」读取并导入注塑车间工作明细，同时生成考勤、回填生产报表。
+     */
+    @PostMapping("/manage/feishu-import")
+    @PreAuthorize("hasAnyRole('STAT','MANAGER','ADMIN')")
+    public ApiResponse<Map<String, Object>> manageFeishuImport(@RequestBody(required = false) Map<String, Object> body) {
+        return ApiResponse.ok(feishuInjectionReportImportService.importFromFeishu(body == null ? Map.of() : body));
     }
 
     @GetMapping("/manage/{id}")

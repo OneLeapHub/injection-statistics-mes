@@ -4,7 +4,7 @@ import {
   Select, Space, Table, Tag, message,
 } from 'antd';
 import {
-  DeleteOutlined, DownloadOutlined, EyeOutlined, ReloadOutlined, SearchOutlined, ImportOutlined,
+  DeleteOutlined, DownloadOutlined, EyeOutlined, ReloadOutlined, SearchOutlined, ImportOutlined, CloudDownloadOutlined,
 } from '@ant-design/icons';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
@@ -81,6 +81,7 @@ export default function InjectionWorksPage() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detail, setDetail] = useState<EmpWorkRow | null>(null);
   const [importing, setImporting] = useState(false);
+  const [feishuImporting, setFeishuImporting] = useState(false);
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const buildParams = (q: Query) => ({
@@ -154,6 +155,22 @@ export default function InjectionWorksPage() {
       message.error(e?.message || '导入失败');
     } finally {
       setImporting(false);
+    }
+  };
+
+  const doFeishuImport = async () => {
+    setFeishuImporting(true);
+    try {
+      const res = await api.post<any>('/employee-reports/manage/feishu-import', {});
+      message.success(res?.message || '飞书注塑报工表导入完成');
+      if (Array.isArray(res?.errors) && res.errors.length > 0) {
+        message.warning(`部分记录未导入：${res.errors[0]}`);
+      }
+      await load();
+    } catch (e: any) {
+      message.error(e?.message || '飞书报工导入失败');
+    } finally {
+      setFeishuImporting(false);
     }
   };
 
@@ -278,6 +295,7 @@ export default function InjectionWorksPage() {
                   if (file) doImport(file);
                 }}
               />
+              <Button icon={<CloudDownloadOutlined />} loading={feishuImporting} onClick={doFeishuImport}>导入飞书报工</Button>
               <Button icon={<ImportOutlined />} loading={importing} onClick={() => importInputRef.current?.click()}>导入 Excel</Button>
             </>
           )}

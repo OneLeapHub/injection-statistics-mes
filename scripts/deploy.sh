@@ -128,39 +128,49 @@ run_step() {
 
 echo "[deploy] env=$ENV_NAME branch=$BRANCH commit=${COMMIT_ARG:-<branch-head>} container=$APP_CONTAINER_NAME"
 
-# 固定 HTTP/1.1 + 浅拉取：规避部署机到 GitHub 的 HTTP/2 framing / TLS 中断，也避免协商数 GB 历史包
-fetch_branch_with_retry() {
-  local attempt=1 out rc
-  while [ "$attempt" -le 3 ]; do
-    out="$(timeout 300 git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 fetch --depth=1 origin "$BRANCH" 2>&1)"
-    rc=$?
-    if [ "$rc" -eq 0 ]; then
-      printf '%s\n' "$out"
-      return 0
-    fi
-    printf '[deploy] git fetch 第 %s 次失败：%s\n' "$attempt" "$(printf '%s' "$out" | tail -n 3)" >&2
+# 固定 HTTP/1.1 + 浅拉取：规避部署机到 GitHub 的 HTTP/2 framing / TLS 中断，也避免协商数 GB 历史包；
+# GitHub 直连超时或不通时，自动切换国内 GitHub 加速镜像重试
+fetch_ref_with_retry() {
+  local ref="$1" attempt=1 out rc url
+  local repo="https://github.com/OneLeapHub/injection-statistics-mes.git"
+  local sources=(
+    "$repo"
+    "https://ghproxy.net/$repo"
+    "https://gh-proxy.com/$repo"
+    "https://ghfast.top/$repo"
+  )
+  while [ "$attempt" -le 2 ]; do
+    for url in "${sources[@]}"; do
+      if [ "$attempt" -gt 1 ] && [ "$url" = "$repo" ]; then continue; fi
+      out="$(timeout 120 git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 fetch --depth=1 "$url" "$ref" 2>&1)"
+      rc=$?
+      if [ "$rc" -eq 0 ]; then
+        printf '%s\n' "$out"
+        return 0
+      fi
+      printf '[deploy] git fetch 第 %s 轮失败（%s）：%s\n' "$attempt" "$url" "$(printf '%s' "$out" | tail -n 2)" >&2
+    done
     attempt=$((attempt + 1))
-    [ "$attempt" -le 3 ] && sleep 3
+    [ "$attempt" -le 2 ] && sleep 3
   done
-  printf '%s\n' "$out"
-  return "$rc"
+  return 1
 }
 
 # 1. git fetch + reset --hard 到目标 commit（沙箱默认跟分支 HEAD；prod 传锁定 commit）
 if [ "$ENV_NAME" = "prod" ] && [ -z "$COMMIT_ARG" ]; then
   fail git "prod 部署必须传 --commit <sha> 锁定 commit"
 fi
-run_step git-fetch fetch_branch_with_retry
+run_step git-fetch fetch_ref_with_retry "$BRANCH"
 if [ -n "$COMMIT_ARG" ]; then
   if ! git cat-file -e "${COMMIT_ARG}^{commit}" 2>/dev/null; then
-    timeout 60 git -c http.version=HTTP/1.1 fetch --depth=1 origin "$COMMIT_ARG" >/dev/null 2>&1 || true
+    fetch_ref_with_retry "$COMMIT_ARG" >/dev/null 2>&1 || true
   fi
   if ! git cat-file -e "${COMMIT_ARG}^{commit}" 2>/dev/null; then
     fail git-reset "目标 commit 不存在：$COMMIT_ARG"
   fi
   run_step git-reset timeout 30 git reset --hard "$COMMIT_ARG"
 else
-  run_step git-reset timeout 30 git reset --hard "origin/$BRANCH"
+  run_step git-reset timeout 30 git reset --hard FETCH_HEAD
 fi
 COMMIT_FULL="$(git rev-parse HEAD 2>/dev/null || true)"
 [ -n "$COMMIT_FULL" ] || fail git "读不到当前 commit"

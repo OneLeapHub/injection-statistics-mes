@@ -31,6 +31,7 @@ public class EmployeeInjectionReport {
     private String shift;
     private BigDecimal machineHours;
     private String remark;
+    private String itemDesc;
     private String abnormality;
     private String materialCode;
     private String materialPhoto;

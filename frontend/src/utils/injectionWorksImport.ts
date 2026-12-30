@@ -39,6 +39,9 @@ const HEADER_MAP: Record<string, string> = {
   '模具型物料种类数量': 'moldMaterialTypes',
   '模具型堵孔几种产品': 'moldBlockedProducts',
   '备注': 'remark',
+  '事项说明': 'itemDesc',
+  '事项描述': 'itemDesc',
+  '工作事项': 'itemDesc',
   '是否使用机械臂': 'robotArm',
   '异常情况': 'abnormality',
   '异常时间起': 'abnormalStart',
@@ -63,6 +66,7 @@ const HEADER_MAP: Record<string, string> = {
   'operation_mode': 'operationMethod',
   'spec_name': 'specification',
   'status': 'status',
+  'item_desc': 'itemDesc',
 };
 
 // 单次最多解析 10000 行，避免带有大量空白格式行的 Excel 在浏览器里卡死
@@ -228,6 +232,7 @@ export async function parseInjectionWorksExcel(file: File): Promise<InjectionWor
       moldMaterialTypes: parseNum(obj.moldMaterialTypes),
       moldBlockedProducts: parseNum(obj.moldBlockedProducts),
       remark: String(obj.remark ?? '').trim(),
+      itemDesc: String(obj.itemDesc ?? '').trim(),
       robotArm: String(obj.robotArm ?? '').trim(),
       abnormality: String(obj.abnormality ?? '').trim(),
       abnormalStart: parseDateTime(obj.abnormalStart),

@@ -125,6 +125,7 @@ public class EmployeeReportController {
         entity.setShift(shift);
         entity.setMachineHours(hours);
         entity.setRemark(text(body.get("remark"), "").trim());
+        entity.setItemDesc(text(body.get("itemDesc"), "").trim());
         entity.setAbnormality(text(body.get("abnormality"), "").trim());
         entity.setMaterialCode(text(body.get("materialCode"), "").trim());
         entity.setProductionQty(productionQty);
@@ -190,7 +191,8 @@ public class EmployeeReportController {
                     .or().like(EmployeeInjectionReport::getMachine, kw)
                     .or().like(EmployeeInjectionReport::getMaterialCode, kw)
                     .or().like(EmployeeInjectionReport::getDefectDesc, kw)
-                    .or().like(EmployeeInjectionReport::getRemark, kw));
+                    .or().like(EmployeeInjectionReport::getRemark, kw)
+                    .or().like(EmployeeInjectionReport::getItemDesc, kw));
         }
         q.orderByDesc(EmployeeInjectionReport::getWorkDate).orderByDesc(EmployeeInjectionReport::getId);
         List<EmployeeInjectionReport> rows = mapper.selectList(q);
@@ -265,6 +267,7 @@ public class EmployeeReportController {
             String defectDesc = str(m.get("defectDesc")).trim();
             String shift = str(m.get("shift")).trim();
             String remark = str(m.get("remark")).trim();
+            String itemDesc = str(m.get("itemDesc")).trim();
             String abnormality = str(m.get("abnormality")).trim();
             String materialCode = str(m.get("materialCode")).trim();
             String productCodeStart = str(m.get("productCodeStart")).trim();
@@ -287,6 +290,7 @@ public class EmployeeReportController {
             checkLength(rowErrors, "次品描述", defectDesc, 255);
             checkLength(rowErrors, "班次", shift, 16);
             checkLength(rowErrors, "备注", remark, 500);
+            checkLength(rowErrors, "事项说明", itemDesc, 500);
             checkLength(rowErrors, "异常情况", abnormality, 64);
             checkLength(rowErrors, "物料编码", materialCode, 128);
             checkLength(rowErrors, "产品编码开始", productCodeStart, 128);
@@ -340,6 +344,7 @@ public class EmployeeReportController {
                 entity.setShift(shift);
                 entity.setMachineHours(safeDecimal(m.get("machineHours")));
                 entity.setRemark(remark);
+                entity.setItemDesc(itemDesc);
                 entity.setAbnormality(abnormality);
                 entity.setMaterialCode(materialCode);
                 entity.setProductCodeStart(productCodeStart);
@@ -518,6 +523,7 @@ public class EmployeeReportController {
         item.put("moldMaterialTypes", r.getMoldMaterialTypes());
         item.put("moldBlockedProducts", r.getMoldBlockedProducts());
         item.put("remark", r.getRemark());
+        item.put("itemDesc", r.getItemDesc());
         item.put("robotArm", r.getRobotArm());
         item.put("abnormality", r.getAbnormality());
         item.put("abnormalStart", r.getAbnormalStart());

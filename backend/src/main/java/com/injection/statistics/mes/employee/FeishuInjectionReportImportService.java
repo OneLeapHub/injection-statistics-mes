@@ -334,6 +334,7 @@ public class FeishuInjectionReportImportService {
         e.setShift(shift);
         e.setMachineHours(machineHours);
         e.setRemark(str(f.get("remark")).trim());
+        e.setItemDesc(str(f.get("itemDesc")).trim());
         e.setAbnormality(str(f.get("abnormality")).trim());
         e.setMaterialCode(str(f.get("materialCode")).trim());
         e.setProductCodeStart(str(f.get("productCodeStart")).trim());
@@ -375,6 +376,7 @@ public class FeishuInjectionReportImportService {
         to.setShift(from.getShift());
         to.setMachineHours(from.getMachineHours());
         to.setRemark(from.getRemark());
+        to.setItemDesc(from.getItemDesc());
         to.setAbnormality(from.getAbnormality());
         to.setMaterialCode(from.getMaterialCode());
         to.setProductCodeStart(from.getProductCodeStart());
@@ -763,6 +765,7 @@ public class FeishuInjectionReportImportService {
         m.put("defectDesc", List.of("次品描述", "不良描述", "不良原因", "次品原因", "次品说明"));
         m.put("shift", List.of("班次", "班别", "班制", "上班班次"));
         m.put("machineHours", List.of("总机时(h)", "总机时(H)", "总机时", "生产工时", "开机工时", "总工时", "机时", "工时"));
+        m.put("itemDesc", List.of("事项说明", "事项描述", "工作事项", "说明事项"));
         m.put("remark", List.of("备注", "说明", "其他说明"));
         m.put("abnormalStart", List.of("异常时间起", "异常开始时间", "异常起始时间", "异常开始"));
         m.put("abnormalEnd", List.of("异常时间止", "异常结束时间", "异常结束"));

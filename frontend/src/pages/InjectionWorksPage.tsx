@@ -40,6 +40,7 @@ interface EmpWorkRow {
   moldMaterialTypes?: number;
   moldBlockedProducts?: number;
   remark?: string;
+  itemDesc?: string;
   robotArm?: string;
   abnormality?: string;
   abnormalStart?: string;
@@ -280,6 +281,7 @@ export default function InjectionWorksPage() {
       '生产数量（合格）': r.qualifiedQty ?? 0,
       生产工时: r.machineHours ?? 0,
       备注: r.remark || '',
+      事项说明: r.itemDesc || '',
     })), `注塑车间工作明细-${dayjs().format('YYYYMMDD')}`, '注塑车间工作明细');
   };
 
@@ -402,7 +404,7 @@ export default function InjectionWorksPage() {
             onChange: (keys) => setSelectedRowKeys(keys),
             preserveSelectedRowKeys: true,
           } : undefined}
-          scroll={{ x: 1320 }}
+          scroll={{ x: 1540 }}
           pagination={{ pageSize: 12, size: 'small', showSizeChanger: false }}
           locale={{ emptyText: <Empty description="暂无注塑车间工作明细，员工在移动端提交报工后会显示在这里" /> }}
           columns={[
@@ -414,6 +416,7 @@ export default function InjectionWorksPage() {
             { title: '生产数量（合格）', dataIndex: 'qualifiedQty', width: 150, align: 'right', render: (v) => Number(v) || 0 },
             { title: '生产工时', dataIndex: 'machineHours', width: 120, align: 'right', sorter: (a, b) => Number(a.machineHours || 0) - Number(b.machineHours || 0), render: (v) => Number(v) || 0 },
             { title: '备注', dataIndex: 'remark', width: 200, render: (v) => v ? <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v}</span> : '—' },
+            { title: '事项说明', dataIndex: 'itemDesc', width: 220, render: (v) => v ? <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v}</span> : '—' },
             {
               title: '操作', width: 142, fixed: 'right',
               render: (_, r) => (
@@ -465,6 +468,7 @@ export default function InjectionWorksPage() {
             <Descriptions.Item label="模具型堵孔几种产品">{Number(detail.moldBlockedProducts) || 0}</Descriptions.Item>
             <Descriptions.Item label="是否使用机械臂">{detail.robotArm || '—'}</Descriptions.Item>
             <Descriptions.Item label="备注">{detail.remark || '—'}</Descriptions.Item>
+            <Descriptions.Item label="事项说明">{detail.itemDesc || '—'}</Descriptions.Item>
             <Descriptions.Item label="异常情况">{detail.abnormality || '无'}</Descriptions.Item>
             <Descriptions.Item label="异常时间起">{fmtDateTime(detail.abnormalStart)}</Descriptions.Item>
             <Descriptions.Item label="异常时间止">{fmtDateTime(detail.abnormalEnd)}</Descriptions.Item>

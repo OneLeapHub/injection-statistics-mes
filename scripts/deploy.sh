@@ -190,27 +190,35 @@ run_step check:hub timeout 30 npm run check:hub
 CONTRACT_VERSION="$(node -p "require('./contracts/package.json').contractVersion" 2>/dev/null || true)"
 [ -n "$CONTRACT_VERSION" ] || fail check:hub "读不到 contracts/package.json 的 contractVersion"
 
-# 3. 构建并启动（docker compose 一次完成镜像构建与服务启动；后端镜像直接打包仓库内已构建 jar，不在部署机做 Maven 构建）
-BASE_IMAGE="eclipse-temurin:21-jre"
-ensure_base_image() {
-  if docker image inspect "$BASE_IMAGE" >/dev/null 2>&1; then
-    echo "[deploy] 基础镜像已存在：$BASE_IMAGE"
+# 3. 构建并启动（docker compose 一次完成镜像构建与服务启动；后端镜像由 backend/Dockerfile 多阶段打包 jar；前端静态包已随仓库提交）
+ensure_one_image() {
+  local img="$1"; shift
+  if docker image inspect "$img" >/dev/null 2>&1; then
+    echo "[deploy] 基础镜像已存在：$img"
     return 0
   fi
-  echo "[deploy] 本机缺少基础镜像，先拉取：$BASE_IMAGE"
-  if docker pull "$BASE_IMAGE"; then return 0; fi
+  echo "[deploy] 本机缺少基础镜像，先拉取：$img"
+  if docker pull "$img"; then return 0; fi
   local alt
-  for alt in \
-    "docker.1panel.live/library/eclipse-temurin:21-jre" \
-    "docker.m.daocloud.io/library/eclipse-temurin:21-jre" \
-    "docker.1ms.run/library/eclipse-temurin:21-jre" \
-    "swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/library/eclipse-temurin:21-jre"; do
+  for alt in "$@"; do
     echo "[deploy] 主源拉取失败，尝试备用镜像源：$alt"
     if docker pull "$alt"; then
-      docker tag "$alt" "$BASE_IMAGE" && return 0
+      docker tag "$alt" "$img" && return 0
     fi
   done
   return 1
+}
+ensure_base_images() {
+  ensure_one_image "eclipse-temurin:21-jre" \
+    "docker.1panel.live/library/eclipse-temurin:21-jre" \
+    "docker.m.daocloud.io/library/eclipse-temurin:21-jre" \
+    "docker.1ms.run/library/eclipse-temurin:21-jre" \
+    "swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/library/eclipse-temurin:21-jre" || return 1
+  ensure_one_image "maven:3.9-eclipse-temurin-21" \
+    "docker.1panel.live/library/maven:3.9-eclipse-temurin-21" \
+    "docker.m.daocloud.io/library/maven:3.9-eclipse-temurin-21" \
+    "docker.1ms.run/library/maven:3.9-eclipse-temurin-21" \
+    "swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/library/maven:3.9-eclipse-temurin-21" || return 1
 }
 build_and_up() {
   local attempt
@@ -222,7 +230,7 @@ build_and_up() {
   done
   return 1
 }
-run_step docker-image ensure_base_image
+run_step docker-image ensure_base_images
 run_step up timeout 780 build_and_up
 docker compose ps 2>&1 | tail -n 20 || true
 

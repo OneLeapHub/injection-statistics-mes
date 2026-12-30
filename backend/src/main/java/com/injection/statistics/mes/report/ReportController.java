@@ -4,9 +4,12 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.injection.statistics.mes.common.ApiResponse;
 import com.injection.statistics.mes.common.BusinessException;
 import com.injection.statistics.mes.employee.EmployeeReportSyncService;
+import com.injection.statistics.mes.order.WorkOrder;
+import com.injection.statistics.mes.order.WorkOrderMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -14,8 +17,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @RestController
@@ -26,6 +31,7 @@ public class ReportController {
     private final ObjectMapper objectMapper;
     private final ReportBuilderService reportBuilderService;
     private final EmployeeReportSyncService employeeReportSyncService;
+    private final WorkOrderMapper workOrderMapper;
 
     @Value("${app.business-date:2026-12-22}")
     private String businessDate;
@@ -202,12 +208,70 @@ public class ReportController {
         view.put("publishedBy", r.getPublishedBy());
         view.put("updatedAt", r.getUpdatedAt());
         try {
-            view.put("rows", objectMapper.readTree(r.getReportRows()));
+            JsonNode rows = objectMapper.readTree(r.getReportRows());
+            // 报表行没有下单/派工单时，默认带出同产品同用料的派工单计划数量
+            if (rows != null && rows.isArray()) {
+                fillPlanOrdersFromWorkOrders((ArrayNode) rows);
+            }
+            view.put("rows", rows);
         } catch (Exception e) {
             view.put("rows", List.of());
         }
         view.put("dirty", "草稿".equals(r.getStatus()));
         return view;
+    }
+
+    private void fillPlanOrdersFromWorkOrders(ArrayNode rows) {
+        List<WorkOrder> orders = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
+                .ne(WorkOrder::getStatus, "已完工")
+                .orderByAsc(WorkOrder::getOrderDate).orderByAsc(WorkOrder::getId));
+        if (orders == null || orders.isEmpty()) return;
+        for (JsonNode node : rows) {
+            if (!(node instanceof ObjectNode)) continue;
+            ObjectNode row = (ObjectNode) node;
+            JsonNode existing = row.get("orders");
+            if (existing != null && existing.isArray() && existing.size() > 0) continue;
+            String product = safe(row.path("product").asText(""));
+            String material = safe(row.path("material").asText(""));
+            if (product.isEmpty()) continue;
+            ArrayNode list = objectMapper.createArrayNode();
+            Set<String> dates = new LinkedHashSet<>();
+            BigDecimal total = BigDecimal.ZERO;
+            for (WorkOrder wo : orders) {
+                if (!safe(wo.getName()).equals(product)) continue;
+                boolean matMatch = material.equals(safe(wo.getMaterial())) || material.equals(safe(wo.getFeedMaterial()));
+                if (!matMatch) continue;
+                BigDecimal qty = wo.getReqQty() == null ? BigDecimal.ZERO : wo.getReqQty();
+                if (qty.compareTo(BigDecimal.ZERO) <= 0) continue;
+                LocalDate od = wo.getOrderDate();
+                String mmdd = od == null ? "" : od.format(DateTimeFormatter.ofPattern("MM/dd"));
+                String sortDate = od == null ? "9999-12-31" : od.toString();
+                ObjectNode o = objectMapper.createObjectNode();
+                String woNo = safe(wo.getOrderNo());
+                String pgNo = safe(wo.getHubPgNo());
+                o.put("key", (od == null ? "" : od.toString()) + "|" + woNo + "|" + product + "|" + material + "|" + pgNo);
+                o.put("date", mmdd);
+                o.put("sortDate", sortDate);
+                o.put("qty", qty.doubleValue());
+                o.put("remain", qty.doubleValue());
+                o.put("woNo", woNo);
+                o.put("hubPgNo", pgNo);
+                o.put("name", product);
+                o.put("material", material);
+                list.add(o);
+                if (!mmdd.isEmpty()) dates.add(mmdd);
+                total = total.add(qty);
+            }
+            if (list.size() > 0) {
+                row.set("orders", list);
+                row.put("orderQty", total.doubleValue());
+                row.put("orderDate", String.join("、", dates));
+            }
+        }
+    }
+
+    private String safe(String s) {
+        return s == null ? "" : s.trim();
     }
 
     private LocalDate parseDate(String date) {

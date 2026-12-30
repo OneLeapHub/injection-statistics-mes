@@ -124,7 +124,8 @@ export default function ReportsPage() {
   const mergedRows: MergedRow[] = useMemo(() => rows.map((r) => {
     const key = `${r.product}|${r.material || ''}`;
     const group = groupMap.get(key);
-    const planQty = group ? group.planQty : num(r.orderQty);
+    const groupPlanQty = group ? group.planQty : 0;
+    const planQty = groupPlanQty > 0 ? groupPlanQty : num(r.orderQty);
     const changeQty = group ? group.changeQty : 0;
     const effectiveQty = planQty + changeQty;
     const productCumQty = r.productCumQty != null ? num(r.productCumQty) : (productCumMap.get(key) || 0);
@@ -146,6 +147,7 @@ export default function ReportsPage() {
     for (const r of rows) {
       const key = `${r.product}|${r.material || ''}`;
       if (!unique.has(key)) unique.set(key, groupMap.get(key) || { planQty: num(r.orderQty), changeQty: 0, effectiveQty: num(r.orderQty), changeCount: 0 });
+      else if (num(unique.get(key)!.planQty) <= 0 && num(r.orderQty) > 0) unique.set(key, { planQty: num(r.orderQty), changeQty: 0, effectiveQty: num(r.orderQty), changeCount: 0 });
     }
     const planSum = Array.from(unique.values()).reduce((s, g) => s + g.planQty, 0);
     const changeSum = Array.from(unique.values()).reduce((s, g) => s + g.changeQty, 0);

@@ -104,7 +104,7 @@ export default function MobileReports() {
     }
     return rows.map((r) => {
       const g = groups.get(`${r.product}|${r.material || ''}`);
-      const planQty = g ? g.planQty : num(r.orderQty);
+      const planQty = g && g.planQty > 0 ? g.planQty : num(r.orderQty);
       const changeQty = g?.changeQty || 0;
       const effectiveQty = planQty + changeQty;
       const productCumQty = cumMap.get(`${r.product}|${r.material || ''}`) || 0;

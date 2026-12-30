@@ -176,6 +176,9 @@ export interface WorkLogOrder {
   hubPgNo?: string;
   woNo?: string;
   productName?: string;
+  /** 计划数量（默认取派工单需求数量，可在报工记录中改量） */
+  planQty?: number;
+  reqQty?: number;
 }
 
 export interface WorkLogRow {
@@ -200,6 +203,7 @@ export interface WorkOrderOption {
   model?: string;
   orderDate?: string;
   status?: string;
+  reqQty?: number;
 }
 
 export interface ArchiveItem {

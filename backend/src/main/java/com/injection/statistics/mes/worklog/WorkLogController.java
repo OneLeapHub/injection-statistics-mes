@@ -7,7 +7,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.injection.statistics.mes.employee.EmployeeReportSyncService;
 import com.injection.statistics.mes.order.WorkOrder;
 import com.injection.statistics.mes.order.WorkOrderMapper;
+import com.injection.statistics.mes.plan.PlanItem;
+import com.injection.statistics.mes.plan.PlanItemMapper;
+import com.injection.statistics.mes.plan.PlanQtyChange;
+import com.injection.statistics.mes.plan.PlanQtyChangeMapper;
 import com.injection.statistics.mes.plan.PlanWorkOrderSyncService;
+import com.injection.statistics.mes.plan.ProductionPlan;
+import com.injection.statistics.mes.plan.ProductionPlanMapper;
 import com.injection.statistics.mes.report.ProductionReport;
 import com.injection.statistics.mes.report.ProductionReportMapper;
 import com.injection.statistics.mes.report.ReportBuilderService;
@@ -17,9 +23,11 @@ import com.injection.statistics.mes.sync.SyncLog;
 import com.injection.statistics.mes.sync.SyncLogMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -39,6 +47,9 @@ public class WorkLogController {
     private final PlanWorkOrderSyncService planWorkOrderSyncService;
     private final ProductionReportMapper reportMapper;
     private final EmployeeReportSyncService employeeReportSyncService;
+    private final PlanQtyChangeMapper planQtyChangeMapper;
+    private final ProductionPlanMapper productionPlanMapper;
+    private final PlanItemMapper planItemMapper;
     private final ObjectMapper objectMapper;
 
     @GetMapping
@@ -68,6 +79,7 @@ public class WorkLogController {
             item.put("model", wo.getModel() == null ? "" : wo.getModel());
             item.put("orderDate", wo.getOrderDate() == null ? "" : wo.getOrderDate().toString());
             item.put("status", wo.getStatus() == null ? "" : wo.getStatus());
+            item.put("reqQty", wo.getReqQty() == null ? 0 : wo.getReqQty());
             result.add(item);
         }
         return ApiResponse.ok(result);
@@ -118,6 +130,9 @@ public class WorkLogController {
                     if (woNo.isEmpty()) woNo = safe(wo.getOrderNo());
                     if (pg.isEmpty()) pg = safe(wo.getHubPgNo());
                     if (str(o.get("productName")).isBlank()) o.put("productName", safe(wo.getName()));
+                    double reqQty = wo.getReqQty() == null ? 0d : wo.getReqQty().doubleValue();
+                    o.put("reqQty", reqQty);
+                    if (!o.containsKey("planQty") || o.get("planQty") == null) o.put("planQty", reqQty);
                 }
                 o.put("woNo", woNo);
                 o.put("hubPgNo", pg);
@@ -148,6 +163,11 @@ public class WorkLogController {
                         one.put("woNo", str(m.get("woNo") == null ? m.get("orderNo") : m.get("woNo")));
                         one.put("hubPgNo", str(m.get("hubPgNo")));
                         one.put("productName", str(m.get("productName") == null ? m.get("name") : m.get("productName")));
+                        Object pq = m.get("planQty");
+                        if (pq instanceof Number n) one.put("planQty", n.doubleValue());
+                        else if (pq != null && !String.valueOf(pq).isBlank()) {
+                            try { one.put("planQty", new BigDecimal(String.valueOf(pq)).doubleValue()); } catch (Exception ignored) { }
+                        }
                         result.add(one);
                     }
                 }
@@ -180,6 +200,11 @@ public class WorkLogController {
                 one.put("woNo", woNo);
                 one.put("hubPgNo", pg);
                 one.put("productName", product);
+                Object pq = m.get("planQty");
+                if (pq instanceof Number n) one.put("planQty", n.doubleValue());
+                else if (pq != null && !String.valueOf(pq).isBlank()) {
+                    try { one.put("planQty", new BigDecimal(String.valueOf(pq)).doubleValue()); } catch (Exception ignored) { }
+                }
                 result.add(one);
             }
         }
@@ -278,6 +303,7 @@ public class WorkLogController {
                 startedOrders.add(wo.getOrderNo());
             }
         }
+        applyQtyChanges(d, saved, body.get("qtyChanges"));
         // 报工记录保存后按当天日期（机台号+派工单号）生成/更新当日生产报表
         if (workLogReportSyncService.syncDate(d) == null) reportBuilderService.generateDraft(d);
         settingService.put("worklogsSavedAt", LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")), "报工记录保存时间");
@@ -285,6 +311,115 @@ public class WorkLogController {
         result.put("rows", saved);
         result.put("startedOrders", startedOrders);
         return ApiResponse.ok(result);
+    }
+
+    /**
+     * 报工记录里的「改量」：更新该派工单在报工记录中的计划数量，写入变更留痕；
+     * 若当日已发布生产计划中存在对应明细，同步更新计划数量，使生产报表/生产计划口径一致。
+     */
+    private void applyQtyChanges(LocalDate date, List<WorkLog> savedRows, Object qtyChangesObj) {
+        if (!(qtyChangesObj instanceof List<?> changes) || changes.isEmpty()) return;
+        ProductionPlan plan = productionPlanMapper.selectOne(Wrappers.<ProductionPlan>lambdaQuery()
+                .eq(ProductionPlan::getPlanDate, date).last("LIMIT 1"));
+        List<PlanItem> planItems = plan == null ? List.of() : planItemMapper.selectList(
+                Wrappers.<PlanItem>lambdaQuery().eq(PlanItem::getPlanId, plan.getId()).orderByAsc(PlanItem::getSortOrder));
+        String username = currentUsername();
+        LocalDateTime now = LocalDateTime.now();
+        for (Object obj : changes) {
+            if (!(obj instanceof Map<?, ?> c)) continue;
+            String rowId = text(c.get("rowId"), "").trim();
+            String woNo = text(c.get("woNo"), "").trim();
+            String hubPgNo = text(c.get("hubPgNo"), "").trim();
+            String productName = text(c.get("productName"), "").trim();
+            String machine = text(c.get("machine"), "").trim();
+            Object deltaObj = c.get("deltaQty") != null ? c.get("deltaQty") : c.get("delta");
+            if (deltaObj == null) continue;
+            BigDecimal delta;
+            BigDecimal before;
+            try {
+                delta = new BigDecimal(String.valueOf(deltaObj));
+                before = new BigDecimal(String.valueOf(c.get("beforeQty") == null ? "0" : c.get("beforeQty")));
+            } catch (Exception e) { continue; }
+            if (delta.compareTo(BigDecimal.ZERO) == 0) continue;
+            BigDecimal after = before.add(delta);
+            if (after.compareTo(BigDecimal.ZERO) < 0) throw new BusinessException("变更后的数量不能小于 0");
+            String basisType = text(c.get("basisType"), "").trim();
+            String basisText = text(c.get("basisText"), "").trim();
+            String basisImg = text(c.get("basisImg"), "").trim();
+            if ("通知人".equals(basisType)) {
+                if (basisText.isBlank()) throw new BusinessException("请填写变更依据通知人");
+                basisImg = null;
+            } else if ("群消息截图".equals(basisType)) {
+                if (basisImg.isBlank()) throw new BusinessException("请上传群消息截图");
+                basisText = null;
+            }
+            // 更新报工记录订单行里的计划数量
+            for (WorkLog wl : savedRows) {
+                if (!String.valueOf(wl.getRowKey()).equals(rowId)) continue;
+                List<Map<String, Object>> orders = readOrders(wl.getExtraOrders());
+                boolean touched = false;
+                for (Map<String, Object> o : orders) {
+                    String oWo = str(o.get("woNo")).trim();
+                    String oPg = str(o.get("hubPgNo")).trim();
+                    boolean match = (!hubPgNo.isEmpty() || !woNo.isEmpty())
+                            ? (hubPgNo.equals(oPg) || woNo.equals(oWo))
+                            : true;
+                    if (match) {
+                        o.put("planQty", after.doubleValue());
+                        touched = true;
+                        break;
+                    }
+                }
+                if (touched) {
+                    wl.setExtraOrders(writeOrders(orders));
+                    mapper.updateById(wl);
+                }
+            }
+            // 同步更新已发布生产计划对应行
+            PlanItem matchedItem = null;
+            for (PlanItem it : planItems) {
+                boolean sameWo = !woNo.isEmpty() && woNo.equals(text(it.getWoNo(), "").trim());
+                boolean samePg = !hubPgNo.isEmpty() && hubPgNo.equals(text(it.getHubPgNo(), "").trim());
+                boolean sameProduct = !productName.isEmpty() && productName.equals(text(it.getName(), "").trim());
+                boolean sameMachine = machine.isEmpty() || machine.equals(text(it.getMachine(), "").trim());
+                if ((sameWo || samePg) && sameMachine) { matchedItem = it; break; }
+                if (sameProduct && sameMachine && (woNo.isEmpty() && hubPgNo.isEmpty())) { matchedItem = it; break; }
+            }
+            String changeRowId;
+            if (matchedItem != null) {
+                matchedItem.setQty(after);
+                planItemMapper.updateById(matchedItem);
+                changeRowId = matchedItem.getRowId();
+            } else {
+                changeRowId = rowId + "|" + (!hubPgNo.isEmpty() ? hubPgNo : !woNo.isEmpty() ? woNo : productName);
+            }
+            PlanQtyChange change = new PlanQtyChange();
+            change.setPlanDate(date);
+            change.setRowId(changeRowId);
+            change.setWoNo(woNo);
+            change.setProductName(productName);
+            change.setMachine(machine);
+            change.setBeforeQty(before);
+            change.setDeltaQty(delta);
+            change.setAfterQty(after);
+            change.setReason(text(c.get("reason"), ""));
+            change.setRemark(text(c.get("remark"), ""));
+            change.setBasisType(basisType);
+            change.setBasisText(basisText);
+            change.setBasisImg(basisImg);
+            change.setChangedBy(username);
+            change.setChangedAt(now);
+            planQtyChangeMapper.insert(change);
+        }
+    }
+
+    private String currentUsername() {
+        try {
+            return SecurityContextHolder.getContext().getAuthentication() == null ? "system"
+                    : SecurityContextHolder.getContext().getAuthentication().getName();
+        } catch (Exception e) {
+            return "system";
+        }
     }
 
     @PostMapping("/sync")

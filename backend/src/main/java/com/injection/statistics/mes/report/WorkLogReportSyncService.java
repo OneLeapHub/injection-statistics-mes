@@ -97,6 +97,7 @@ public class WorkLogReportSyncService {
                 Group g = groups.computeIfAbsent(key, k -> new Group(machine, product, material));
                 String oKey = orderKey(wo);
                 g.orders.putIfAbsent(oKey, wo);
+                if (ref.planQty != null && ref.planQty >= 0) g.planQtyByOrder.put(oKey, ref.planQty);
                 groupByOrderKey.putIfAbsent(oKey, g);
                 if (!safe(log.getState()).isBlank()) g.state = log.getState().trim();
                 if (!safe(log.getOperator()).isBlank()) g.operators.add(log.getOperator().trim());
@@ -213,10 +214,14 @@ public class WorkLogReportSyncService {
                     ? (ArrayNode) row.get("orders") : objectMapper.createArrayNode();
             Set<String> seenKeys = new LinkedHashSet<>();
             for (JsonNode o : orders) seenKeys.add(orderKeyFromJson(o));
-            for (WorkOrder wo : g.orders.values()) {
-                double qty = wo.getReqQty() == null ? 0d : wo.getReqQty().doubleValue();
-                if (qty <= 0) continue;
-                String ok = orderKey(wo);
+            for (Map.Entry<String, WorkOrder> oe : g.orders.entrySet()) {
+                WorkOrder wo = oe.getValue();
+                String ok = oe.getKey();
+                Double overrideQty = g.planQtyByOrder.get(ok);
+                double qty = overrideQty != null ? overrideQty
+                        : (wo.getReqQty() == null ? 0d : wo.getReqQty().doubleValue());
+                if (overrideQty == null && qty <= 0) continue;
+                if (qty < 0) continue;
                 if (!seenKeys.add(ok)) continue;
                 LocalDate od = wo.getOrderDate();
                 String woNo = safe(wo.getOrderNo());
@@ -308,7 +313,10 @@ public class WorkLogReportSyncService {
                         String pg = safe(n.path("hubPgNo").asText("")).trim();
                         if (wo.isEmpty() && pg.isEmpty()) continue;
                         String key = pg + "|" + wo;
-                        if (seen.add(key)) refs.add(new OrderRef(wo, pg));
+                        Double planQty = null;
+                        JsonNode pq = n.get("planQty");
+                        if (pq != null && pq.isNumber()) planQty = pq.asDouble();
+                        if (seen.add(key)) refs.add(new OrderRef(wo, pg, planQty));
                     }
                 }
             } catch (Exception ignored) { }
@@ -380,9 +388,14 @@ public class WorkLogReportSyncService {
     private static class OrderRef {
         final String woNo;
         final String pg;
+        final Double planQty;
         OrderRef(String woNo, String pg) {
+            this(woNo, pg, null);
+        }
+        OrderRef(String woNo, String pg, Double planQty) {
             this.woNo = woNo == null ? "" : woNo;
             this.pg = pg == null ? "" : pg;
+            this.planQty = planQty;
         }
     }
 
@@ -394,6 +407,7 @@ public class WorkLogReportSyncService {
         String state = "";
         final Set<String> operators = new LinkedHashSet<>();
         final Map<String, WorkOrder> orders = new LinkedHashMap<>();
+        final Map<String, Double> planQtyByOrder = new HashMap<>();
         Group(String machine, String product, String material) {
             this.machine = machine;
             this.product = product;

@@ -1,7 +1,7 @@
 import { beijingToday } from '../beijingDate';
 import React, { useEffect, useMemo, useState } from 'react';
 import { DatePicker, Button, Table, Tag, Space, InputNumber, message, Drawer, Popconfirm, Empty, Spin, Tooltip } from 'antd';
-import { ReloadOutlined, SaveOutlined, SendOutlined, HistoryOutlined, DownloadOutlined, DiffOutlined } from '@ant-design/icons';
+import { ReloadOutlined, SaveOutlined, SendOutlined, HistoryOutlined, DownloadOutlined, DiffOutlined, DeleteOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { api } from '../api/client';
 import { useAuth } from '../auth';
@@ -174,6 +174,13 @@ export default function ReportsPage() {
     setDirty(true);
   };
 
+  const removeRow = (idx: number) => {
+    if (!rows[idx]) return;
+    setRows((prev) => prev.filter((_, i) => i !== idx));
+    setDirty(true);
+    message.info('已移除该行，请点击“保存草稿”或“发布报表”保存修改');
+  };
+
   const saveDraft = async () => {
     setSaving(true);
     try {
@@ -320,6 +327,24 @@ export default function ReportsPage() {
     },
     { title: '班次', dataIndex: 'shift', width: 58 },
     ...dayColumns,
+    ...(canEdit ? [{
+      title: '操作',
+      key: 'actions',
+      width: 82,
+      fixed: 'right' as const,
+      align: 'center' as const,
+      render: (_: any, __: MergedRow, idx: number) => (
+        <Popconfirm
+          title="确认删除该行？"
+          description="仅从本生产报表中移除，不影响生产计划、报工记录和工单；删除后需点击“保存草稿”或“发布报表”才会生效"
+          okText="确认删除"
+          cancelText="取消"
+          onConfirm={() => removeRow(idx)}
+        >
+          <Button type="link" danger size="small" icon={<DeleteOutlined />} style={{ padding: 0 }}>删除</Button>
+        </Popconfirm>
+      ),
+    }] : []),
   ];
 
   return (
@@ -349,11 +374,11 @@ export default function ReportsPage() {
           <Button icon={<HistoryOutlined />} onClick={openHistory}>历史版本</Button>
           <Button icon={<DownloadOutlined />} onClick={doExport}>导出 Excel</Button>
           {canEdit && (
-            <Button icon={<SaveOutlined />} onClick={saveDraft} loading={saving} disabled={!rows.length}>保存草稿</Button>
+            <Button icon={<SaveOutlined />} onClick={saveDraft} loading={saving} disabled={!rows.length && !dirty}>保存草稿</Button>
           )}
           {canEdit && (
             <Popconfirm title="确认发布该日生产报表？" description="发布后将更新报表版本并归档旧版本" onConfirm={publish}>
-              <Button type="primary" icon={<SendOutlined />} loading={publishing} disabled={!rows.length}>发布报表</Button>
+              <Button type="primary" icon={<SendOutlined />} loading={publishing} disabled={!rows.length && !dirty}>发布报表</Button>
             </Popconfirm>
           )}
         </Space>
@@ -402,7 +427,7 @@ export default function ReportsPage() {
             pagination={false}
             dataSource={mergedRows}
             locale={{ emptyText: <Empty description="暂无报表数据" /> }}
-            scroll={{ x: 3280, y: 'calc(100vh - 380px)' }}
+            scroll={{ x: 3360, y: 'calc(100vh - 380px)' }}
             columns={columns}
           />
         </Spin>

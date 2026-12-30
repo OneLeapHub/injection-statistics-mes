@@ -6,7 +6,7 @@ import {
 import {
   SearchOutlined, ReloadOutlined, RightOutlined, LeftOutlined, UndoOutlined,
   CheckOutlined, CloseOutlined, DeleteOutlined, InfoCircleOutlined, CalendarOutlined,
-  SaveOutlined, WarningOutlined, UploadOutlined, DownloadOutlined, FileExcelOutlined,
+  SaveOutlined, WarningOutlined, UploadOutlined, DownloadOutlined, FileExcelOutlined, SyncOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import * as XLSX from 'xlsx';
@@ -99,6 +99,7 @@ export default function AttendancePage() {
   const [anomalyOpen, setAnomalyOpen] = useState(false);
   const [anomalies, setAnomalies] = useState<any[]>([]);
   const [anomalyLoading, setAnomalyLoading] = useState(false);
+  const [syncLoading, setSyncLoading] = useState(false);
 
   const clickTimer = useRef<number | null>(null);
   const leaveResolveRef = useRef<((ok: boolean) => void) | null>(null);
@@ -163,6 +164,28 @@ export default function AttendancePage() {
       message.error('考勤数据加载失败');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const syncFromReports = async () => {
+    if (!canEdit || syncLoading) return;
+    setSyncLoading(true);
+    try {
+      const res = await api.post<any>('/attendance/sync-reports', { month });
+      await load(month);
+      const attRes = res?.sync?.attendance;
+      const repRes = res?.sync?.report;
+      const extra: string[] = [];
+      if (attRes) extra.push(`考勤 ${attRes.total} 人次`);
+      if (repRes) extra.push(`报表 ${repRes.rows} 行`);
+      message.success(`${res?.message || '同步完成'}${extra.length ? `：${extra.join('，')}` : ''}`, 5);
+      if (attRes && Number(attRes.unmatched) > 0) {
+        message.warning(`以下操作人未匹配人员档案：${(attRes.unmatchedNames || []).join('、')}`, 6);
+      }
+    } catch (e: any) {
+      message.error(e?.message || '同步报工失败');
+    } finally {
+      setSyncLoading(false);
     }
   };
 
@@ -976,6 +999,9 @@ export default function AttendancePage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          <Button icon={<SyncOutlined />} loading={syncLoading} disabled={!canEdit || syncLoading} onClick={syncFromReports} title="按本月已提交的注塑报工重算考勤和生产报表">
+            同步报工
+          </Button>
           <Button className="attp-save-all" type="primary" icon={<SaveOutlined />} loading={savingAll} disabled={!canEdit || !dirtyCount || savingAll} onClick={saveAll}>
             {dirtyCount ? `保存考勤（${dirtyCount}）` : '保存考勤'}
           </Button>

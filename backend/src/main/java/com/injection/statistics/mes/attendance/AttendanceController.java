@@ -7,6 +7,9 @@ import com.injection.statistics.mes.archive.ArchiveRecord;
 import com.injection.statistics.mes.archive.ArchiveRecordMapper;
 import com.injection.statistics.mes.common.ApiResponse;
 import com.injection.statistics.mes.common.BusinessException;
+import com.injection.statistics.mes.employee.EmployeeInjectionReport;
+import com.injection.statistics.mes.employee.EmployeeInjectionReportMapper;
+import com.injection.statistics.mes.employee.EmployeeReportSyncService;
 import com.injection.statistics.mes.system.SettingService;
 import com.injection.statistics.mes.sync.SyncLog;
 import com.injection.statistics.mes.sync.SyncLogMapper;
@@ -19,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 
@@ -33,6 +37,8 @@ public class AttendanceController {
     private final SettingService settingService;
     private final ObjectMapper objectMapper;
     private final ArchiveRecordMapper archiveRecordMapper;
+    private final EmployeeInjectionReportMapper employeeReportMapper;
+    private final EmployeeReportSyncService employeeReportSyncService;
     private static final Set<String> ALLOWED_STATUS = Set.of("present", "rest", "away", "official", "personal", "sick", "late", "early", "off", "absent", "empty");
 
     @Value("${app.attendance-month:2026-12}")
@@ -91,6 +97,42 @@ public class AttendanceController {
         result.put("importLastSync", settingService.get("attendanceImportLastSync", ""));
         result.put("importLastMessage", settingService.get("attendanceImportLastMessage", ""));
         result.put("importFileName", settingService.get("attendanceImportFileName", ""));
+        return ApiResponse.ok(result);
+    }
+
+    /**
+     * 手动按当前月份已提交报工重算考勤与生产报表，用于升级前已导入的历史报工补生成。
+     */
+    @PostMapping("/sync-reports")
+    @Transactional
+    public ApiResponse<Map<String, Object>> syncReports(@RequestBody(required = false) Map<String, Object> body) {
+        String m = body != null && body.get("month") != null ? String.valueOf(body.get("month")).trim() : defaultMonth;
+        YearMonth ym;
+        try {
+            ym = YearMonth.parse(m);
+        } catch (Exception e) {
+            throw new BusinessException("月份格式应为 YYYY-MM");
+        }
+        LocalDate start = ym.atDay(1);
+        LocalDate end = ym.atEndOfMonth();
+        List<EmployeeInjectionReport> rows = employeeReportMapper.selectList(Wrappers.<EmployeeInjectionReport>lambdaQuery()
+                .ge(EmployeeInjectionReport::getWorkDate, start)
+                .le(EmployeeInjectionReport::getWorkDate, end)
+                .eq(EmployeeInjectionReport::getStatus, "已提交")
+                .orderByAsc(EmployeeInjectionReport::getWorkDate));
+        List<LocalDate> dates = rows.stream()
+                .map(EmployeeInjectionReport::getWorkDate)
+                .filter(Objects::nonNull)
+                .distinct().sorted().toList();
+        Map<String, Object> sync = employeeReportSyncService.syncDates(dates);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("month", m);
+        result.put("reportRows", rows.size());
+        result.put("reportDays", dates.size());
+        result.put("sync", sync);
+        result.put("message", dates.isEmpty()
+                ? "本月没有已提交的注塑报工记录，未生成考勤"
+                : "已按已提交报工重算本月考勤与生产报表（" + dates.size() + " 天）");
         return ApiResponse.ok(result);
     }
 

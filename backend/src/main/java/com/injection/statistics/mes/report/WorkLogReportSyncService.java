@@ -22,10 +22,12 @@ import java.util.*;
 
 /**
  * 生产报表按报工记录生成/更新：
- * 1）只读取指定日期当天的报工记录（日期一一对应）；
- * 2）按报工记录里的 机台号 + 派工单号 定位，派工单号关联工单带出产品、用料、固定计划数量和下单日期；
- * 3）同一机台 + 同一产品 + 同一用料归纳为一行（可包含多个派工单），不同产品或不同用料分行；
- * 4）当日产量优先取同日已提交注塑报工的数量，没有时保留报表原有当日值。
+ * 1）当天报工记录按 机台号 + 派工单号 定位，派工单号关联工单带出产品、用料、固定计划数量和下单日期；
+ * 2）同一机台 + 同一产品 + 同一用料归纳为一行（可包含多个派工单），不同产品或不同用料分行；
+ * 3）跨日规则：
+ *    - 次日同机台有新派工单 -> 用新报工更新该机台行，不再带入前一日旧行；
+ *    - 次日没有该机台报工记录 -> 前一日该机台未完工行原样自动带入；
+ *    - 次日同一派工单换到别的机台生产 -> 把前一日该派工单行除机台号、状态外的信息带入新机台行。
  */
 @Service
 @RequiredArgsConstructor
@@ -35,6 +37,7 @@ public class WorkLogReportSyncService {
     private final EmployeeInjectionReportMapper employeeReportMapper;
     private final ProductionReportMapper reportMapper;
     private final ReportBuilderService reportBuilderService;
+    private final CarryForwardService carryForwardService;
     private final ObjectMapper objectMapper;
 
     @Transactional
@@ -43,7 +46,6 @@ public class WorkLogReportSyncService {
         List<WorkLog> logs = workLogMapper.selectList(Wrappers.<WorkLog>lambdaQuery()
                 .eq(WorkLog::getLogDate, date)
                 .orderByAsc(WorkLog::getSortOrder).orderByAsc(WorkLog::getId));
-        if (logs == null || logs.isEmpty()) return null;
 
         List<WorkOrder> allOrders = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
                 .orderByAsc(WorkOrder::getOrderDate).orderByAsc(WorkOrder::getId));
@@ -76,13 +78,15 @@ public class WorkLogReportSyncService {
             if (!safe(er.getShift()).isBlank()) shiftsByMachineProduct.computeIfAbsent(key, k -> new LinkedHashSet<>()).add(er.getShift().trim());
         }
 
-        // 按 机台 + 产品 + 用料 归组
+        // 按 机台 + 产品 + 用料 归组当天报工
         Map<String, Group> groups = new LinkedHashMap<>();
+        Set<String> todayMachines = new HashSet<>();
+        Map<String, Group> groupByOrderKey = new HashMap<>();
         for (WorkLog log : logs) {
             String machine = safe(log.getMachine()).trim();
             if (machine.isEmpty()) continue;
-            List<OrderRef> refs = readOrders(log);
-            for (OrderRef ref : refs) {
+            todayMachines.add(machineNorm(machine));
+            for (OrderRef ref : readOrders(log)) {
                 WorkOrder wo = !ref.pg.isEmpty() ? byPg.get(ref.pg) : null;
                 if (wo == null && !ref.woNo.isEmpty()) wo = byWo.get(ref.woNo);
                 if (wo == null) continue;
@@ -91,50 +95,89 @@ public class WorkLogReportSyncService {
                 String material = !safe(wo.getFeedMaterial()).isBlank() ? safe(wo.getFeedMaterial()).trim() : safe(wo.getMaterial()).trim();
                 String key = machine + "|" + product + "|" + material;
                 Group g = groups.computeIfAbsent(key, k -> new Group(machine, product, material));
-                g.orders.putIfAbsent(orderKey(wo), wo);
+                String oKey = orderKey(wo);
+                g.orders.putIfAbsent(oKey, wo);
+                groupByOrderKey.putIfAbsent(oKey, g);
                 if (!safe(log.getState()).isBlank()) g.state = log.getState().trim();
                 if (!safe(log.getOperator()).isBlank()) g.operators.add(log.getOperator().trim());
             }
         }
-        if (groups.isEmpty()) return null;
 
-        ProductionReport latest = reportMapper.selectOne(Wrappers.<ProductionReport>lambdaQuery()
-                .eq(ProductionReport::getReportDate, date).orderByDesc(ProductionReport::getVersion).last("LIMIT 1"));
         ProductionReport previous = reportMapper.selectOne(Wrappers.<ProductionReport>lambdaQuery()
                 .lt(ProductionReport::getReportDate, date)
                 .orderByDesc(ProductionReport::getReportDate).orderByDesc(ProductionReport::getVersion).last("LIMIT 1"));
-        Map<String, JsonNode> latestByKey = rowsByKey(latest);
         Map<String, JsonNode> previousByKey = rowsByKey(previous);
+        // 同一派工单从前一日某机台换到今日另一机台：记录要继承的前一日行
+        Map<String, ObjectNode> movedBaseByGroup = new HashMap<>();
+        List<ObjectNode> carriedRows = new ArrayList<>();
+        if (previous != null && previous.getReportRows() != null && !previous.getReportRows().isBlank()) {
+            try {
+                JsonNode prevArr = objectMapper.readTree(previous.getReportRows());
+                if (prevArr != null && prevArr.isArray()) {
+                    for (JsonNode node : prevArr) {
+                        if (node == null || !node.isObject()) continue;
+                        ObjectNode prevRow = ((ObjectNode) node).deepCopy();
+                        ArrayNode active = carryForwardService.activeUnfinishedOrders(prevRow);
+                        if (active == null || active.isEmpty()) continue;
+                        String prevMachineNorm = machineNorm(text(prevRow, "machine"));
+
+                        // 规则3：前一日派工单今天换到另一台机台生产 -> 带入新机台行（除机台号、状态外）
+                        Group movedTarget = null;
+                        for (JsonNode o : active) {
+                            String ok = orderKeyFromJson(o);
+                            if (ok.isEmpty()) continue;
+                            Group candidate = groupByOrderKey.get(ok);
+                            if (candidate != null && !candidate.machineNorm.equals(prevMachineNorm)) {
+                                movedTarget = candidate;
+                                break;
+                            }
+                        }
+                        if (movedTarget != null) {
+                            movedBaseByGroup.putIfAbsent(movedTarget.key(), prevRow);
+                            continue;
+                        }
+                        // 规则1：今日同机台已有报工（新派工单 xx） -> 不再带入前一日旧行
+                        if (todayMachines.contains(prevMachineNorm)) continue;
+                        // 规则2：今日没有该机台报工 -> 前一日该机台未完工行自动带入今日
+                        carriedRows.add(prevRow);
+                    }
+                }
+            } catch (Exception ignored) { }
+        }
+
+        ProductionReport latest = reportMapper.selectOne(Wrappers.<ProductionReport>lambdaQuery()
+                .eq(ProductionReport::getReportDate, date).orderByDesc(ProductionReport::getVersion).last("LIMIT 1"));
+        Map<String, JsonNode> latestByKey = rowsByKey(latest);
+        if (groups.isEmpty() && carriedRows.isEmpty()) return null;
 
         ArrayNode rows = objectMapper.createArrayNode();
         Set<String> usedIds = new HashSet<>();
-        int dayNo = date.getDayOfMonth();
-        String dayKey = String.valueOf(dayNo);
+        Set<String> usedKeys = new HashSet<>();
+        String dayKey = String.valueOf(date.getDayOfMonth());
         for (Group g : groups.values()) {
             String key = g.machine + "|" + g.product + "|" + g.material;
             JsonNode old = latestByKey.get(key);
             JsonNode prev = previousByKey.get(key);
-            JsonNode base = old != null ? old : prev;
-            ObjectNode row = objectMapper.createObjectNode();
+            ObjectNode movedBase = movedBaseByGroup.get(key);
+            JsonNode base = movedBase != null ? movedBase : (old != null ? old : prev);
+            ObjectNode row;
+            if (movedBase != null) {
+                // 规则3：复制前一日派工单所有信息，仅替换机台号和状态
+                row = movedBase.deepCopy();
+            } else {
+                row = objectMapper.createObjectNode();
+            }
             String id = old == null ? "" : text(old, "id");
+            if (movedBase != null && !text(movedBase, "id").isBlank()) id = text(movedBase, "id");
             if (id.isBlank() || usedIds.contains(id)) {
                 id = "rep_wl_" + date + "_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
             }
             usedIds.add(id);
             row.put("id", id);
             row.put("machine", g.machine);
-            row.put("state", !g.state.isBlank() ? g.state : (old != null ? text(old, "state") : "生产"));
+            row.put("state", !g.state.isBlank() ? g.state : (movedBase != null ? "" : (old != null ? text(old, "state") : "生产")));
 
             String mpKey = machineNorm(g.machine) + "|" + productNorm(g.product);
-            Set<String> ops = new LinkedHashSet<>(g.operators);
-            ops.addAll(operatorsByMachineProduct.getOrDefault(mpKey, Set.of()));
-            if (ops.isEmpty() && old != null) {
-                for (String op : text(old, "operator").split("、")) if (!op.isBlank()) ops.add(op.trim());
-            }
-            row.put("operator", String.join("、", ops));
-            row.put("material", g.material);
-            row.put("product", g.product);
-
             ObjectNode daily = buildDaily(date, base);
             Double dayQty = qtyByMachineProduct.get(mpKey) == null ? null : qtyByMachineProduct.get(mpKey).doubleValue();
             if (dayQty == null && base != null && base.path("daily").path(dayKey).isNumber()) {
@@ -145,17 +188,36 @@ public class WorkLogReportSyncService {
             row.set("daily", daily);
             row.put("today", dayQty);
 
-            Set<String> shifts = new LinkedHashSet<>(shiftsByMachineProduct.getOrDefault(mpKey, Set.of()));
-            if (shifts.isEmpty() && base != null && !text(base, "shift").isBlank()) shifts.add(text(base, "shift").trim());
-            if (shifts.isEmpty()) shifts.add("白班");
-            row.put("shift", String.join("/", shifts));
+            if (movedBase == null) {
+                Set<String> ops = new LinkedHashSet<>(g.operators);
+                ops.addAll(operatorsByMachineProduct.getOrDefault(mpKey, Set.of()));
+                if (ops.isEmpty() && old != null) {
+                    for (String op : text(old, "operator").split("、")) if (!op.isBlank()) ops.add(op.trim());
+                }
+                row.put("operator", String.join("、", ops));
+                row.put("material", g.material);
+                row.put("product", g.product);
+                Set<String> shifts = new LinkedHashSet<>(shiftsByMachineProduct.getOrDefault(mpKey, Set.of()));
+                if (shifts.isEmpty() && base != null && !text(base, "shift").isBlank()) shifts.add(text(base, "shift").trim());
+                if (shifts.isEmpty()) shifts.add("白班");
+                row.put("shift", String.join("/", shifts));
+                if (base != null && base.hasNonNull("productCumQty")) row.set("productCumQty", base.get("productCumQty"));
+            } else {
+                // 除机台号、状态外全部沿用前一日行；若前一日备注字段缺失则补齐
+                if (!row.hasNonNull("material")) row.put("material", g.material);
+                if (!row.hasNonNull("product")) row.put("product", g.product);
+            }
 
-            if (base != null && base.hasNonNull("productCumQty")) row.set("productCumQty", base.get("productCumQty"));
-
-            ArrayNode orders = objectMapper.createArrayNode();
+            // 合并派工单：规则3保留前一日派工单，同时补充今日新增的其他派工单
+            ArrayNode orders = row.has("orders") && row.get("orders").isArray()
+                    ? (ArrayNode) row.get("orders") : objectMapper.createArrayNode();
+            Set<String> seenKeys = new LinkedHashSet<>();
+            for (JsonNode o : orders) seenKeys.add(orderKeyFromJson(o));
             for (WorkOrder wo : g.orders.values()) {
                 double qty = wo.getReqQty() == null ? 0d : wo.getReqQty().doubleValue();
                 if (qty <= 0) continue;
+                String ok = orderKey(wo);
+                if (!seenKeys.add(ok)) continue;
                 LocalDate od = wo.getOrderDate();
                 String woNo = safe(wo.getOrderNo());
                 String pgNo = safe(wo.getHubPgNo());
@@ -173,13 +235,28 @@ public class WorkLogReportSyncService {
                 orders.add(o);
             }
             row.set("orders", orders);
-            ArrayNode completedKeys = objectMapper.createArrayNode();
-            if (base != null && base.path("completedKeys").isArray()) {
-                for (JsonNode k : base.get("completedKeys")) completedKeys.add(k.asText());
-            }
-            row.set("completedKeys", completedKeys);
-            row.put("completedQty", base == null ? 0d : base.path("completedQty").asDouble(0));
+            if (!row.has("completedKeys")) row.set("completedKeys", objectMapper.createArrayNode());
+            if (!row.has("completedQty")) row.put("completedQty", 0d);
             rows.add(row);
+            usedKeys.add(key);
+        }
+
+        // 规则2：前一日未完工且今日该机台无报工记录的行，原样自动带入今日（保留历史日产量，今日产量为0）
+        for (ObjectNode prevRow : carriedRows) {
+            String key = text(prevRow, "machine").trim() + "|" + text(prevRow, "product").trim() + "|" + text(prevRow, "material").trim();
+            if (usedKeys.contains(key)) continue;
+            ObjectNode row = prevRow.deepCopy();
+            String id = text(row, "id");
+            if (id.isBlank() || usedIds.contains(id)) id = "rep_carry_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+            row.put("id", id);
+            usedIds.add(id);
+            ObjectNode daily = buildDaily(date, row);
+            daily.put(dayKey, 0);
+            row.set("daily", daily);
+            row.put("today", 0);
+            row.put("carriedFrom", previous == null ? "" : previous.getReportDate().toString());
+            rows.add(row);
+            usedKeys.add(key);
         }
 
         reportBuilderService.normalizeGrouping(rows);
@@ -207,7 +284,15 @@ public class WorkLogReportSyncService {
 
     private String orderKey(WorkOrder wo) {
         String pg = safe(wo.getHubPgNo()).trim();
-        return !pg.isEmpty() ? "pg:" + pg : "wo:" + safe(wo.getOrderNo()).trim();
+        return "k:" + (!pg.isEmpty() ? pg : safe(wo.getOrderNo()).trim());
+    }
+
+    private String orderKeyFromJson(JsonNode o) {
+        if (o == null) return "";
+        String pg = safe(o.path("hubPgNo").asText("")).trim();
+        String wo = safe(o.path("woNo").asText("")).trim();
+        String k = !pg.isEmpty() ? pg : wo;
+        return k.isEmpty() ? "" : "k:" + k;
     }
 
     private List<OrderRef> readOrders(WorkLog log) {
@@ -305,6 +390,7 @@ public class WorkLogReportSyncService {
         final String machine;
         final String product;
         final String material;
+        final String machineNorm;
         String state = "";
         final Set<String> operators = new LinkedHashSet<>();
         final Map<String, WorkOrder> orders = new LinkedHashMap<>();
@@ -312,6 +398,11 @@ public class WorkLogReportSyncService {
             this.machine = machine;
             this.product = product;
             this.material = material == null ? "" : material;
+            this.machineNorm = machine == null ? "" : machine.replaceAll("\\s+", "").toLowerCase(Locale.ROOT)
+                    .replace("#", "号机").replaceAll("号机$", "");
+        }
+        String key() {
+            return machine + "|" + product + "|" + material;
         }
     }
 }

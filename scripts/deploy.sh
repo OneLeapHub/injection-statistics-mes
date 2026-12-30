@@ -128,14 +128,32 @@ run_step() {
 
 echo "[deploy] env=$ENV_NAME branch=$BRANCH commit=${COMMIT_ARG:-<branch-head>} container=$APP_CONTAINER_NAME"
 
+# 固定 HTTP/1.1 + 浅拉取：规避部署机到 GitHub 的 HTTP/2 framing / TLS 中断，也避免协商数 GB 历史包
+fetch_branch_with_retry() {
+  local attempt=1 out rc
+  while [ "$attempt" -le 3 ]; do
+    out="$(timeout 300 git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 fetch --depth=1 origin "$BRANCH" 2>&1)"
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
+      printf '%s\n' "$out"
+      return 0
+    fi
+    printf '[deploy] git fetch 第 %s 次失败：%s\n' "$attempt" "$(printf '%s' "$out" | tail -n 3)" >&2
+    attempt=$((attempt + 1))
+    [ "$attempt" -le 3 ] && sleep 3
+  done
+  printf '%s\n' "$out"
+  return "$rc"
+}
+
 # 1. git fetch + reset --hard 到目标 commit（沙箱默认跟分支 HEAD；prod 传锁定 commit）
 if [ "$ENV_NAME" = "prod" ] && [ -z "$COMMIT_ARG" ]; then
   fail git "prod 部署必须传 --commit <sha> 锁定 commit"
 fi
-run_step git-fetch timeout 300 git fetch origin "$BRANCH"
+run_step git-fetch fetch_branch_with_retry
 if [ -n "$COMMIT_ARG" ]; then
   if ! git cat-file -e "${COMMIT_ARG}^{commit}" 2>/dev/null; then
-    timeout 30 git fetch origin "$COMMIT_ARG" >/dev/null 2>&1 || true
+    timeout 60 git -c http.version=HTTP/1.1 fetch --depth=1 origin "$COMMIT_ARG" >/dev/null 2>&1 || true
   fi
   if ! git cat-file -e "${COMMIT_ARG}^{commit}" 2>/dev/null; then
     fail git-reset "目标 commit 不存在：$COMMIT_ARG"

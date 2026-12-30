@@ -124,7 +124,9 @@ export default function ReportsPage() {
     const key = `${r.product}|${r.material || ''}`;
     const group = groupMap.get(key);
     const groupPlanQty = group ? group.planQty : 0;
-    const planQty = groupPlanQty > 0 ? groupPlanQty : num(r.orderQty);
+    const rowPlanQty = num((r as any).planQty);
+    // 计划数量固定不变：优先用月度计划，其次用带出的派工单计划数量
+    const planQty = groupPlanQty > 0 ? groupPlanQty : (rowPlanQty > 0 ? rowPlanQty : num(r.orderQty));
     const changeQty = group ? group.changeQty : 0;
     const effectiveQty = planQty + changeQty;
     const productCumQty = r.productCumQty != null ? num(r.productCumQty) : (productCumMap.get(key) || 0);
@@ -145,8 +147,9 @@ export default function ReportsPage() {
     const unique = new Map<string, GroupCalc>();
     for (const r of rows) {
       const key = `${r.product}|${r.material || ''}`;
-      if (!unique.has(key)) unique.set(key, groupMap.get(key) || { planQty: num(r.orderQty), changeQty: 0, effectiveQty: num(r.orderQty), changeCount: 0 });
-      else if (num(unique.get(key)!.planQty) <= 0 && num(r.orderQty) > 0) unique.set(key, { planQty: num(r.orderQty), changeQty: 0, effectiveQty: num(r.orderQty), changeCount: 0 });
+      const rowPlan = num((r as any).planQty) > 0 ? num((r as any).planQty) : num(r.orderQty);
+      if (!unique.has(key)) unique.set(key, groupMap.get(key) || { planQty: rowPlan, changeQty: 0, effectiveQty: rowPlan, changeCount: 0 });
+      else if (num(unique.get(key)!.planQty) <= 0 && rowPlan > 0) unique.set(key, { planQty: rowPlan, changeQty: 0, effectiveQty: rowPlan, changeCount: 0 });
     }
     const planSum = Array.from(unique.values()).reduce((s, g) => s + g.planQty, 0);
     const changeSum = Array.from(unique.values()).reduce((s, g) => s + g.changeQty, 0);

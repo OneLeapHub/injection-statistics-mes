@@ -253,9 +253,8 @@ public class ReportController {
             }
             if (feed.isEmpty() && !product.isEmpty()) {
                 for (WorkOrder wo : allOrders) {
-                    if (!safe(wo.getName()).equals(product)) continue;
-                    boolean matMatch = material.equals(safe(wo.getMaterial())) || material.equals(safe(wo.getFeedMaterial()));
-                    if (matMatch && wo.getFeedMaterial() != null && !wo.getFeedMaterial().isBlank()) {
+                    if (!matchesRow(wo, product, material)) continue;
+                    if (wo.getFeedMaterial() != null && !wo.getFeedMaterial().isBlank()) {
                         feed = wo.getFeedMaterial().trim();
                         break;
                     }
@@ -272,9 +271,7 @@ public class ReportController {
             BigDecimal total = BigDecimal.ZERO;
             for (WorkOrder wo : allOrders) {
                 if ("已完工".equals(wo.getStatus())) continue;
-                if (!safe(wo.getName()).equals(product)) continue;
-                boolean matMatch = material.equals(safe(wo.getMaterial())) || material.equals(safe(wo.getFeedMaterial()));
-                if (!matMatch) continue;
+                if (!matchesRow(wo, product, material)) continue;
                 BigDecimal qty = wo.getReqQty() == null ? BigDecimal.ZERO : wo.getReqQty();
                 if (qty.compareTo(BigDecimal.ZERO) <= 0) continue;
                 LocalDate od = wo.getOrderDate();
@@ -299,9 +296,26 @@ public class ReportController {
             if (list.size() > 0) {
                 row.set("orders", list);
                 row.put("orderQty", total.doubleValue());
+                row.put("planQty", total.doubleValue());
                 row.put("orderDate", String.join("、", dates));
             }
         }
+    }
+
+    /**
+     * 报表行的产品名可能带规格后缀（如「美的大平层-堵盖-/」「安吉尔W3连接座上盖-白色」），
+     * 工单名为「美的大平层-堵盖」。优先按物料编码精确匹配；用料已切换成用料明细时按名称前缀+用料匹配。
+     */
+    private boolean matchesRow(WorkOrder wo, String product, String material) {
+        if (wo == null) return false;
+        String code = safe(wo.getMaterial());
+        String feed = safe(wo.getFeedMaterial());
+        String name = safe(wo.getName());
+        if (!material.isEmpty() && !code.isEmpty() && material.equals(code)) return true;
+        boolean matMatch = !material.isEmpty() && !feed.isEmpty() && material.equals(feed);
+        if (!matMatch) return false;
+        if (product.isEmpty() || name.isEmpty()) return true;
+        return product.equals(name) || product.startsWith(name + "-");
     }
 
     private String safe(String s) {

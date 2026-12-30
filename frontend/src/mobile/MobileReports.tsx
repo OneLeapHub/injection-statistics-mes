@@ -105,7 +105,8 @@ export default function MobileReports() {
     }
     return rows.map((r) => {
       const g = groups.get(`${r.product}|${r.material || ''}`);
-      const planQty = g && g.planQty > 0 ? g.planQty : num(r.orderQty);
+      const rowPlanQty = num((r as any).planQty);
+      const planQty = g && g.planQty > 0 ? g.planQty : (rowPlanQty > 0 ? rowPlanQty : num(r.orderQty));
       const changeQty = g?.changeQty || 0;
       const effectiveQty = planQty + changeQty;
       const productCumQty = cumMap.get(`${r.product}|${r.material || ''}`) || 0;

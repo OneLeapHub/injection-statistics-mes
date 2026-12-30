@@ -231,7 +231,7 @@ build_images() {
   local attempt
   for attempt in 1 2 3; do
     # 关闭 BuildKit/Bake：使用本机已有基础镜像构建，避免 buildx 查询远程 registry 元数据时被镜像源 524 卡住
-    if DOCKER_BUILDKIT=0 COMPOSE_BAKE=false docker compose build backend; then return 0; fi
+    if DOCKER_BUILDKIT=0 COMPOSE_BAKE=false timeout 600 docker compose build backend; then return 0; fi
     echo "[deploy] docker compose build 第 $attempt 次失败" >&2
     [ "$attempt" -lt 3 ] && sleep 5
   done
@@ -240,18 +240,18 @@ build_images() {
 start_services() {
   local attempt
   for attempt in 1 2 3; do
-    if docker compose up -d --no-build; then return 0; fi
+    if timeout 120 docker compose up -d --no-build; then return 0; fi
     echo "[deploy] docker compose up 第 $attempt 次失败，清理旧应用容器后重试" >&2
-    # 旧应用容器可能处于 Removed/重建中间态，compose 元数据会报 No such container；清理后再启动
-    docker rm -f "$APP_CONTAINER_NAME" >/dev/null 2>&1 || true
+    # 旧应用容器可能处于 Removed/重建中间态，或残留 <短ID>_<容器名> 备份容器，compose 会报 No such container；一并清理
+    docker ps -a --format '{{.ID}} {{.Names}}' | awk -v n="$APP_CONTAINER_NAME" '$2 == n || index($2, "_" n) == length($2) - length(n) {print $1}' | xargs -r docker rm -f >/dev/null 2>&1 || true
     docker compose rm -sf backend >/dev/null 2>&1 || true
     sleep 3
   done
   return 1
 }
 run_step docker-image ensure_base_images
-run_step build timeout 600 build_images
-run_step up timeout 180 start_services
+run_step build build_images
+run_step up start_services
 docker compose ps 2>&1 | tail -n 20 || true
 
 # 5. 回调 deploy-report（成功）

@@ -1025,3 +1025,28 @@ body:has(.m-app), body:has(.m-boot) { background: #eef1f8; }
 .m-change-modal .ant-modal-title { font-size: 15px !important; font-weight: 800; color: #1c2942; }
 .m-change-modal .ant-form-item { margin-bottom: 10px; }
 .m-change-modal .ant-form-item-label > label { font-size: 12.5px; font-weight: 700; color: #4f5d76; }
+
+/* 报工记录：缺失报工日期提醒 */
+.wl-missing-alert {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 12px; padding: 9px 12px; border-radius: 10px;
+  background: #fff8e8; border: 1px solid #f5dca8; color: #8a5a00;
+  font-size: 13px; font-weight: 600;
+}
+.wl-missing-alert .anticon { color: #d98b00; font-size: 15px; }
+.m-missing-alert {
+  margin: 2px 0 10px; padding: 10px 12px; border-radius: 13px;
+  background: #fff8e8; border: 1px solid #f5dca8;
+}
+.m-missing-head {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 13px; font-weight: 800; color: #8a5a00; line-height: 1.35;
+}
+.m-missing-head .anticon { color: #d98b00; }
+.m-missing-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.m-missing-chip {
+  min-width: 58px; height: 32px; padding: 0 10px; border-radius: 9px;
+  border: 1px solid #e9c980; background: #fff; color: #8a5a00;
+  font-size: 13px; font-weight: 700; font-family: inherit;
+}
+.m-missing-chip.active { background: #7c5cff; border-color: #7c5cff; color: #fff; }

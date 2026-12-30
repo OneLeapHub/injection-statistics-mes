@@ -41,6 +41,7 @@ export default function WorkLogsPage() {
   const [date, setDate] = useState(beijingToday());
   const [rows, setRows] = useState<WorkLogRow[]>([]);
   const [orderOptions, setOrderOptions] = useState<WorkOrderOption[]>([]);
+  const [missingDates, setMissingDates] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -72,11 +73,13 @@ export default function WorkLogsPage() {
     setPendingChanges([]);
     setLoading(true);
     try {
-      const [data, options] = await Promise.all([
+      const [data, options, missing] = await Promise.all([
         api.get<WorkLogRow[]>('/work-logs', { params: { date: d } }),
         api.get<WorkOrderOption[]>('/work-logs/work-order-options', { params: { date: d } }).catch(() => []),
+        api.get<string[]>('/work-logs/missing-dates', { params: { month: d.slice(0, 7) } }).catch(() => []),
       ]);
       if (seq !== loadSeqRef.current) return;
+      setMissingDates(missing || []);
       setOrderOptions(options || []);
       const optionByNo = new Map((options || []).map((o) => [String(o.orderNo || '').trim(), o]));
       let next = (data || []).map((r) => {
@@ -445,6 +448,25 @@ export default function WorkLogsPage() {
           )}
         </Space>
       </div>
+
+      {missingDates.length > 0 && (
+        <div className="wl-missing-alert">
+          <WarningOutlined />
+          <span>系统检测到以下日期已发布生产计划但暂无报工记录，请及时补录：</span>
+          <Space size={6} wrap>
+            {missingDates.map((d) => (
+              <Button
+                key={d}
+                size="small"
+                type={d === date ? 'primary' : 'default'}
+                onClick={() => { setDate(d); load(d); }}
+              >
+                {dayjs(d).format('MM-DD')}
+              </Button>
+            ))}
+          </Space>
+        </div>
+      )}
 
       <div className="panel wl-panel">
         <Spin spinning={loading}>

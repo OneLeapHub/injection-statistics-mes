@@ -2,6 +2,7 @@ package com.injection.statistics.mes.worklog;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.injection.statistics.mes.common.ApiResponse;
+import com.injection.statistics.mes.common.BusinessDate;
 import com.injection.statistics.mes.common.BusinessException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.injection.statistics.mes.employee.EmployeeReportSyncService;
@@ -30,6 +31,7 @@ import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 
@@ -59,6 +61,49 @@ public class WorkLogController {
                 .eq(WorkLog::getLogDate, d).orderByAsc(WorkLog::getSortOrder).orderByAsc(WorkLog::getId));
         fillHubPgNo(rows);
         return ApiResponse.ok(rows);
+    }
+
+    /**
+     * 自动识别某个月份中「已发布生产计划但没有任何报工记录」的日期，用于进入报工记录页时提醒补录。
+     */
+    @GetMapping("/missing-dates")
+    public ApiResponse<List<String>> missingDates(@RequestParam(required = false) String month) {
+        LocalDate today = BusinessDate.todayDate();
+        YearMonth ym;
+        try {
+            ym = (month == null || month.isBlank()) ? YearMonth.from(today) : YearMonth.parse(month);
+        } catch (Exception e) {
+            ym = YearMonth.from(today);
+        }
+        LocalDate from = ym.atDay(1);
+        LocalDate monthEnd = ym.atEndOfMonth();
+        LocalDate to = monthEnd.isAfter(today) ? today : monthEnd;
+        if (from.isAfter(to)) return ApiResponse.ok(List.of());
+
+        Set<LocalDate> planDates = new TreeSet<>();
+        List<ProductionPlan> plans = productionPlanMapper.selectList(Wrappers.<ProductionPlan>lambdaQuery()
+                .select(ProductionPlan::getPlanDate)
+                .ge(ProductionPlan::getPlanDate, from)
+                .le(ProductionPlan::getPlanDate, to)
+                .eq(ProductionPlan::getStatus, "已发布"));
+        for (ProductionPlan plan : plans) {
+            if (plan.getPlanDate() != null && !Integer.valueOf(1).equals(plan.getDeleted())) planDates.add(plan.getPlanDate());
+        }
+        if (planDates.isEmpty()) return ApiResponse.ok(List.of());
+
+        Set<LocalDate> logDates = new HashSet<>();
+        List<WorkLog> logs = mapper.selectList(Wrappers.<WorkLog>lambdaQuery()
+                .select(WorkLog::getLogDate)
+                .ge(WorkLog::getLogDate, from)
+                .le(WorkLog::getLogDate, to));
+        for (WorkLog log : logs) {
+            if (log.getLogDate() != null) logDates.add(log.getLogDate());
+        }
+        List<String> missing = new ArrayList<>();
+        for (LocalDate d : planDates) {
+            if (!logDates.contains(d)) missing.add(d.toString());
+        }
+        return ApiResponse.ok(missing);
     }
 
     /**

@@ -41,6 +41,7 @@ export default function MobileWorkLogs() {
   const [today, setToday] = useState(beijingToday());
   const [rows, setRows] = useState<WorkLogRow[]>([]);
   const [orderOptions, setOrderOptions] = useState<WorkOrderOption[]>([]);
+  const [missingDates, setMissingDates] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -73,11 +74,13 @@ export default function MobileWorkLogs() {
     if (!silent) setPendingChanges([]);
     if (!silent) setLoading(true);
     try {
-      const [data, options] = await Promise.all([
+      const [data, options, missing] = await Promise.all([
         api.get<WorkLogRow[]>('/work-logs', { params: { date: d } }),
         api.get<WorkOrderOption[]>('/work-logs/work-order-options', { params: { date: d } }).catch(() => []),
+        api.get<string[]>('/work-logs/missing-dates', { params: { month: d.slice(0, 7) } }).catch(() => []),
       ]);
       if (seq !== loadSeqRef.current) return;
+      setMissingDates(missing || []);
       setOrderOptions(options || []);
       const optionByNo = new Map((options || []).map((o) => [String(o.orderNo || '').trim(), o]));
       let next = (data || []).map((r) => {
@@ -433,6 +436,24 @@ export default function MobileWorkLogs() {
       </div>
       {date !== today && (
         <button type="button" className="m-today-chip" onClick={() => { setDate(today); load(today); }}>回到今天 {today.slice(5)}</button>
+      )}
+
+      {missingDates.length > 0 && (
+        <div className="m-missing-alert">
+          <div className="m-missing-head"><WarningOutlined /> 检测到以下日期暂无报工记录</div>
+          <div className="m-missing-chips">
+            {missingDates.map((d) => (
+              <button
+                type="button"
+                key={d}
+                className={`m-missing-chip${d === date ? ' active' : ''}`}
+                onClick={() => { setDate(d); load(d); }}
+              >
+                {dayjs(d).format('MM/DD')}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
 
       <div className="m-toolbar-row">

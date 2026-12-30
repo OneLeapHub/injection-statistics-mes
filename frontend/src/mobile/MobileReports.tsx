@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DatePicker, Spin, InputNumber, Modal, message, Popconfirm } from 'antd';
 import {
   LeftOutlined, RightOutlined, ReloadOutlined, SaveOutlined, SendOutlined,
-  HistoryOutlined, CalendarOutlined, DiffOutlined, CheckCircleOutlined, SyncOutlined,
+  HistoryOutlined, CalendarOutlined, DiffOutlined, CheckCircleOutlined, SyncOutlined, RollbackOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { api } from '../api/client';
@@ -36,6 +36,7 @@ export default function MobileReports() {
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [syncingReports, setSyncingReports] = useState(false);
+  const [backfilling, setBackfilling] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyRows, setHistoryRows] = useState<any[]>([]);
@@ -78,7 +79,7 @@ export default function MobileReports() {
       load(d);
     }).catch(() => load(date));
   }, []);
-  useAutoRefresh(() => load(date, true), !loading && !saving && !publishing && !syncingReports && !dirty && !historyOpen, 12000);
+  useAutoRefresh(() => load(date, true), !loading && !saving && !publishing && !syncingReports && !backfilling && !dirty && !historyOpen, 12000);
 
   const mergedRows: RowCalc[] = useMemo(() => {
     const monthStart = dayjs(date).startOf('month').format('YYYY-MM-DD');
@@ -195,6 +196,31 @@ export default function MobileReports() {
     }
   };
 
+  const backfillYesterday = async () => {
+    if (dirty) {
+      message.warning('请先保存草稿，再回填生产报表');
+      return;
+    }
+    setBackfilling(true);
+    try {
+      const res = await api.post<any>('/reports/backfill', {});
+      const targetDate = res?.date;
+      message.success(`已按注塑报工回填 ${targetDate}：更新 ${res?.updatedRows || 0} 行，合格 ${res?.totalQty || 0}`);
+      const unmatched = res?.unmatched || [];
+      if (unmatched.length) message.warning(`有 ${unmatched.length} 个报工未匹配到报表行`);
+      if (targetDate && targetDate !== date) {
+        setDate(targetDate);
+        await load(targetDate);
+      } else {
+        await load(date);
+      }
+    } catch (e: any) {
+      message.error(e?.response?.data?.message || e?.message || '回填失败');
+    } finally {
+      setBackfilling(false);
+    }
+  };
+
   const openHistory = async () => {
     setHistoryOpen(true);
     try {
@@ -276,6 +302,11 @@ export default function MobileReports() {
           {canEdit && (
             <button type="button" className="m-soft-btn" disabled={syncingReports} onClick={syncFromReports}>
               <SyncOutlined spin={syncingReports} /> 从报工记录更新
+            </button>
+          )}
+          {canEdit && (
+            <button type="button" className="m-soft-btn" disabled={backfilling} onClick={backfillYesterday}>
+              <RollbackOutlined spin={backfilling} /> 回填昨日报工
             </button>
           )}
           {changes.length > 0 && (

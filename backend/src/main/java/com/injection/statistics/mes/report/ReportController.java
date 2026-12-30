@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.injection.statistics.mes.common.ApiResponse;
+import com.injection.statistics.mes.common.BusinessDate;
 import com.injection.statistics.mes.common.BusinessException;
 import com.injection.statistics.mes.employee.EmployeeReportSyncService;
 import com.injection.statistics.mes.order.WorkOrder;
@@ -36,6 +37,7 @@ public class ReportController {
     private final EmployeeReportSyncService employeeReportSyncService;
     private final WorkOrderMapper workOrderMapper;
     private final WorkLogMapper workLogMapper;
+    private final ReportBackfillService reportBackfillService;
 
     @Value("${app.business-date:2026-12-22}")
     private String businessDate;
@@ -184,6 +186,19 @@ public class ReportController {
         Map<String, Object> view = toView(report);
         view.put("sync", sync);
         return ApiResponse.ok(view);
+    }
+
+    /**
+     * 生产报表回填：默认回填昨天的生产报表，按注塑工作报工管理（已提交记录）的工作日期，
+     * 以 机台号 + 产品名称 校验，回填作业者、班次与合格生产数量（按不同班次汇总）。
+     */
+    @PostMapping("/backfill")
+    @PreAuthorize("hasAnyRole('STAT','ADMIN')")
+    public ApiResponse<Map<String, Object>> backfill(@RequestBody(required = false) Map<String, Object> body) {
+        String date = body == null ? null : str(body.get("date"));
+        LocalDate target = date == null || date.isBlank()
+                ? BusinessDate.todayDate().minusDays(1) : parseDate(date);
+        return ApiResponse.ok(reportBackfillService.backfill(target));
     }
 
     private ProductionReport saveDraftInternal(LocalDate date, JsonNode rows) {

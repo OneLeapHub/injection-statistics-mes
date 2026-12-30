@@ -127,6 +127,9 @@ export interface ReportRow {
   orders?: { key?: string; date: string; qty: number; remain?: number; woNo?: string; hubPgNo?: string; name?: string; material?: string; sortDate?: string }[];
   today: number;
   shift: string;
+  /** 按班次回填明细：班次、作业者、合格数量 */
+  shiftDetails?: { shift: string; operator: string; qty: number }[];
+  backfilledDate?: string;
   daily: Record<string, number | null>;
   /** 产品累计数量（人工编辑后的值；为空时按日产量合计自动计算） */
   productCumQty?: number | null;

@@ -1,7 +1,7 @@
 import { beijingToday } from '../beijingDate';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DatePicker, Button, Table, Tag, Space, InputNumber, message, Drawer, Popconfirm, Empty, Spin, Tooltip } from 'antd';
-import { ReloadOutlined, SaveOutlined, SendOutlined, HistoryOutlined, DownloadOutlined, DiffOutlined, DeleteOutlined, SyncOutlined } from '@ant-design/icons';
+import { ReloadOutlined, SaveOutlined, SendOutlined, HistoryOutlined, DownloadOutlined, DiffOutlined, DeleteOutlined, SyncOutlined, RollbackOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { api } from '../api/client';
 import { useAuth } from '../auth';
@@ -45,6 +45,7 @@ export default function ReportsPage() {
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [syncingReports, setSyncingReports] = useState(false);
+  const [backfilling, setBackfilling] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyRows, setHistoryRows] = useState<any[]>([]);
@@ -83,7 +84,7 @@ export default function ReportsPage() {
       load(d);
     }).catch(() => load(date));
   }, []);
-  useAutoRefresh(() => load(date, true), !loading && !saving && !publishing && !syncingReports && !dirty && !historyOpen && !changeOpen, 12000);
+  useAutoRefresh(() => load(date, true), !loading && !saving && !publishing && !syncingReports && !backfilling && !dirty && !historyOpen && !changeOpen, 12000);
 
   const groupMap = useMemo(() => {
     const map = new Map<string, GroupCalc>();
@@ -244,6 +245,33 @@ export default function ReportsPage() {
     }
   };
 
+  const backfillYesterday = async () => {
+    if (dirty) {
+      message.warning('当前有未保存的修改，请先保存草稿，再回填生产报表');
+      return;
+    }
+    setBackfilling(true);
+    try {
+      const res = await api.post<any>('/reports/backfill', {});
+      const targetDate = res?.date;
+      const unmatched = res?.unmatched || [];
+      message.success(`已按注塑工作报工回填 ${targetDate} 生产报表：更新 ${res?.updatedRows || 0} 行，回填合格数量 ${res?.totalQty || 0}`);
+      if (unmatched.length) {
+        message.warning(`有 ${unmatched.length} 个报工未能按「机台号+产品名称」匹配到报表行：${unmatched.slice(0, 3).join('；')}`);
+      }
+      if (targetDate && targetDate !== date) {
+        setDate(targetDate);
+        await load(targetDate);
+      } else {
+        await load(date);
+      }
+    } catch (e: any) {
+      message.error(e?.response?.data?.message || e?.message || '回填失败');
+    } finally {
+      setBackfilling(false);
+    }
+  };
+
   const openHistory = async () => {
     setHistoryOpen(true);
     const list = await api.get<any[]>('/reports/history');
@@ -369,7 +397,15 @@ export default function ReportsPage() {
       title: '达成率', dataIndex: 'rate', width: 74, align: 'right',
       render: (v: number) => <span style={{ fontWeight: 600 }}>{v}%</span>,
     },
-    { title: '班次', dataIndex: 'shift', width: 58 },
+    {
+      title: '班次', dataIndex: 'shift', width: 58,
+      render: (v: string, r: any) => {
+        const details = r?.shiftDetails as { shift: string; operator: string; qty: number }[] | undefined;
+        if (!details?.length) return v || '';
+        const tip = details.map((d) => `${d.shift}${d.operator ? '·' + d.operator : ''}：${Number(d.qty || 0).toLocaleString()}`).join('\n');
+        return <Tooltip title={<span style={{ whiteSpace: 'pre-line' }}>{tip}</span>}><span>{v || details.map((d) => d.shift).join('/')}</span></Tooltip>;
+      },
+    },
     ...dayColumns,
     ...(canEdit ? [{
       title: '操作',
@@ -419,6 +455,13 @@ export default function ReportsPage() {
             <Button icon={<SyncOutlined spin={syncingReports} />} onClick={syncFromReports} loading={syncingReports}>
               从报工记录生成/更新
             </Button>
+          )}
+          {canEdit && (
+            <Tooltip title="按注塑工作报工管理中昨天已提交的报工，以机台号+产品名称校验，回填作业者、班次和合格生产数量">
+              <Button icon={<RollbackOutlined />} onClick={backfillYesterday} loading={backfilling}>
+                回填昨日报工
+              </Button>
+            </Tooltip>
           )}
           <Button icon={<HistoryOutlined />} onClick={openHistory}>历史版本</Button>
           <Button icon={<DownloadOutlined />} onClick={doExport}>导出 Excel</Button>

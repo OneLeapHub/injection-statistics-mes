@@ -480,7 +480,7 @@ export default function PlanningPage() {
               },
               { title: '规格', dataIndex: 'spec', width: 190, render: (v) => <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v || '—'}</span> },
               { title: '模具编号', dataIndex: 'mold', width: 210, render: (v: string) => renderMoldTags(v) },
-              { title: '需求数量', dataIndex: 'qty', width: 92, align: 'right' },
+              { title: '计划数量', dataIndex: 'qty', width: 92, align: 'right' },
               { title: '开工日期', dataIndex: 'startDate', width: 112, sorter: (a, b) => compareDate(a.startDate, b.startDate), sortDirections: ['ascend', 'descend'], render: (v) => fmtDate(v) },
               { title: '下达日期', dataIndex: 'releaseDate', width: 112, defaultSortOrder: 'descend', sorter: (a, b) => compareDate(a.releaseDate, b.releaseDate), sortDirections: ['descend', 'ascend'], render: (v) => fmtDate(v) },
               { title: '状态', dataIndex: 'finished', width: 86, render: (v) => <Tag color={WO_STATUS_COLOR[v] || 'default'}>{displayWoStatus(v)}</Tag> },
@@ -674,11 +674,11 @@ export default function PlanningPage() {
               },
               { title: '模具编号', dataIndex: 'mold', width: 190, render: (v: string) => renderMoldTags(v) },
               {
-                title: '需求数量', dataIndex: 'reqQty', width: 86, align: 'right',
+                title: '计划数量', dataIndex: 'reqQty', width: 86, align: 'right',
                 render: (v, r) => <span>{r.woNo ? v : '—'}</span>,
               },
               {
-                title: '计划数量', width: 132, align: 'right',
+                title: '当前计划数量', width: 150, align: 'right',
                 render: (_: any, r: PlanItem) => (
                   r.woNo ? (
                     <Space size={4}>
@@ -750,7 +750,7 @@ export default function PlanningPage() {
           <div>
             <div style={{ background: '#f5f8fa', border: '1px solid #dbe4ea', borderRadius: 5, padding: '10px 12px', marginBottom: 14, lineHeight: 1.9 }}>
               <div>工单号：<b>{currentItem.woNo}</b>　机台：<b>{currentItem.machine}</b></div>
-              <div>需求数量：<b>{currentItem.reqQty}</b>　当前数量：<b>{currentItem.qty}</b></div>
+              <div>计划数量：<b>{currentItem.reqQty}</b>　当前数量：<b>{currentItem.qty}</b></div>
               <div>变更后数量：<b style={{ color: '#c2413b', fontSize: 16 }}>{num(currentItem.qty) + num(delta)}</b></div>
             </div>
             <Form layout="vertical">

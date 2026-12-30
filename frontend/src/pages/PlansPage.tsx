@@ -184,7 +184,7 @@ export default function PlansPage() {
       产品名称: i.name,
       用料: i.material,
       规格: i.spec,
-      需求数量: i.reqQty,
+      计划数量: i.reqQty,
       当前数量: i.qty,
       变更数量: num(i.qty) - num(i.reqQty),
       开工日期: i.startDate,
@@ -256,7 +256,7 @@ export default function PlansPage() {
               { title: '产品名称', dataIndex: 'name', width: 220, render: (v) => <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v}</span> },
               { title: '用料', dataIndex: 'material', width: 160, render: (v) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.6 }}>{v || '—'}</span> },
               { title: '规格', dataIndex: 'spec', width: 190, render: (v) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.6 }}>{v || '—'}</span> },
-              { title: '需求数量', dataIndex: 'reqQty', width: 84, align: 'right' },
+              { title: '计划数量', dataIndex: 'reqQty', width: 84, align: 'right' },
               { title: '当前数量', dataIndex: 'qty', width: 84, align: 'right', render: (v) => <b>{v}</b> },
               {
                 title: '变更差额', width: 88, align: 'right',
@@ -297,7 +297,7 @@ export default function PlansPage() {
           <div>
             <div style={{ background: '#f5f8fa', border: '1px solid #dbe4ea', borderRadius: 5, padding: '10px 12px', marginBottom: 14, lineHeight: 1.9 }}>
               <div>工单号：<b>{currentItem.woNo}</b>　机台：<b>{currentItem.machine}</b></div>
-              <div>需求数量：<b>{currentItem.reqQty}</b>　当前数量：<b>{currentItem.qty}</b></div>
+              <div>计划数量：<b>{currentItem.reqQty}</b>　当前数量：<b>{currentItem.qty}</b></div>
               <div>变更后数量：<b style={{ color: '#c2413b', fontSize: 16 }}>{num(currentItem.qty) + num(delta)}</b></div>
             </div>
             <Form layout="vertical">
@@ -370,7 +370,7 @@ export default function PlansPage() {
                 <Descriptions.Item label="产品名称">{detailWo?.name || detailItem.name || '—'}</Descriptions.Item>
                 <Descriptions.Item label="用料 / 物料">{detailWo?.material || detailItem.material || '—'}</Descriptions.Item>
                 <Descriptions.Item label="规格">{detailWo?.spec || detailItem.spec || '—'}</Descriptions.Item>
-                <Descriptions.Item label="需求数量">{detailWo?.qty != null ? num(detailWo.qty).toLocaleString() : num(detailItem.reqQty).toLocaleString()}</Descriptions.Item>
+                <Descriptions.Item label="计划数量">{detailWo?.qty != null ? num(detailWo.qty).toLocaleString() : num(detailItem.reqQty).toLocaleString()}</Descriptions.Item>
                 <Descriptions.Item label="完工状态">{detailWo?.finished || detailItem.finishedState || '—'}</Descriptions.Item>
                 <Descriptions.Item label="客户">{detailWo?.customer || detailItem.customer || '—'}</Descriptions.Item>
                 <Descriptions.Item label="销售代表">{detailWo?.sales || detailItem.sales || '—'}</Descriptions.Item>
@@ -389,7 +389,7 @@ export default function PlansPage() {
                 <Descriptions.Item label="排产日期">{date}</Descriptions.Item>
                 <Descriptions.Item label="机台">{detailItem.machine || '—'}</Descriptions.Item>
                 <Descriptions.Item label="机台状态">{detailItem.machineState || '—'}</Descriptions.Item>
-                <Descriptions.Item label="需求数量">{num(detailItem.reqQty).toLocaleString()}</Descriptions.Item>
+                <Descriptions.Item label="计划数量">{num(detailItem.reqQty).toLocaleString()}</Descriptions.Item>
                 <Descriptions.Item label="当前计划数量"><b>{num(detailItem.qty).toLocaleString()}</b></Descriptions.Item>
                 <Descriptions.Item label="变更差额">
                   {num(detailItem.qty) - num(detailItem.reqQty) === 0 ? '0' : (

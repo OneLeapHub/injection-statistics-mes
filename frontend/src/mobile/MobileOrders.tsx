@@ -285,7 +285,7 @@ export default function MobileOrders() {
             </div>
             <div><span>工单号</span><b>{detailRow.orderNo || '—'}</b></div>
             <div><span>状态</span><b>{detailRow.status || '—'}</b></div>
-            <div><span>需求数量</span><b>{detailRow.reqQty ?? '—'}</b></div>
+            <div><span>计划数量</span><b>{detailRow.reqQty ?? '—'}</b></div>
             <div><span>产品名称</span><b style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{detailRow.name || '—'}</b></div>
             <div><span>用料</span><b style={{ whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.45 }}>{detailRow.feedMaterial || '—'}</b></div>
             <div><span>物料规格</span><b>{detailRow.model || '—'}</b></div>
@@ -316,7 +316,7 @@ export default function MobileOrders() {
           </label>
           <div className="m-form-grid-2">
             <label>
-              <span>需求数量</span>
+              <span>计划数量</span>
               <InputNumber size="large" min={1} style={{ width: '100%' }} value={form.reqQty} onChange={(v) => setForm({ ...form, reqQty: num(v, 500) })} />
             </label>
             <label>

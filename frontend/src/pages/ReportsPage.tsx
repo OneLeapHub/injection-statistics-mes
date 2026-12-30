@@ -481,7 +481,7 @@ export default function ReportsPage() {
         <div className="stat-card">
           <div className="stat-label">计划数量合计（分组去重）</div>
           <div className="stat-value">{summary.planSum.toLocaleString()}</div>
-          <div className="stat-hint">同产品同用料分组累计需求</div>
+          <div className="stat-hint">同产品同用料分组累计计划数量</div>
         </div>
         <div className="stat-card warn">
           <div className="stat-label">变更数量合计</div>

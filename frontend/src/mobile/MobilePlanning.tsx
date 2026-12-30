@@ -490,7 +490,7 @@ export default function MobilePlanning() {
                 <span>派工单号</span>
                 <span>模具编号</span>
                 <span>品名</span>
-                <span>需求</span>
+                <span>计划</span>
                 <span>开工</span>
                 <span>下达</span>
                 <span />
@@ -678,11 +678,11 @@ export default function MobilePlanning() {
                           </select>
                         </label>
                         <label>
-                          <span>需求数量</span>
+                          <span>计划数量</span>
                           <span className="m-drow-static qty">{it.woNo ? num(it.reqQty).toLocaleString() : '—'}</span>
                         </label>
                         <label>
-                          <span>计划数量</span>
+                          <span>当前计划数量</span>
                           <input
                             type="number"
                             inputMode="numeric"

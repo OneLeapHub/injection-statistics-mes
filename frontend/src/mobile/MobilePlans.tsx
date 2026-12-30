@@ -353,7 +353,7 @@ export default function MobilePlans() {
                               </span>
                             ) : (
                               <span className="m-item-qtip">
-                                当前排产 {curQty.toLocaleString()} / 需求 {num(it.reqQty).toLocaleString()}
+                                当前排产 {curQty.toLocaleString()} / 计划 {num(it.reqQty).toLocaleString()}
                               </span>
                             )}
                           </div>
@@ -436,7 +436,7 @@ export default function MobilePlans() {
                 <div className="d-f"><label>客户</label><div className="v">{detailWo?.customer || detailItem.customer || '—'}</div></div>
                 <div className="d-f"><label>销售代表</label><div className="v">{detailWo?.sales || detailItem.sales || '—'}</div></div>
                 <div className="d-f"><label>模具编号</label><div className="v">{(detailWo?.mold || detailItem.mold) ? <span style={{ display: 'inline-block', padding: '1px 7px', borderRadius: 4, background: '#fff7e6', border: '1px solid #ffd591', color: '#b45309', fontWeight: 600, lineHeight: 1.6 }}>{detailWo?.mold || detailItem.mold}</span> : '—'}</div></div>
-                <div className="d-f"><label>需求数量</label><div className="v qty">{num(detailWo?.qty ?? detailItem.reqQty).toLocaleString()}</div></div>
+                <div className="d-f"><label>计划数量</label><div className="v qty">{num(detailWo?.qty ?? detailItem.reqQty).toLocaleString()}</div></div>
                 {(detailWo?.process || detailItem.process) && (
                   <div className="d-f"><label>工艺要求</label><div className="v">{detailWo?.process || detailItem.process}</div></div>
                 )}
@@ -519,7 +519,7 @@ export default function MobilePlans() {
               <button type="button" className="m-sheet-close" onClick={() => setChangeOpen(false)}><CloseOutlined /></button>
             </div>
             <div className="m-qc-cur">
-              <div><span>需求数量</span><b>{num(currentItem.reqQty).toLocaleString()}</b></div>
+              <div><span>计划数量</span><b>{num(currentItem.reqQty).toLocaleString()}</b></div>
               <div><span>当前排产</span><b>{num(currentItem.qty).toLocaleString()}</b></div>
               <div><span>本次变更</span><b className={delta > 0 ? 'plus' : delta < 0 ? 'minus' : ''}>{delta > 0 ? `+${delta}` : delta}</b></div>
             </div>

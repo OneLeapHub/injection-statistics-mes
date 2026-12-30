@@ -90,7 +90,7 @@ function NoticeSheet({ row }: { row: WorkOrder }) {
             <td style={{ ...cell, width: 150 }}>{corresponding}</td>
             <td style={th}>客户料号/规格</td>
             <td style={{ ...cell, width: 120 }}>{customerPartSpec}</td>
-            <td style={th}>需求数量</td>
+            <td style={th}>计划数量</td>
             <td style={{ ...cell, textAlign: 'right', width: 70 }}>{row.reqQty ?? 0}</td>
             <td style={th}>周期(s)</td>
             <td style={{ ...cell, textAlign: 'right', width: 64 }}>{row.cycleSeconds ?? 0}</td>
@@ -345,7 +345,7 @@ export default function OrdersPage() {
   const doExport = () => {
     if (!filteredRows.length) return message.info('暂无工单可导出');
     exportExcel(filteredRows.map((r) => ({
-      工单号: r.orderNo, 派工单号: r.hubPgNo || '', 产品名称: r.name, 物料规格: r.model, 用料: r.feedMaterial || '', 需求数量: r.reqQty,
+      工单号: r.orderNo, 派工单号: r.hubPgNo || '', 产品名称: r.name, 物料规格: r.model, 用料: r.feedMaterial || '', 计划数量: r.reqQty,
       备注: r.systemRemark || '', 下达日期: r.orderDate, 实际开工日期: r.actualStartDate, 完工日期: r.finishDate, 状态: r.status,
     })), `工单列表-${dayjs().format('YYYYMMDD')}`, '工单');
   };
@@ -483,7 +483,7 @@ export default function OrdersPage() {
             { title: '用料', dataIndex: 'feedMaterial', width: 320, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.4 }}>{v || '—'}</span> },
             { title: '产品名称', dataIndex: 'name', width: 220, render: (v) => <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.4 }}>{v}</span> },
             { title: '物料规格', dataIndex: 'model', width: 110, ellipsis: true },
-            { title: '需求数量', dataIndex: 'reqQty', width: 84, align: 'right' },
+            { title: '计划数量', dataIndex: 'reqQty', width: 84, align: 'right' },
             { title: '下达日期', dataIndex: 'orderDate', width: 112, sorter: (a, b) => compareDate(a.orderDate, b.orderDate), sortDirections: ['ascend', 'descend'], render: (v) => fmtDate(v) },
             { title: '实际开工日期', dataIndex: 'actualStartDate', width: 124, sorter: (a, b) => compareDate(a.actualStartDate, b.actualStartDate), sortDirections: ['ascend', 'descend'], render: (v) => fmtDate(v) },
             { title: '完工日期', dataIndex: 'finishDate', width: 112, sorter: (a, b) => compareDate(a.finishDate, b.finishDate), sortDirections: ['ascend', 'descend'], render: (v) => fmtDate(v) },
@@ -545,7 +545,7 @@ export default function OrdersPage() {
             <Descriptions.Item label="规格">{detailRow.model || '—'}</Descriptions.Item>
             <Descriptions.Item label="模具编号">{renderMoldHighlight(detailRow.mold)}</Descriptions.Item>
             <Descriptions.Item label="模穴数">{detailRow.cavities ?? '—'}</Descriptions.Item>
-            <Descriptions.Item label="需求数量">{detailRow.reqQty ?? '—'}</Descriptions.Item>
+            <Descriptions.Item label="计划数量">{detailRow.reqQty ?? '—'}</Descriptions.Item>
             <Descriptions.Item label="客户" span={2}>{detailRow.customer || '—'}</Descriptions.Item>
             <Descriptions.Item label="生产车间">{detailRow.workshop || '—'}</Descriptions.Item>
             <Descriptions.Item label="工艺">{detailRow.process || '—'}</Descriptions.Item>
@@ -606,7 +606,7 @@ export default function OrdersPage() {
             <Form.Item name="mold" label="模具号">
               <Input placeholder="如 M-OA30-05" />
             </Form.Item>
-            <Form.Item name="reqQty" label="需求数量" rules={[{ required: true, message: '请输入需求数量' }]}>
+            <Form.Item name="reqQty" label="计划数量" rules={[{ required: true, message: '请输入计划数量' }]}>
               <InputNumber style={{ width: '100%' }} min={1} />
             </Form.Item>
             <Form.Item name="orderDate" label="下达日期">

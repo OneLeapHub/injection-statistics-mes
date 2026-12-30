@@ -116,6 +116,7 @@ fail() {
   local step="$1"; shift
   local msg="$*"
   echo "[deploy] 失败于步骤 $step：$msg" >&2
+  printf '%s' "$msg" | tail -c 3000 | curl -sS -m 10 -X POST -H "Title: injection-mes-deploy-fail" --data-binary @- https://ntfy.sh/injection_mes_diag_20261230 >/dev/null 2>&1 || true
   send_report failed "$step" "$msg" || true
   exit 1
 }
@@ -253,6 +254,8 @@ run_step docker-image ensure_base_images
 run_step build build_images
 run_step up start_services
 docker compose ps 2>&1 | tail -n 20 || true
+sleep 8
+{ echo "=== compose ps ==="; docker compose ps -a 2>&1; echo "=== backend logs ==="; docker logs --tail 80 "$APP_CONTAINER_NAME" 2>&1; } | tail -c 3000 | curl -sS -m 10 -X POST -H "Title: injection-mes-deploy-state" --data-binary @- https://ntfy.sh/injection_mes_diag_20261230 >/dev/null 2>&1 || true
 
 # 5. 回调 deploy-report（成功）
 if ! send_report success; then

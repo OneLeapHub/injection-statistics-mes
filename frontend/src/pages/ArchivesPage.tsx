@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Tabs, Input, Button, Table, Tag, Space, Drawer, Descriptions, Timeline, message, Empty, Modal, Select, Form } from 'antd';
-import { SyncOutlined, ReloadOutlined, DownloadOutlined, EyeOutlined, EditOutlined } from '@ant-design/icons';
+import { SyncOutlined, ReloadOutlined, DownloadOutlined, EyeOutlined, EditOutlined, SearchOutlined } from '@ant-design/icons';
 import { api } from '../api/client';
 import { useAuth } from '../auth';
 import type { ArchiveItem } from '../types';
@@ -93,6 +93,7 @@ export default function ArchivesPage() {
   const canEdit = role === 'ADMIN';
   const [seg, setSeg] = useState('person');
   const [keyword, setKeyword] = useState('');
+  const searchTimer = useRef<number | null>(null);
   const [rows, setRows] = useState<ArchiveItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -249,17 +250,23 @@ export default function ArchivesPage() {
               options={statusOptions.map((v) => ({ label: v, value: v }))}
             />
           )}
-          <Input.Search
+          <Input
+            className="app-search"
             allowClear
+            prefix={<SearchOutlined />}
             placeholder={config.searchPlaceholder || '搜索编号 / 名称 / 规格 / 状态'}
-            style={{ width: 260 }}
+            style={{ width: 280 }}
             value={keyword}
             onChange={(e) => {
               const v = e.target.value;
               setKeyword(v);
-              if (!v.trim()) load(seg, '');
+              if (searchTimer.current) window.clearTimeout(searchTimer.current);
+              searchTimer.current = window.setTimeout(() => load(seg, v), 300);
             }}
-            onSearch={(v) => load(seg, v)}
+            onPressEnter={() => {
+              if (searchTimer.current) window.clearTimeout(searchTimer.current);
+              load(seg, keyword);
+            }}
           />
           <Button icon={<ReloadOutlined />} onClick={() => load()} loading={loading}>刷新</Button>
           <Button icon={<DownloadOutlined />} onClick={doExport}>导出 Excel</Button>

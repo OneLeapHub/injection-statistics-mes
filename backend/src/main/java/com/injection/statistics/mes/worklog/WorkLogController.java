@@ -43,15 +43,13 @@ public class WorkLogController {
     }
 
     /**
-     * 报工记录「工单号」下拉选项：返回所选日期前一日下达的工单，并带出派工单号。
+     * 报工记录「派工单号」下拉选项：返回全部派工单（不再限制前一日下达），并带出工单号、产品名称。
      */
     @GetMapping("/work-order-options")
-    public ApiResponse<List<Map<String, Object>>> workOrderOptions(@RequestParam String date) {
-        LocalDate selected = LocalDate.parse(date);
-        LocalDate releaseDate = selected.minusDays(1);
+    public ApiResponse<List<Map<String, Object>>> workOrderOptions(@RequestParam(required = false) String date) {
         List<WorkOrder> orders = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
-                .eq(WorkOrder::getOrderDate, releaseDate)
-                .orderByAsc(WorkOrder::getId));
+                .orderByDesc(WorkOrder::getOrderDate)
+                .orderByDesc(WorkOrder::getId));
         List<Map<String, Object>> result = new ArrayList<>();
         for (WorkOrder wo : orders) {
             if (wo.getOrderNo() == null || wo.getOrderNo().isBlank()) continue;

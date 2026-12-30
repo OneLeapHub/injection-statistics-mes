@@ -853,6 +853,34 @@ body:has(.m-app), body:has(.m-boot) { background: #eef1f8; }
 }
 .wl-warn-confirm:hover { background: linear-gradient(135deg, #4f60f5, #704ef5); }
 
+/* ---------- 全局统一搜索框（圆角白底 + 左侧放大镜） ---------- */
+.app-search.ant-input-affix-wrapper {
+  height: 42px;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid #e4e9f3 !important;
+  border-radius: 12px !important;
+  background: #fff !important;
+  box-shadow: none;
+  font-size: 13.5px;
+}
+.app-search.ant-input-affix-wrapper:hover,
+.app-search.ant-input-affix-wrapper-focused {
+  border-color: #b9bcff !important;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, .09) !important;
+}
+.app-search .ant-input-prefix {
+  color: #9ca6ba;
+  margin-inline-end: 7px;
+  font-size: 15px;
+}
+.app-search .ant-input {
+  background: transparent !important;
+  font-size: 13.5px;
+  height: 38px !important;
+}
+.app-search .ant-input::placeholder { color: #a3adc0; }
+
 /* ---------- 响应式微调 ---------- */
 @media (max-width: 1200px) {
   .page-shell { padding: 18px 18px 28px; }

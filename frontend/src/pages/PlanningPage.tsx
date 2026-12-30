@@ -1,7 +1,7 @@
 import { beijingToday } from '../beijingDate';
 import React, { useEffect, useMemo, useState } from 'react';
 import { DatePicker, Button, Table, Tag, Space, Input, Select, InputNumber, message, Empty, Spin, Popconfirm, Modal, Descriptions, Form, Upload, Segmented } from 'antd';
-import { PlusOutlined, SyncOutlined, SendOutlined, DeleteOutlined, ReloadOutlined, ProjectOutlined, CalendarOutlined, EditOutlined, UploadOutlined, SaveOutlined } from '@ant-design/icons';
+import { PlusOutlined, SyncOutlined, SendOutlined, DeleteOutlined, ReloadOutlined, ProjectOutlined, CalendarOutlined, EditOutlined, UploadOutlined, SaveOutlined, SearchOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
@@ -427,10 +427,12 @@ export default function PlanningPage() {
                 showSearch
                 optionFilterProp="label"
               />
-              <Input.Search
+              <Input
+                className="app-search"
                 allowClear
+                prefix={<SearchOutlined />}
                 placeholder="搜索工单号 / 派工单号 / 产品 / 客户 / 物料 / 模具"
-                style={{ width: 260 }}
+                style={{ width: 300 }}
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
               />

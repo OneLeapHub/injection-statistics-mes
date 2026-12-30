@@ -306,11 +306,17 @@ export default function WorkLogsPage() {
                       style={{ width: '100%' }}
                       disabled={!canEdit}
                       value={r.hubPgNo || undefined}
-                      placeholder="选择前一日下达派工单"
+                      placeholder="搜索派工单号 / 工单号 / 产品名称"
                       allowClear
                       showSearch
                       optionFilterProp="label"
-                      notFoundContent="前一日暂无下达派工单"
+                      filterOption={(input, option) => {
+                        const value = String(option?.value || '');
+                        const o = orderOptions.find((x) => (x.hubPgNo || x.orderNo) === value);
+                        const text = [option?.label, o?.orderNo, o?.hubPgNo, o?.name, o?.model].join(' ').toLowerCase();
+                        return text.includes(input.trim().toLowerCase());
+                      }}
+                      notFoundContent="暂无匹配派工单"
                       options={orderOptions.map((o) => ({ label: o.hubPgNo || o.orderNo, value: o.hubPgNo || o.orderNo }))}
                       onChange={(v) => {
                         const opt = orderOptions.find((o) => (o.hubPgNo || o.orderNo) === v);

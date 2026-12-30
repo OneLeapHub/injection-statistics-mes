@@ -647,10 +647,11 @@ export default function AdminPage() {
               </div>
               <Space wrap>
                 <Input
+                  className="app-search"
                   allowClear
                   prefix={<SearchOutlined />}
                   placeholder="搜索姓名 / 用户名 / 部门 / 岗位"
-                  style={{ width: 230 }}
+                  style={{ width: 260 }}
                   value={keyword}
                   onChange={(e) => setKeyword(e.target.value)}
                 />
@@ -1062,13 +1063,15 @@ export default function AdminPage() {
                       options={feishuViews.map((v) => ({ value: v.viewId, label: `${v.viewName}（${v.recordCount}）` }))}
                     />
                   )}
-                  <Input.Search
+                  <Input
+                    className="app-search"
                     allowClear
+                    prefix={<SearchOutlined />}
                     placeholder="搜索记录内容"
-                    style={{ width: 220 }}
+                    style={{ width: 240 }}
                     value={feishuKeyword}
                     onChange={(e) => setFeishuKeyword(e.target.value)}
-                    onSearch={(v) => searchFeishuRecords(v)}
+                    onPressEnter={() => searchFeishuRecords(feishuKeyword)}
                   />
                   <Button icon={<SyncOutlined spin={feishuLoading} />} onClick={() => searchFeishuRecords(feishuKeyword)}>刷新预览</Button>
                 </Space>

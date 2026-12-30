@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Button, Table, Tag, Space, Input, Select, Modal, Form, DatePicker, InputNumber,
   Popconfirm, message, Empty, Segmented, Tooltip, Descriptions,
 } from 'antd';
-import { PlusOutlined, SyncOutlined, ReloadOutlined, DownloadOutlined, PlayCircleOutlined, CheckCircleOutlined, ApiOutlined, CopyOutlined } from '@ant-design/icons';
+import { PlusOutlined, SyncOutlined, ReloadOutlined, DownloadOutlined, PlayCircleOutlined, CheckCircleOutlined, ApiOutlined, CopyOutlined, SearchOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
@@ -148,6 +148,7 @@ export default function OrdersPage() {
   const [statusFilter, setStatusFilter] = useState('全部');
   const [orderType, setOrderType] = useState<(typeof ORDER_TYPES)[number]>('全部');
   const [keyword, setKeyword] = useState('');
+  const searchTimer = useRef<number | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<WorkOrder | null>(null);
@@ -354,13 +355,23 @@ export default function OrdersPage() {
           <div className="page-sub">金蝶工单同步、开工/完工状态流转；已完工工单自动锁定不可编辑删除</div>
         </div>
         <Space wrap>
-          <Input.Search
+          <Input
+            className="app-search"
             allowClear
+            prefix={<SearchOutlined />}
             placeholder="搜索工单号 / 派工单号 / 产品 / 客户 / 模具号"
-            style={{ width: 240 }}
+            style={{ width: 280 }}
             value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            onSearch={(v) => load(statusFilter, v)}
+            onChange={(e) => {
+              const v = e.target.value;
+              setKeyword(v);
+              if (searchTimer.current) window.clearTimeout(searchTimer.current);
+              searchTimer.current = window.setTimeout(() => load(statusFilter, v), 300);
+            }}
+            onPressEnter={() => {
+              if (searchTimer.current) window.clearTimeout(searchTimer.current);
+              load(statusFilter, keyword);
+            }}
           />
           <Space size={6}>
             <span style={{ color: '#647987', fontSize: 12 }}>类型</span>

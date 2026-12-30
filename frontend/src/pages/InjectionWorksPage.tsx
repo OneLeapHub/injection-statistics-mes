@@ -78,6 +78,9 @@ export default function InjectionWorksPage() {
   const [rows, setRows] = useState<EmpWorkRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState<Query>(EMPTY_QUERY);
+  const queryRef = useRef(query);
+  queryRef.current = query;
+  const searchTimer = useRef<number | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detail, setDetail] = useState<EmpWorkRow | null>(null);
@@ -112,7 +115,8 @@ export default function InjectionWorksPage() {
   }, []);
 
   const patchQuery = (patch: Partial<Query>) => {
-    const next = { ...query, ...patch };
+    const next = { ...queryRef.current, ...patch };
+    queryRef.current = next;
     setQuery(next);
     return next;
   };
@@ -326,13 +330,22 @@ export default function InjectionWorksPage() {
             }}
           />
           <Input
+            className="app-search"
             allowClear
             prefix={<SearchOutlined />}
-            placeholder="机台号"
-            style={{ width: 112 }}
+            placeholder="搜索机台号"
+            style={{ width: 150 }}
             value={query.machine}
-            onChange={(e) => setQuery((q) => ({ ...q, machine: e.target.value }))}
-            onPressEnter={() => load()}
+            onChange={(e) => {
+              const v = e.target.value;
+              patchQuery({ machine: v });
+              if (searchTimer.current) window.clearTimeout(searchTimer.current);
+              searchTimer.current = window.setTimeout(() => load(queryRef.current), 300);
+            }}
+            onPressEnter={() => {
+              if (searchTimer.current) window.clearTimeout(searchTimer.current);
+              load(queryRef.current);
+            }}
           />
           <DatePicker.RangePicker
             allowClear
@@ -343,13 +356,23 @@ export default function InjectionWorksPage() {
               load(next);
             }}
           />
-          <Input.Search
+          <Input
+            className="app-search"
             allowClear
-            placeholder="操作人 / 产品名称 / 备注"
-            style={{ width: 250 }}
+            prefix={<SearchOutlined />}
+            placeholder="搜索操作人 / 产品名称 / 备注 / 事项说明"
+            style={{ width: 300 }}
             value={query.keyword}
-            onChange={(e) => setQuery((q) => ({ ...q, keyword: e.target.value }))}
-            onSearch={() => load()}
+            onChange={(e) => {
+              const v = e.target.value;
+              patchQuery({ keyword: v });
+              if (searchTimer.current) window.clearTimeout(searchTimer.current);
+              searchTimer.current = window.setTimeout(() => load(queryRef.current), 300);
+            }}
+            onPressEnter={() => {
+              if (searchTimer.current) window.clearTimeout(searchTimer.current);
+              load(queryRef.current);
+            }}
           />
           <Button type="primary" icon={<SearchOutlined />} onClick={() => load()} loading={loading}>查询</Button>
           <Button onClick={reset}>重置</Button>

@@ -1,5 +1,5 @@
 import { beijingToday } from '../beijingDate';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DatePicker, Spin, InputNumber, Modal, message, Popconfirm } from 'antd';
 import {
   LeftOutlined, RightOutlined, ReloadOutlined, SaveOutlined, SendOutlined,
@@ -40,10 +40,12 @@ export default function MobileReports() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyRows, setHistoryRows] = useState<any[]>([]);
   const [changeOpen, setChangeOpen] = useState(false);
+  const loadSeqRef = useRef(0);
 
   const currentDay = dayjs(date).format('D');
 
   const load = async (d = date, silent = false) => {
+    const seq = ++loadSeqRef.current;
     if (!silent) setLoading(true);
     try {
       const [r, pl, ch] = await Promise.all([
@@ -55,15 +57,16 @@ export default function MobileReports() {
           params: { from: dayjs(d).startOf('month').format('YYYY-MM-DD'), to: d },
         }),
       ]);
+      if (seq !== loadSeqRef.current) return;
       setReport(r);
       setRows((r?.rows || []).map((x) => ({ ...x, daily: x.daily || {} })));
       setPlans(pl || []);
       setChanges(ch || []);
       setDirty(false);
     } catch {
-      message.error('报表加载失败');
+      if (seq === loadSeqRef.current) message.error('报表加载失败');
     } finally {
-      if (!silent) setLoading(false);
+      if (!silent && seq === loadSeqRef.current) setLoading(false);
     }
   };
 

@@ -1,5 +1,5 @@
 import { beijingToday } from '../beijingDate';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DatePicker, Button, Table, Tag, Space, InputNumber, message, Drawer, Popconfirm, Empty, Spin, Tooltip } from 'antd';
 import { ReloadOutlined, SaveOutlined, SendOutlined, HistoryOutlined, DownloadOutlined, DiffOutlined, DeleteOutlined, SyncOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -50,11 +50,13 @@ export default function ReportsPage() {
   const [historyRows, setHistoryRows] = useState<any[]>([]);
   const [changeOpen, setChangeOpen] = useState(false);
   const [changeProduct, setChangeProduct] = useState('');
+  const loadSeqRef = useRef(0);
 
   const monthStart = dayjs(date).startOf('month').format('YYYY-MM-DD');
   const currentDay = dayjs(date).format('D');
 
   const load = async (d = date, silent = false) => {
+    const seq = ++loadSeqRef.current;
     if (!silent) setLoading(true);
     try {
       const [r, pl, ch] = await Promise.all([
@@ -62,13 +64,15 @@ export default function ReportsPage() {
         api.get<ProductionPlan[]>('/production-plans/list', { params: { from: dayjs(d).startOf('month').format('YYYY-MM-DD'), to: d } }),
         api.get<QtyChange[]>('/plan-qty-changes', { params: { from: dayjs(d).startOf('month').format('YYYY-MM-DD'), to: d } }),
       ]);
+      // 快速切换日期时丢弃旧请求结果，避免30号/28号数据串页
+      if (seq !== loadSeqRef.current) return;
       setReport(r);
       setRows((r?.rows || []).map((x) => ({ ...x, daily: x.daily || {} })));
       setPlans(pl || []);
       setChanges(ch || []);
       setDirty(false);
     } finally {
-      if (!silent) setLoading(false);
+      if (!silent && seq === loadSeqRef.current) setLoading(false);
     }
   };
 

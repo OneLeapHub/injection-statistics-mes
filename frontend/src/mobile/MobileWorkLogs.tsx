@@ -1,5 +1,5 @@
 import { beijingToday } from '../beijingDate';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { DatePicker, Select, Input, Spin, message, Popconfirm, Modal } from 'antd';
 import {
   LeftOutlined, RightOutlined, PlusOutlined, SaveOutlined, SyncOutlined,
@@ -29,6 +29,7 @@ export default function MobileWorkLogs() {
   const [importing, setImporting] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [warnOpen, setWarnOpen] = useState(false);
+  const loadSeqRef = useRef(0);
 
   const pendingStartRows = rows
     .map((r, idx) => ({ r, idx }))
@@ -39,12 +40,14 @@ export default function MobileWorkLogs() {
     : `${pendingNames[0] || '当前机台'}未确认开工`;
 
   const load = async (d = date, applyStart = false, silent = false) => {
+    const seq = ++loadSeqRef.current;
     if (!silent) setLoading(true);
     try {
       const [data, options] = await Promise.all([
         api.get<WorkLogRow[]>('/work-logs', { params: { date: d } }),
         api.get<WorkOrderOption[]>('/work-logs/work-order-options', { params: { date: d } }).catch(() => []),
       ]);
+      if (seq !== loadSeqRef.current) return;
       setOrderOptions(options || []);
       const optionByNo = new Map((options || []).map((o) => [String(o.orderNo || '').trim(), o]));
       let next = (data || []).map((r) => {
@@ -117,9 +120,9 @@ export default function MobileWorkLogs() {
       setRows(next);
       setDirty(dirtyNow);
     } catch {
-      message.error('报工记录加载失败');
+      if (seq === loadSeqRef.current) message.error('报工记录加载失败');
     } finally {
-      if (!silent) setLoading(false);
+      if (!silent && seq === loadSeqRef.current) setLoading(false);
     }
   };
 

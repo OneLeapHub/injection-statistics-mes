@@ -11,6 +11,7 @@ import com.injection.statistics.mes.plan.PlanWorkOrderSyncService;
 import com.injection.statistics.mes.report.ProductionReport;
 import com.injection.statistics.mes.report.ProductionReportMapper;
 import com.injection.statistics.mes.report.ReportBuilderService;
+import com.injection.statistics.mes.report.WorkLogReportSyncService;
 import com.injection.statistics.mes.system.SettingService;
 import com.injection.statistics.mes.sync.SyncLog;
 import com.injection.statistics.mes.sync.SyncLogMapper;
@@ -34,6 +35,7 @@ public class WorkLogController {
     private final SyncLogMapper syncLogMapper;
     private final SettingService settingService;
     private final ReportBuilderService reportBuilderService;
+    private final WorkLogReportSyncService workLogReportSyncService;
     private final PlanWorkOrderSyncService planWorkOrderSyncService;
     private final ProductionReportMapper reportMapper;
     private final EmployeeReportSyncService employeeReportSyncService;
@@ -276,8 +278,8 @@ public class WorkLogController {
                 startedOrders.add(wo.getOrderNo());
             }
         }
-        // 报工记录保存后自动刷新当日生产报表草稿（无已发布计划时自动跳过）
-        reportBuilderService.generateDraft(d);
+        // 报工记录保存后按当天日期（机台号+派工单号）生成/更新当日生产报表
+        if (workLogReportSyncService.syncDate(d) == null) reportBuilderService.generateDraft(d);
         settingService.put("worklogsSavedAt", LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")), "报工记录保存时间");
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("rows", saved);
@@ -292,9 +294,12 @@ public class WorkLogController {
         String date = body == null ? null : text(body.get("date"), null);
         LocalDate d = date == null || date.isBlank() ? com.injection.statistics.mes.common.BusinessDate.todayDate() : LocalDate.parse(date);
         long workLogCount = mapper.selectCount(Wrappers.<WorkLog>lambdaQuery().eq(WorkLog::getLogDate, d));
-        // 先按生产计划生成/刷新草稿，再按已提交的注塑报工记录回填并自动补建报表行
-        reportBuilderService.generateDraft(d);
-        Map<String, Object> syncResult = employeeReportSyncService.syncDates(List.of(d));
+        // 严格按所选日期的报工记录（机台号+派工单号）生成/更新报表；无报工时再走原计划/注塑报工兜底
+        ProductionReport synced = workLogReportSyncService.syncDate(d);
+        if (synced == null) {
+            reportBuilderService.generateDraft(d);
+            employeeReportSyncService.syncDates(List.of(d));
+        }
         ProductionReport report = reportMapper.selectOne(Wrappers.<ProductionReport>lambdaQuery()
                 .eq(ProductionReport::getReportDate, d).orderByDesc(ProductionReport::getVersion).last("LIMIT 1"));
         if (report == null) {
@@ -320,8 +325,8 @@ public class WorkLogController {
         result.put("workLogCount", workLogCount);
         result.put("reportId", report.getId());
         result.put("reportVersion", report.getVersion());
-        result.put("reportSync", syncResult.get("report"));
-        result.put("attendanceSync", syncResult.get("attendance"));
+        result.put("reportSync", Map.of("days", 1, "rows", reportRowCount));
+        result.put("attendanceSync", null);
         result.put("syncedAt", now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
         return ApiResponse.ok(result);
     }

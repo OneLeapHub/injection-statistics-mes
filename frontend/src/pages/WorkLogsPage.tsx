@@ -1,5 +1,5 @@
 import { beijingToday } from '../beijingDate';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { DatePicker, Button, Table, Tag, Space, Input, Select, message, Empty, Spin, Modal } from 'antd';
 import { PlusOutlined, SaveOutlined, SyncOutlined, DeleteOutlined, ReloadOutlined, ImportOutlined, DownloadOutlined, WarningOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -29,6 +29,7 @@ export default function WorkLogsPage() {
   const [syncing, setSyncing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [warnOpen, setWarnOpen] = useState(false);
+  const loadSeqRef = useRef(0);
 
   const pendingStartRows = rows
     .map((r, idx) => ({ r, idx }))
@@ -39,12 +40,14 @@ export default function WorkLogsPage() {
     : `${pendingNames[0] || '当前机台'}未确认开工`;
 
   const load = async (d = date, applyStart = false) => {
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     try {
       const [data, options] = await Promise.all([
         api.get<WorkLogRow[]>('/work-logs', { params: { date: d } }),
         api.get<WorkOrderOption[]>('/work-logs/work-order-options', { params: { date: d } }).catch(() => []),
       ]);
+      if (seq !== loadSeqRef.current) return;
       setOrderOptions(options || []);
       const optionByNo = new Map((options || []).map((o) => [String(o.orderNo || '').trim(), o]));
       let next = (data || []).map((r) => {
@@ -118,7 +121,7 @@ export default function WorkLogsPage() {
       setRows(next);
       setDirty(dirtyNow);
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
     }
   };
 

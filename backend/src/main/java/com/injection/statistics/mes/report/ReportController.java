@@ -32,6 +32,7 @@ public class ReportController {
     private final ProductionReportMapper mapper;
     private final ObjectMapper objectMapper;
     private final ReportBuilderService reportBuilderService;
+    private final WorkLogReportSyncService workLogReportSyncService;
     private final EmployeeReportSyncService employeeReportSyncService;
     private final WorkOrderMapper workOrderMapper;
     private final WorkLogMapper workLogMapper;
@@ -43,10 +44,15 @@ public class ReportController {
     public ApiResponse<Map<String, Object>> current(@RequestParam(required = false) String date) {
         LocalDate d = parseDate(date);
         ProductionReport report = latest(d);
+        // 草稿报表按当天报工记录（机台号+派工单号）实时生成/更新；已发布报表保持只读
+        if (report == null || "草稿".equals(report.getStatus())) {
+            ProductionReport synced = workLogReportSyncService.syncDate(d);
+            if (synced != null) report = synced;
+        }
         if (report == null) {
             report = reportBuilderService.generateDraft(d);
         }
-        // 没有生产计划时，按已提交的注塑报工记录自动生成报表（若当日已有草稿/已发布报表则直接读取，不覆盖人工修改）
+        // 没有当天报工记录时，按已提交的注塑报工记录自动生成报表兜底
         if (report == null) {
             try {
                 employeeReportSyncService.syncDates(List.of(d));
@@ -129,6 +135,10 @@ public class ReportController {
         LocalDate d = parseDate(date);
         ProductionReport report = latest(d);
         if (report == null || "草稿".equals(report.getStatus())) {
+            ProductionReport synced = workLogReportSyncService.syncDate(d);
+            if (synced != null) report = synced;
+        }
+        if (report == null || "草稿".equals(report.getStatus())) {
             ProductionReport generated = reportBuilderService.generateDraft(d);
             if (generated != null) report = generated;
             else {
@@ -154,7 +164,14 @@ public class ReportController {
     public ApiResponse<Map<String, Object>> syncFromReports(@RequestBody(required = false) Map<String, Object> body) {
         String date = body == null ? null : str(body.get("date"));
         LocalDate d = parseDate(date);
-        Map<String, Object> sync = employeeReportSyncService.syncDates(List.of(d));
+        ProductionReport synced = workLogReportSyncService.syncDate(d);
+        Map<String, Object> sync = new LinkedHashMap<>();
+        sync.put("report", Map.of("days", synced == null ? 0 : 1, "rows", synced == null ? 0 : reportBuilderService.countRows(synced)));
+        if (synced == null) {
+            Map<String, Object> fallback = employeeReportSyncService.syncDates(List.of(d));
+            sync.put("report", fallback.get("report"));
+            sync.put("attendance", fallback.get("attendance"));
+        }
         ProductionReport report = latest(d);
         if (report == null) {
             report = reportBuilderService.generateDraft(d);
@@ -235,10 +252,10 @@ public class ReportController {
             if (wo.getOrderNo() != null && !wo.getOrderNo().isBlank()) byWoNo.putIfAbsent(wo.getOrderNo().trim(), wo);
         }
         LocalDate monthStart = reportDate == null ? null : reportDate.withDayOfMonth(1);
+        // 日期一一对应：只读取与报表日期同一天的报工记录，避免30号报工记录串到28号报表
         List<WorkLog> logs = reportDate == null ? List.of() : workLogMapper.selectList(Wrappers.<WorkLog>lambdaQuery()
-                .ge(WorkLog::getLogDate, monthStart)
-                .le(WorkLog::getLogDate, reportDate)
-                .orderByDesc(WorkLog::getLogDate).orderByDesc(WorkLog::getId));
+                .eq(WorkLog::getLogDate, reportDate)
+                .orderByDesc(WorkLog::getId));
         for (JsonNode node : rows) {
             if (!(node instanceof ObjectNode)) continue;
             ObjectNode row = (ObjectNode) node;
@@ -247,7 +264,7 @@ public class ReportController {
             String machine = safe(row.path("machine").asText(""));
             String feed = "";
             // 优先按报工记录里的派工单号匹配：报工记录用哪张派工单，生产报表就带出哪张派工单及其计划数量
-            List<WorkOrder> reportedOrders = findReportedOrders(logs, byPg, byWoNo, machine, product);
+            List<WorkOrder> reportedOrders = findReportedOrders(logs, byPg, byWoNo, machine, product, material);
             if (!reportedOrders.isEmpty()) {
                 for (WorkOrder wo : reportedOrders) {
                     if (wo.getFeedMaterial() != null && !wo.getFeedMaterial().isBlank()) { feed = wo.getFeedMaterial().trim(); break; }
@@ -346,10 +363,12 @@ public class ReportController {
         }
     }
 
-    /** 从报工记录（work_log）里找出该机台、该产品最新一条记录所用的派工单/工单 */
+    /** 从当天报工记录里汇总该机台、该产品所有记录所用的派工单/工单（同一机台同产品多个派工单合并） */
     private List<WorkOrder> findReportedOrders(List<WorkLog> logs, Map<String, WorkOrder> byPg,
-                                               Map<String, WorkOrder> byWoNo, String machine, String product) {
+                                               Map<String, WorkOrder> byWoNo, String machine, String product, String rowMaterial) {
         if (logs == null || logs.isEmpty()) return List.of();
+        List<WorkOrder> matched = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
         for (WorkLog log : logs) {
             if (!sameMachine(log.getMachine(), machine)) continue;
             List<String[]> refs = new ArrayList<>();
@@ -365,18 +384,20 @@ public class ReportController {
             if (refs.isEmpty() && log.getWoNo() != null && !log.getWoNo().isBlank()) {
                 refs.add(new String[]{safe(log.getWoNo()), ""});
             }
-            List<WorkOrder> matched = new ArrayList<>();
-            Set<String> seen = new LinkedHashSet<>();
             for (String[] ref : refs) {
                 WorkOrder wo = !ref[1].isEmpty() ? byPg.get(ref[1]) : null;
                 if (wo == null && !ref[0].isEmpty()) wo = byWoNo.get(ref[0]);
                 if (wo == null || !productMatches(wo, product)) continue;
+                if (!rowMaterial.isEmpty()) {
+                    String feed = safe(wo.getFeedMaterial());
+                    String code = safe(wo.getMaterial());
+                    if (!rowMaterial.equals(feed) && !rowMaterial.equals(code)) continue;
+                }
                 String key = safe(wo.getHubPgNo()).isEmpty() ? safe(wo.getOrderNo()) : safe(wo.getHubPgNo());
                 if (seen.add(key)) matched.add(wo);
             }
-            if (!matched.isEmpty()) return matched;
         }
-        return List.of();
+        return matched;
     }
 
     private boolean sameMachine(String a, String b) {

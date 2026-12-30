@@ -222,22 +222,56 @@ public class ReportController {
     }
 
     private void fillPlanOrdersFromWorkOrders(ArrayNode rows) {
-        List<WorkOrder> orders = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
-                .ne(WorkOrder::getStatus, "已完工")
+        List<WorkOrder> allOrders = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
                 .orderByAsc(WorkOrder::getOrderDate).orderByAsc(WorkOrder::getId));
-        if (orders == null || orders.isEmpty()) return;
+        if (allOrders == null || allOrders.isEmpty()) return;
+        Map<String, WorkOrder> byPg = new HashMap<>();
+        Map<String, WorkOrder> byWoNo = new HashMap<>();
+        for (WorkOrder wo : allOrders) {
+            if (wo.getHubPgNo() != null && !wo.getHubPgNo().isBlank()) byPg.putIfAbsent(wo.getHubPgNo().trim(), wo);
+            if (wo.getOrderNo() != null && !wo.getOrderNo().isBlank()) byWoNo.putIfAbsent(wo.getOrderNo().trim(), wo);
+        }
         for (JsonNode node : rows) {
             if (!(node instanceof ObjectNode)) continue;
             ObjectNode row = (ObjectNode) node;
-            JsonNode existing = row.get("orders");
-            if (existing != null && existing.isArray() && existing.size() > 0) continue;
             String product = safe(row.path("product").asText(""));
             String material = safe(row.path("material").asText(""));
+            // 按派工单号找到工单，把用料统一成工单管理里的派工单用料明细（feedMaterial）
+            String feed = "";
+            JsonNode existing = row.get("orders");
+            if (existing != null && existing.isArray()) {
+                for (JsonNode o : existing) {
+                    String pg = safe(o.path("hubPgNo").asText(""));
+                    String woNo = safe(o.path("woNo").asText(""));
+                    WorkOrder wo = !pg.isEmpty() ? byPg.get(pg) : null;
+                    if (wo == null && !woNo.isEmpty()) wo = byWoNo.get(woNo);
+                    if (wo != null && wo.getFeedMaterial() != null && !wo.getFeedMaterial().isBlank()) {
+                        feed = wo.getFeedMaterial().trim();
+                        break;
+                    }
+                }
+            }
+            if (feed.isEmpty() && !product.isEmpty()) {
+                for (WorkOrder wo : allOrders) {
+                    if (!safe(wo.getName()).equals(product)) continue;
+                    boolean matMatch = material.equals(safe(wo.getMaterial())) || material.equals(safe(wo.getFeedMaterial()));
+                    if (matMatch && wo.getFeedMaterial() != null && !wo.getFeedMaterial().isBlank()) {
+                        feed = wo.getFeedMaterial().trim();
+                        break;
+                    }
+                }
+            }
+            if (!feed.isEmpty() && !feed.equals(material)) {
+                row.put("material", feed);
+                material = feed;
+            }
+            if (existing != null && existing.isArray() && existing.size() > 0) continue;
             if (product.isEmpty()) continue;
             ArrayNode list = objectMapper.createArrayNode();
             Set<String> dates = new LinkedHashSet<>();
             BigDecimal total = BigDecimal.ZERO;
-            for (WorkOrder wo : orders) {
+            for (WorkOrder wo : allOrders) {
+                if ("已完工".equals(wo.getStatus())) continue;
                 if (!safe(wo.getName()).equals(product)) continue;
                 boolean matMatch = material.equals(safe(wo.getMaterial())) || material.equals(safe(wo.getFeedMaterial()));
                 if (!matMatch) continue;

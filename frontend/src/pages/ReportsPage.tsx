@@ -428,7 +428,7 @@ export default function ReportsPage() {
       </div>
 
       {!hideSummary && (
-      <div className="stat-grid stat-grid-5">
+      <div className="stat-grid stat-grid-compact">
         <div className="stat-card">
           <div className="stat-label">计划数量合计（分组去重）</div>
           <div className="stat-value">{summary.planSum.toLocaleString()}</div>
@@ -465,7 +465,7 @@ export default function ReportsPage() {
             pagination={false}
             dataSource={mergedRows}
             locale={{ emptyText: <Empty description="暂无报表数据" /> }}
-            scroll={{ x: 3360, y: 'calc(100vh - 380px)' }}
+            scroll={{ x: 3360, y: 'calc(100vh - 310px)' }}
             columns={columns}
           />
         </Spin>

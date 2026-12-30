@@ -110,7 +110,7 @@ send_report() {
   fi
   if [ -z "$CONTRACT_VERSION" ]; then
     CONTRACT_VERSION="$(node -p "require('./contracts/package.json').contractVersion" 2>/dev/null || true)"
-    [ -n "$CONTRACT_VERSION" ] || CONTRACT_VERSION="contract-r14"
+    [ -n "$CONTRACT_VERSION" ] || CONTRACT_VERSION="contract-r15"
   fi
   body="$(REPORT_COMMIT="$COMMIT_FULL" REPORT_ENV="$ENV_NAME" REPORT_CV="$CONTRACT_VERSION" REPORT_RESULT="$result" REPORT_STEP="$step" REPORT_LOG="$log" node -e '
     const p = {

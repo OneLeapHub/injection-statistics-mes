@@ -49,8 +49,25 @@ const HEADER_MAP: Record<string, string> = {
   '状态': 'status',
 };
 
-const norm = (v: any) => String(v ?? '').replace(/\s+/g, '').trim();
+// 单次最多解析 10000 行，避免带有大量空白格式行的 Excel 在浏览器里卡死
+const MAX_PARSE_ROWS = 10000;
+
+export interface InjectionWorksParseResult {
+  rows: any[];
+  /** 有内容但缺少有效“工作日期”而被跳过的行数 */
+  skipped: number;
+}
+
 const pad = (n: number) => String(n).padStart(2, '0');
+
+/** 统一表头写法：去 BOM / 空白，全角括号转半角，英文转小写 */
+const norm = (v: any) => String(v ?? '')
+  .replace(/^\uFEFF/, '')
+  .replace(/\s+/g, '')
+  .replace(/（/g, '(')
+  .replace(/）/g, ')')
+  .toLowerCase()
+  .trim();
 
 function formatDateParts(y: number, m: number, d: number): string | null {
   if (!y || !m || !d) return null;
@@ -101,25 +118,45 @@ function parseDateTime(raw: any): any {
 }
 
 function parseNum(raw: any): any {
-  if (raw === null || raw === undefined) return '';
+  if (raw === null || raw === undefined || raw === '') return '';
   const s = String(raw).replace(/,/g, '').replace(/小时|h|H/g, '').trim();
   if (!s || !/^-?\d+(\.\d+)?$/.test(s)) return '';
   return Number(s);
 }
 
-export async function parseInjectionWorksExcel(file: File): Promise<any[]> {
+export async function parseInjectionWorksExcel(file: File): Promise<InjectionWorksParseResult> {
   let wb: XLSX.WorkBook;
   if (/\.csv$/i.test(file.name)) {
     const text = await file.text();
-    wb = XLSX.read(text, { type: 'string' });
+    wb = XLSX.read(text, { type: 'string', dense: true });
   } else {
     const buf = await file.arrayBuffer();
-    wb = XLSX.read(buf, { type: 'array', cellDates: true });
+    // sheetRows 限制解析行数：即使工作表尾带百万行格式行，也不会把整张表读进内存
+    wb = XLSX.read(buf, {
+      type: 'array',
+      cellDates: true,
+      dense: true,
+      sheetRows: MAX_PARSE_ROWS + 5,
+    });
   }
-  const ws = wb.Sheets[wb.SheetNames[0]];
-  if (!ws) return [];
-  const aoa = XLSX.utils.sheet_to_json<any[]>(ws, { header: 1, defval: '', raw: true });
-  if (!aoa.length) return [];
+  const ws = wb.Sheets[wb.SheetNames[0]] as any;
+  if (!ws) return { rows: [], skipped: 0 };
+
+  // 再限制一次读取范围，防止 !ref 因整列格式被撑到 1048576 行
+  let readOpts: any = { header: 1, defval: '', raw: true, blankrows: false };
+  if (ws['!ref']) {
+    const range = XLSX.utils.decode_range(ws['!ref']);
+    readOpts = {
+      ...readOpts,
+      range: {
+        s: { r: range.s.r, c: range.s.c },
+        e: { r: Math.min(range.e.r, range.s.r + MAX_PARSE_ROWS + 4), c: range.e.c },
+      },
+    };
+  }
+  const aoa = XLSX.utils.sheet_to_json<any[]>(ws, readOpts);
+  if (!aoa.length) return { rows: [], skipped: 0 };
+
   const headerIdx = aoa.findIndex((r) => Array.isArray(r)
     && r.some((c) => ['工作日期', '日期'].includes(norm(c))));
   if (headerIdx < 0) {
@@ -128,14 +165,19 @@ export async function parseInjectionWorksExcel(file: File): Promise<any[]> {
   const headers = (aoa[headerIdx] || []).map(norm);
   const keys = headers.map((h) => HEADER_MAP[h] || '');
   if (!keys.includes('workDate')) throw new Error('未找到“工作日期”列');
+
   const rows: any[] = [];
+  let skipped = 0;
   for (let i = headerIdx + 1; i < aoa.length; i++) {
     const vals = aoa[i] || [];
     if (!vals.some((v) => String(v ?? '').trim() !== '')) continue;
     const obj: Record<string, any> = {};
     keys.forEach((k, j) => { if (k) obj[k] = vals[j]; });
     const workDate = parseDate(obj.workDate);
-    if (!workDate) continue;
+    if (!workDate) {
+      skipped++;
+      continue;
+    }
     const record: Record<string, any> = {
       workDate,
       employeeName: String(obj.employeeName ?? '').trim(),
@@ -171,6 +213,9 @@ export async function parseInjectionWorksExcel(file: File): Promise<any[]> {
       status: String(obj.status ?? '').trim() || '已提交',
     };
     rows.push(record);
+    if (rows.length > MAX_PARSE_ROWS) {
+      throw new Error(`表格数据超过 ${MAX_PARSE_ROWS} 行，请拆分为多个文件后分批导入`);
+    }
   }
-  return rows;
+  return { rows, skipped };
 }

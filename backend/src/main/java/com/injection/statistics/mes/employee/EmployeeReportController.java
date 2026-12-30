@@ -194,87 +194,167 @@ public class EmployeeReportController {
 
     @PostMapping("/manage/import")
     @PreAuthorize("hasAnyRole('STAT','MANAGER','ADMIN')")
-    @Transactional
     public ApiResponse<Map<String, Object>> manageImport(@RequestBody Map<String, Object> body) {
         Object rawRows = body.get("rows");
         if (!(rawRows instanceof List<?> list) || list.isEmpty()) {
             throw new BusinessException("没有可导入的数据");
         }
-        if (list.size() > 5000) throw new BusinessException("单次最多导入 5000 条记录");
+        if (list.size() > 5000) throw new BusinessException("单次最多导入 5000 条记录，请分批导入");
+        int rowOffset = Math.max(0, safeInt(body.get("rowOffset"), 0));
         int imported = 0;
         int skipped = 0;
+        int errorCount = 0;
+        List<String> errors = new ArrayList<>();
         LocalDateTime now = LocalDateTime.now();
-        for (Object item : list) {
-            if (!(item instanceof Map<?, ?> m)) { skipped++; continue; }
+        // 不开启整批事务：逐行写入，单行异常只跳过该行，不影响其它已通过校验的数据
+        for (int idx = 0; idx < list.size(); idx++) {
+            Object item = list.get(idx);
+            int rowNo = rowOffset + idx + 1;
+            if (!(item instanceof Map<?, ?> m)) {
+                skipped++;
+                errorCount++;
+                addImportError(errors, rowNo, "数据格式不正确");
+                continue;
+            }
             LocalDate workDate = tryParseImportDate(str(m.get("workDate")));
-            if (workDate == null) { skipped++; continue; }
-            EmployeeInjectionReport entity = new EmployeeInjectionReport();
-            entity.setWorkDate(workDate);
+            if (workDate == null) {
+                skipped++;
+                errorCount++;
+                addImportError(errors, rowNo, "工作日期无法识别（应为 YYYY-MM-DD）");
+                continue;
+            }
+
             String operator = str(m.get("operator")).trim();
             String employeeName = str(m.get("employeeName")).trim();
             String username = str(m.get("employeeUsername")).trim();
-            entity.setEmployeeUsername(username.isEmpty() ? ("excel_import" + (imported + 1)) : username);
-            entity.setEmployeeName(employeeName);
-            entity.setOperator(operator);
-            entity.setMachine(str(m.get("machine")).trim());
-            entity.setMachineCode(str(m.get("machineCode")).trim());
-            entity.setProductionLine(str(m.get("productionLine")).trim());
-            entity.setWorkshop(str(m.get("workshop")).trim());
-            entity.setOperationMethod(str(m.get("operationMethod")).trim());
+            String machine = str(m.get("machine")).trim();
+            String machineCode = str(m.get("machineCode")).trim();
+            String productionLine = str(m.get("productionLine")).trim();
+            String workshop = str(m.get("workshop")).trim();
+            String operationMethod = str(m.get("operationMethod")).trim();
             String machineType = str(m.get("machineType")).trim();
-            entity.setMachineType(machineType);
-            entity.setProductName(str(m.get("productName")).trim());
-            entity.setSpecification(str(m.get("specification")).trim());
-            BigDecimal productionQty = safeDecimal(m.get("productionQty"));
-            BigDecimal defectDec = safeDecimal(m.get("defectQty"));
-            int defectQty = (int) Math.max(0, defectDec.intValue());
-            BigDecimal qualifiedInput = m.get("qualifiedQty") == null || str(m.get("qualifiedQty")).isBlank()
-                    ? null : safeDecimal(m.get("qualifiedQty"));
-            // 精简 Excel 只提供“生产数量（合格）”时，生产数量按合格数量落库，避免生产数量为 0
-            boolean productionBlank = m.get("productionQty") == null || str(m.get("productionQty")).isBlank();
-            if (productionBlank && qualifiedInput != null) productionQty = qualifiedInput;
-            if (productionQty.compareTo(BigDecimal.valueOf(defectQty)) < 0) defectQty = productionQty.intValue();
-            entity.setProductionQty(productionQty);
-            entity.setDefectQty(defectQty);
-            BigDecimal qualifiedQty = qualifiedInput == null
-                    ? productionQty.subtract(BigDecimal.valueOf(defectQty)).max(BigDecimal.ZERO)
-                    : qualifiedInput;
-            entity.setQualifiedQty(qualifiedQty);
-            entity.setDefectDesc(str(m.get("defectDesc")).trim());
-            entity.setShift(str(m.get("shift")).trim());
-            entity.setMachineHours(safeDecimal(m.get("machineHours")));
-            entity.setRemark(str(m.get("remark")).trim());
-            entity.setAbnormality(str(m.get("abnormality")).trim());
-            entity.setMaterialCode(str(m.get("materialCode")).trim());
-            entity.setProductCodeStart(str(m.get("productCodeStart")).trim());
-            entity.setProductCodeEnd(str(m.get("productCodeEnd")).trim());
-            entity.setCavityCount(safeInt(m.get("cavityCount"), calcMoldCount(machineType)));
-            entity.setCavityBlockedCount(safeInt(m.get("cavityBlockedCount"), 0));
-            entity.setMoldMaterialTypes(safeInt(m.get("moldMaterialTypes"), calcMoldCount(machineType)));
-            entity.setMoldBlockedProducts(safeInt(m.get("moldBlockedProducts"), 0));
+            String productName = str(m.get("productName")).trim();
+            String specification = str(m.get("specification")).trim();
+            String defectDesc = str(m.get("defectDesc")).trim();
+            String shift = str(m.get("shift")).trim();
+            String remark = str(m.get("remark")).trim();
+            String abnormality = str(m.get("abnormality")).trim();
+            String materialCode = str(m.get("materialCode")).trim();
+            String productCodeStart = str(m.get("productCodeStart")).trim();
+            String productCodeEnd = str(m.get("productCodeEnd")).trim();
             String robotArm = str(m.get("robotArm")).trim();
-            entity.setRobotArm(robotArm.isEmpty() ? "否" : robotArm);
-            entity.setAbnormalStart(safeDateTime(m.get("abnormalStart")));
-            entity.setAbnormalEnd(safeDateTime(m.get("abnormalEnd")));
-            entity.setTotalMoldShots(safeInt(m.get("totalMoldShots"), 0));
-            entity.setWorkOrderCode(str(m.get("workOrderCode")).trim());
-            String status = str(m.get("status")).trim();
-            if (!ALLOWED_STATUS.contains(status)) status = "已提交";
-            entity.setStatus(status);
-            entity.setSource("EXCEL");
-            entity.setSubmittedAt("已提交".equals(status) ? now : null);
-            entity.setCreatedAt(now);
-            entity.setUpdatedAt(now);
-            mapper.insert(entity);
-            imported++;
+            String workOrderCode = str(m.get("workOrderCode")).trim();
+
+            List<String> rowErrors = new ArrayList<>();
+            checkLength(rowErrors, "员工账号", username, 64);
+            checkLength(rowErrors, "员工姓名", employeeName, 64);
+            checkLength(rowErrors, "操作人员", operator, 64);
+            checkLength(rowErrors, "机台号", machine, 32);
+            checkLength(rowErrors, "机台编码", machineCode, 64);
+            checkLength(rowErrors, "生产线", productionLine, 64);
+            checkLength(rowErrors, "生产车间", workshop, 64);
+            checkLength(rowErrors, "操作方式", operationMethod, 32);
+            checkLength(rowErrors, "机台类型", machineType, 64);
+            checkLength(rowErrors, "产品名称", productName, 255);
+            checkLength(rowErrors, "名称规格", specification, 255);
+            checkLength(rowErrors, "次品描述", defectDesc, 255);
+            checkLength(rowErrors, "班次", shift, 16);
+            checkLength(rowErrors, "备注", remark, 500);
+            checkLength(rowErrors, "异常情况", abnormality, 64);
+            checkLength(rowErrors, "物料编码", materialCode, 128);
+            checkLength(rowErrors, "产品编码开始", productCodeStart, 128);
+            checkLength(rowErrors, "产品编码结束", productCodeEnd, 128);
+            checkLength(rowErrors, "是否使用机械臂", robotArm, 16);
+            checkLength(rowErrors, "工单号", workOrderCode, 128);
+            if (!rowErrors.isEmpty()) {
+                skipped++;
+                errorCount++;
+                addImportError(errors, rowNo, String.join("；", rowErrors));
+                continue;
+            }
+
+            try {
+                EmployeeInjectionReport entity = new EmployeeInjectionReport();
+                entity.setWorkDate(workDate);
+                entity.setEmployeeUsername(username.isEmpty() ? ("excel_import" + (imported + 1)) : username);
+                entity.setEmployeeName(employeeName);
+                entity.setOperator(operator);
+                entity.setMachine(machine);
+                entity.setMachineCode(machineCode);
+                entity.setProductionLine(productionLine);
+                entity.setWorkshop(workshop);
+                entity.setOperationMethod(operationMethod);
+                entity.setMachineType(machineType);
+                entity.setProductName(productName);
+                entity.setSpecification(specification);
+                BigDecimal productionQty = safeDecimal(m.get("productionQty"));
+                BigDecimal defectDec = safeDecimal(m.get("defectQty"));
+                int defectQty = (int) Math.max(0, defectDec.intValue());
+                BigDecimal qualifiedInput = m.get("qualifiedQty") == null || str(m.get("qualifiedQty")).isBlank()
+                        ? null : safeDecimal(m.get("qualifiedQty"));
+                // 精简 Excel 只提供“生产数量（合格）”时，生产数量按合格数量落库，避免生产数量为 0
+                boolean productionBlank = m.get("productionQty") == null || str(m.get("productionQty")).isBlank();
+                if (productionBlank && qualifiedInput != null) productionQty = qualifiedInput;
+                if (productionQty.compareTo(BigDecimal.valueOf(defectQty)) < 0) defectQty = productionQty.intValue();
+                entity.setProductionQty(productionQty);
+                entity.setDefectQty(defectQty);
+                BigDecimal qualifiedQty = qualifiedInput == null
+                        ? productionQty.subtract(BigDecimal.valueOf(defectQty)).max(BigDecimal.ZERO)
+                        : qualifiedInput;
+                entity.setQualifiedQty(qualifiedQty);
+                entity.setDefectDesc(defectDesc);
+                entity.setShift(shift);
+                entity.setMachineHours(safeDecimal(m.get("machineHours")));
+                entity.setRemark(remark);
+                entity.setAbnormality(abnormality);
+                entity.setMaterialCode(materialCode);
+                entity.setProductCodeStart(productCodeStart);
+                entity.setProductCodeEnd(productCodeEnd);
+                entity.setCavityCount(safeInt(m.get("cavityCount"), calcMoldCount(machineType)));
+                entity.setCavityBlockedCount(safeInt(m.get("cavityBlockedCount"), 0));
+                entity.setMoldMaterialTypes(safeInt(m.get("moldMaterialTypes"), calcMoldCount(machineType)));
+                entity.setMoldBlockedProducts(safeInt(m.get("moldBlockedProducts"), 0));
+                entity.setRobotArm(robotArm.isEmpty() ? "否" : robotArm);
+                entity.setAbnormalStart(safeDateTime(m.get("abnormalStart")));
+                entity.setAbnormalEnd(safeDateTime(m.get("abnormalEnd")));
+                entity.setTotalMoldShots(safeInt(m.get("totalMoldShots"), 0));
+                entity.setWorkOrderCode(workOrderCode);
+                String status = str(m.get("status")).trim();
+                if (!ALLOWED_STATUS.contains(status)) status = "已提交";
+                entity.setStatus(status);
+                entity.setSource("EXCEL");
+                entity.setSubmittedAt("已提交".equals(status) ? now : null);
+                entity.setCreatedAt(now);
+                entity.setUpdatedAt(now);
+                mapper.insert(entity);
+                imported++;
+            } catch (Exception ex) {
+                skipped++;
+                errorCount++;
+                String msg = ex.getMessage();
+                if (msg != null && msg.length() > 120) msg = msg.substring(0, 120) + "…";
+                addImportError(errors, rowNo, "写入失败" + (msg == null || msg.isBlank() ? "" : "：" + msg));
+            }
         }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("imported", imported);
         result.put("skipped", skipped);
+        result.put("errorCount", errorCount);
+        result.put("errors", errors);
         result.put("message", skipped > 0
-                ? "导入完成：成功 " + imported + " 条，跳过无效行 " + skipped + " 条"
+                ? "导入完成：成功 " + imported + " 条，跳过 " + skipped + " 条"
                 : "导入完成：成功 " + imported + " 条");
         return ApiResponse.ok(result);
+    }
+
+    private void checkLength(List<String> errors, String label, String value, int max) {
+        if (value != null && value.length() > max) {
+            errors.add(label + "超过 " + max + " 字（当前 " + value.length() + " 字）");
+        }
+    }
+
+    private void addImportError(List<String> errors, int rowNo, String reason) {
+        if (errors.size() < 100) errors.add("第 " + rowNo + " 行：" + reason);
     }
 
     /**

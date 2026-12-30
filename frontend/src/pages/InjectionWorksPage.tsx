@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Button, DatePicker, Descriptions, Drawer, Empty, Image as AntImage, Input, Popconfirm,
+  Button, DatePicker, Descriptions, Drawer, Empty, Image as AntImage, Input, Modal, Popconfirm,
   Select, Space, Table, Tag, message,
 } from 'antd';
 import {
@@ -158,20 +158,80 @@ export default function InjectionWorksPage() {
       message.warning('请选择 .xlsx / .xls / .csv 格式的 Excel 文件');
       return;
     }
+    if (file.size > 20 * 1024 * 1024) {
+      message.warning(`文件较大（${(file.size / 1024 / 1024).toFixed(1)}MB），请拆分成多个小于 20MB 的文件后导入`, 6);
+      return;
+    }
+    const IMPORT_KEY = 'injection-works-import';
+    const CHUNK_SIZE = 200;
+    let imported = 0;
+    let skipped = 0;
+    let interrupted = '';
+    const errors: string[] = [];
     setImporting(true);
     try {
-      const rows = await parseInjectionWorksExcel(file);
-      if (!rows.length) {
-        message.warning('没有读取到可导入的数据，请检查表头是否包含“工作日期”');
+      const parsed = await parseInjectionWorksExcel(file);
+      skipped += parsed.skipped || 0;
+      if (!parsed.rows.length) {
+        const tip = parsed.skipped ? `（有 ${parsed.skipped} 行缺少有效“工作日期”，已跳过）` : '';
+        message.warning(`没有读取到可导入的数据，请检查表头是否包含“工作日期”${tip}`, 6);
         return;
       }
-      const res = await api.post<any>('/employee-reports/manage/import', { rows });
-      message.success(res?.message || `导入完成，共 ${rows.length} 条`);
-      await load();
+      for (let offset = 0; offset < parsed.rows.length; offset += CHUNK_SIZE) {
+        const batch = parsed.rows.slice(offset, offset + CHUNK_SIZE);
+        const done = Math.min(offset + batch.length, parsed.rows.length);
+        message.loading({
+          content: `正在导入 ${done}/${parsed.rows.length} 条，请稍候…`,
+          key: IMPORT_KEY,
+          duration: 0,
+        });
+        const res = await api.post<any>(
+          '/employee-reports/manage/import',
+          { rows: batch, rowOffset: offset },
+          { timeout: 120000 },
+        );
+        imported += Number(res?.imported ?? batch.length);
+        skipped += Number(res?.skipped ?? 0);
+        if (Array.isArray(res?.errors) && res.errors.length) errors.push(...res.errors);
+      }
     } catch (e: any) {
-      message.error(e?.message || '导入失败');
+      interrupted = e?.response?.data?.message || e?.message || '导入失败';
     } finally {
+      message.destroy(IMPORT_KEY);
       setImporting(false);
+      if (imported > 0) {
+        setQuery(EMPTY_QUERY);
+        await load(EMPTY_QUERY);
+      } else {
+        await load();
+      }
+    }
+
+    if (interrupted || errors.length || skipped > 0) {
+      const lines: string[] = [];
+      if (imported > 0) lines.push(`成功导入：${imported} 条`);
+      if (skipped > 0) lines.push(`跳过：${skipped} 条`);
+      if (interrupted) {
+        lines.push(`导入中断：${interrupted}`);
+        if (imported > 0) lines.push('中断前已成功的批次已保存，可在列表中查看；修复问题后可重新导入剩余数据。');
+      }
+      if (errors.length) {
+        lines.push('', '未导入的行及原因：');
+        lines.push(...errors.slice(0, 30));
+        if (errors.length > 30) lines.push(`……另有 ${errors.length - 30} 条问题未列出`);
+      }
+      Modal.warning({
+        title: imported > 0 && !interrupted ? 'Excel 导入完成' : 'Excel 导入结果',
+        width: 580,
+        content: (
+          <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.7, maxHeight: 360, overflowY: 'auto' }}>
+            {lines.join('\n')}
+          </div>
+        ),
+        okText: '知道了',
+      });
+    } else {
+      message.success(`导入完成：成功 ${imported} 条`, 5);
     }
   };
 

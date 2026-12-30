@@ -289,7 +289,8 @@ export default function WorkLogsPage() {
 
   const changeRow = changeRowIdx != null ? rows[changeRowIdx] : null;
   const changeOrders = changeRow ? displayOrders(changeRow) : [];
-  const changeOrder = changeOrders[changeOrderIdx] || changeOrders[0];
+  const activeOrderIdx = changeOrders[changeOrderIdx] ? changeOrderIdx : 0;
+  const changeOrder = changeOrders[activeOrderIdx];
   const changeBeforeQty = num(changeOrder?.planQty ?? changeOrder?.reqQty);
 
   const handleBasisFile = async (file: File) => {
@@ -314,7 +315,7 @@ export default function WorkLogsPage() {
     const rowId = String(changeRow.rowKey || changeRow.id || `wl_${changeRowIdx}`);
     setRows((prev) => prev.map((r, i) => {
       if (i !== changeRowIdx) return r;
-      const orders = displayOrders(r).map((o, oi) => (oi === changeOrderIdx ? { ...o, planQty: after } : o));
+      const orders = displayOrders(r).map((o, oi) => (oi === activeOrderIdx ? { ...o, planQty: after } : o));
       const primary = orders[0];
       return {
         ...r,
@@ -445,7 +446,7 @@ export default function WorkLogsPage() {
         </Space>
       </div>
 
-      <div className="panel">
+      <div className="panel wl-panel">
         <Spin spinning={loading}>
           <div className="panel-title">
             <span>报工明细（{rows.length} 条）</span>
@@ -454,17 +455,18 @@ export default function WorkLogsPage() {
           <Table<WorkLogRow>
             rowKey={(r, i) => (r.rowKey || r.id || String(i)) as string}
             size="small"
+            tableLayout="fixed"
             pagination={false}
             dataSource={rows}
             locale={{ emptyText: <Empty description="暂无报工记录，可点击“从当日计划带入机台”或“新增机台”" /> }}
-            scroll={{ x: 1500 }}
+            scroll={{ x: 1080 }}
             columns={[
               {
-                title: '机台', width: 118,
+                title: '机台', width: 100,
                 render: (_: any, r: WorkLogRow, idx: number) => (
                   <Select
                     size="small"
-                    style={{ width: 102 }}
+                    style={{ width: 88 }}
                     disabled={!canEdit}
                     value={r.machine || undefined}
                     placeholder="选择机台"
@@ -477,11 +479,11 @@ export default function WorkLogsPage() {
                 ),
               },
               {
-                title: '机台状态', width: 128,
+                title: '机台状态', width: 120,
                 render: (_: any, r: WorkLogRow, idx: number) => (
                   <Select
                     size="small"
-                    style={{ width: 112 }}
+                    style={{ width: 106 }}
                     disabled={!canEdit}
                     value={r.state}
                     options={STATES.map((s) => ({ label: s, value: s }))}
@@ -490,13 +492,13 @@ export default function WorkLogsPage() {
                 ),
               },
               {
-                title: '作业者', width: 130,
+                title: '作业者', width: 104,
                 render: (_: any, r: WorkLogRow, idx: number) => (
                   <Input size="small" disabled={!canEdit} value={r.operator} placeholder="作业者姓名" onChange={(e) => patch(idx, { operator: e.target.value })} />
                 ),
               },
               {
-                title: '派工单号', width: 260,
+                title: '派工单号', width: 230,
                 render: (_: any, r: WorkLogRow, idx: number) => {
                   const list = displayOrders(r);
                   return (
@@ -556,13 +558,13 @@ export default function WorkLogsPage() {
                 },
               },
               {
-                title: '产品名称', width: 190,
+                title: '产品名称', width: 150,
                 render: (_: any, r: WorkLogRow) => (
-                  <div style={{ lineHeight: 1.45, wordBreak: 'break-word' }}>{rowProducts(r) || '—'}</div>
+                  <div style={{ lineHeight: 1.45, wordBreak: 'break-word', fontWeight: 600 }}>{rowProducts(r) || '—'}</div>
                 ),
               },
               {
-                title: '计划数量', width: 140, align: 'right',
+                title: '计划数量', width: 122, align: 'right',
                 render: (_: any, r: WorkLogRow, idx: number) => {
                   const orders = displayOrders(r);
                   const hasOrder = orders.some((o) => o.woNo || o.hubPgNo);
@@ -578,7 +580,7 @@ export default function WorkLogsPage() {
                 },
               },
               {
-                title: '是否开工', width: 110, align: 'center',
+                title: '是否开工', width: 96, align: 'center',
                 render: (_: any, r: WorkLogRow, idx: number) => (
                   <Button
                     size="small"
@@ -596,13 +598,13 @@ export default function WorkLogsPage() {
                 ),
               },
               {
-                title: '开始时间', width: 110,
+                title: '开始时间', width: 82,
                 render: (_: any, r: WorkLogRow, idx: number) => (
                   <Input size="small" disabled={!canEdit} value={r.startTime} placeholder="HH:mm" onChange={(e) => patch(idx, { startTime: e.target.value })} />
                 ),
               },
               {
-                title: '操作', width: 78, fixed: 'right',
+                title: '操作', width: 66, fixed: 'right',
                 render: (_: any, __: WorkLogRow, idx: number) => (
                   <Button
                     size="small"
@@ -640,7 +642,7 @@ export default function WorkLogsPage() {
                   <Select
                     size="small"
                     style={{ minWidth: 240 }}
-                    value={changeOrderIdx}
+                    value={activeOrderIdx}
                     options={changeOrders.map((o, oi) => ({ value: oi, label: `${o.hubPgNo || o.woNo || '未选派工单'}${o.woNo ? `（工单 ${o.woNo}）` : ''}` }))}
                     onChange={(v) => { setChangeOrderIdx(v); setDelta(0); }}
                   />

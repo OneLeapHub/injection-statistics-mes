@@ -1,19 +1,37 @@
 import { beijingToday } from '../beijingDate';
 import React, { useEffect, useRef, useState } from 'react';
-import { DatePicker, Select, Input, Spin, message, Popconfirm, Modal } from 'antd';
+import { DatePicker, Select, Input, InputNumber, Spin, message, Popconfirm, Modal, Form, Upload } from 'antd';
 import {
   LeftOutlined, RightOutlined, PlusOutlined, SaveOutlined, SyncOutlined,
-  ReloadOutlined, ImportOutlined, DeleteOutlined, CalendarOutlined, FormOutlined, CheckOutlined, WarningOutlined,
+  ReloadOutlined, ImportOutlined, DeleteOutlined, CalendarOutlined, FormOutlined, CheckOutlined, WarningOutlined, EditOutlined, UploadOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import type { ProductionPlan, WorkLogOrder, WorkLogRow, WorkOrderOption } from '../types';
 import { MACHINES } from '../utils/machines';
+import { num } from '../utils/format';
+import { fileToCompressedDataUrl } from '../utils/image';
 import { cleanOrders, displayOrders, primaryFromOrders, rowOrders } from '../utils/worklogOrders';
 import { useAutoRefresh } from '../utils/useAutoRefresh';
 
 const STATES = ['生产', '流水线', '待调机', '待换模', '待换状态', '待计划', '待人', '修模', '修模堵孔飞边', '修模前膜热流道'];
+const REASONS = ['销售通知', '机台异常', '物料异常', '其他'];
+
+type DraftQtyChange = {
+  rowId: string;
+  woNo: string;
+  hubPgNo: string;
+  productName: string;
+  machine: string;
+  beforeQty: number;
+  deltaQty: number;
+  reason: string;
+  remark: string;
+  basisType: '通知人' | '群消息截图';
+  basisText: string;
+  basisImg: string;
+};
 
 export default function MobileWorkLogs() {
   const navigate = useNavigate();
@@ -29,6 +47,17 @@ export default function MobileWorkLogs() {
   const [importing, setImporting] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [warnOpen, setWarnOpen] = useState(false);
+  const [pendingChanges, setPendingChanges] = useState<DraftQtyChange[]>([]);
+  const [changeOpen, setChangeOpen] = useState(false);
+  const [changeRowIdx, setChangeRowIdx] = useState<number | null>(null);
+  const [changeOrderIdx, setChangeOrderIdx] = useState(0);
+  const [delta, setDelta] = useState<number>(0);
+  const [reason, setReason] = useState('销售通知');
+  const [changeRemark, setChangeRemark] = useState('');
+  const [basisType, setBasisType] = useState<'通知人' | '群消息截图'>('通知人');
+  const [basisText, setBasisText] = useState('');
+  const [basisImg, setBasisImg] = useState('');
+  const [basisBusy, setBasisBusy] = useState(false);
   const loadSeqRef = useRef(0);
 
   const pendingStartRows = rows
@@ -41,6 +70,7 @@ export default function MobileWorkLogs() {
 
   const load = async (d = date, applyStart = false, silent = false) => {
     const seq = ++loadSeqRef.current;
+    if (!silent) setPendingChanges([]);
     if (!silent) setLoading(true);
     try {
       const [data, options] = await Promise.all([
@@ -57,6 +87,8 @@ export default function MobileWorkLogs() {
             hubPgNo: o.hubPgNo || opt?.hubPgNo || '',
             woNo: o.woNo || '',
             productName: o.productName || opt?.name || '',
+            planQty: o.planQty != null ? num(o.planQty) : num(opt?.reqQty),
+            reqQty: num(o.reqQty ?? opt?.reqQty),
           };
         });
         const list = orders.length ? orders : [{ hubPgNo: '', woNo: '', productName: '' }];
@@ -108,6 +140,8 @@ export default function MobileWorkLogs() {
               hubPgNo: optionByNo.get(startWoNo)?.hubPgNo || '',
               woNo: startWoNo,
               productName: optionByNo.get(startWoNo)?.name || '',
+              planQty: num(optionByNo.get(startWoNo)?.reqQty),
+              reqQty: num(optionByNo.get(startWoNo)?.reqQty),
             }],
             started: true,
             startTime: dayjs().format('HH:mm'),
@@ -149,7 +183,13 @@ export default function MobileWorkLogs() {
     const opt = orderOptions.find((o) => (o.hubPgNo || o.orderNo) === value);
     const current = displayOrders(rows[idx]);
     const next = current.map((o, i) => (i === oi
-      ? { hubPgNo: opt?.hubPgNo || '', woNo: opt?.orderNo || '', productName: opt?.name || '' }
+      ? {
+          hubPgNo: opt?.hubPgNo || '',
+          woNo: opt?.orderNo || '',
+          productName: opt?.name || '',
+          planQty: num(opt?.reqQty),
+          reqQty: num(opt?.reqQty),
+        }
       : o));
     updateOrders(idx, next);
   };
@@ -191,10 +231,13 @@ export default function MobileWorkLogs() {
       for (const it of items) {
         if (!it.machine) continue;
         const option = orderOptions.find((o) => o.orderNo === it.woNo);
+        const planQty = num((it as any).qty) > 0 ? num((it as any).qty) : num(option?.reqQty);
         const order: WorkLogOrder = {
           hubPgNo: (it as any).hubPgNo || option?.hubPgNo || '',
           woNo: it.woNo || '',
           productName: it.name || option?.name || '',
+          planQty,
+          reqQty: num(option?.reqQty),
         };
         if (!order.woNo && !order.hubPgNo) continue;
         const existing = next.find((r) => r.machine === it.machine);
@@ -228,6 +271,85 @@ export default function MobileWorkLogs() {
     }
   };
 
+  const rowPlanTotal = (r: WorkLogRow) =>
+    displayOrders(r).reduce((s, o) => s + num(o.planQty ?? o.reqQty), 0);
+
+  const openChange = (idx: number) => {
+    const row = rows[idx];
+    if (!row) return;
+    const orders = displayOrders(row);
+    if (!orders.length || !(orders[0].woNo || orders[0].hubPgNo)) {
+      message.warning('请先选择派工单号，再改量');
+      return;
+    }
+    setChangeRowIdx(idx);
+    setChangeOrderIdx(0);
+    setDelta(0);
+    setReason('销售通知');
+    setChangeRemark('');
+    setBasisType('通知人');
+    setBasisText('');
+    setBasisImg('');
+    setChangeOpen(true);
+  };
+
+  const changeRow = changeRowIdx != null ? rows[changeRowIdx] : null;
+  const changeOrders = changeRow ? displayOrders(changeRow) : [];
+  const activeOrderIdx = changeOrders[changeOrderIdx] ? changeOrderIdx : 0;
+  const changeOrder = changeOrders[activeOrderIdx];
+  const changeBeforeQty = num(changeOrder?.planQty ?? changeOrder?.reqQty);
+
+  const handleBasisFile = async (file: File) => {
+    setBasisBusy(true);
+    try {
+      setBasisImg(await fileToCompressedDataUrl(file));
+    } catch (e: any) {
+      message.error(e?.message || '图片处理失败');
+    } finally {
+      setBasisBusy(false);
+    }
+  };
+
+  const submitChange = () => {
+    if (changeRowIdx == null || !changeRow || !changeOrder) return;
+    if (!delta) return message.warning('请输入非 0 的变更数量');
+    if (changeBeforeQty + num(delta) < 0) return message.warning('变更后的数量不能小于 0');
+    if (basisType === '通知人' && !basisText.trim()) return message.warning('请填写变更依据通知人');
+    if (basisType === '群消息截图' && !basisImg) return message.warning('请上传群消息截图');
+    const before = changeBeforeQty;
+    const after = before + num(delta);
+    const rowId = String(changeRow.rowKey || changeRow.id || `wl_${changeRowIdx}`);
+    setRows((prev) => prev.map((r, i) => {
+      if (i !== changeRowIdx) return r;
+      const orders = displayOrders(r).map((o, oi) => (oi === activeOrderIdx ? { ...o, planQty: after } : o));
+      const primary = orders[0];
+      return {
+        ...r,
+        orders,
+        woNo: primary?.woNo || r.woNo,
+        hubPgNo: primary?.hubPgNo || r.hubPgNo,
+        productName: primary?.productName || r.productName,
+      };
+    }));
+    setPendingChanges((prev) => [...prev, {
+      rowId,
+      woNo: changeOrder.woNo || '',
+      hubPgNo: changeOrder.hubPgNo || '',
+      productName: changeOrder.productName || '',
+      machine: changeRow.machine || '',
+      beforeQty: before,
+      deltaQty: num(delta),
+      reason,
+      remark: changeRemark,
+      basisType,
+      basisText: basisType === '通知人' ? basisText.trim() : '',
+      basisImg: basisType === '群消息截图' ? basisImg : '',
+    }]);
+    setDirty(true);
+    setChangeOpen(false);
+    message.success('计划数量变更已记录，保存报工记录后留痕并同步到生产报表');
+  };
+
   const requestSave = () => {
     if (pendingStartRows.length > 0) {
       setWarnOpen(true);
@@ -255,7 +377,8 @@ export default function MobileWorkLogs() {
           startTime: r.startTime || '',
         };
       });
-      const res = await api.put<any>('/work-logs', { rows: payloadRows }, { params: { date } });
+      const res = await api.put<any>('/work-logs', { rows: payloadRows, qtyChanges: pendingChanges }, { params: { date } });
+      setPendingChanges([]);
       const started = res?.startedOrders || [];
       if (started.length) {
         message.success(`报工记录已保存，工单 ${started.join('、')} 已自动开工`);
@@ -406,6 +529,20 @@ export default function MobileWorkLogs() {
                   <span>作业者</span>
                   <Input size="large" value={r.operator} placeholder="填写作业者姓名" onChange={(e) => patch(idx, { operator: e.target.value })} />
                 </label>
+                <div className="m-worklog-plan">
+                  <div className="m-worklog-plan-qty">
+                    <span>计划数量</span>
+                    <b>{rowPlanTotal(r).toLocaleString()}</b>
+                  </div>
+                  <button
+                    type="button"
+                    className="m-change-btn"
+                    disabled={!displayOrders(r).some((o) => o.woNo || o.hubPgNo)}
+                    onClick={() => openChange(idx)}
+                  >
+                    <EditOutlined /> 改量
+                  </button>
+                </div>
                 <div className="m-worklog-start">
                   <div>
                     <b>是否开工</b>
@@ -447,6 +584,73 @@ export default function MobileWorkLogs() {
           </Popconfirm>
         </div>
       )}
+
+      <Modal
+        title={`计划数量变更 · ${changeRow?.machine || ''} ${changeOrder?.productName || ''}`}
+        open={changeOpen}
+        onCancel={() => setChangeOpen(false)}
+        onOk={submitChange}
+        okText="确认变更"
+        width={360}
+        centered
+        rootClassName="m-change-modal"
+      >
+        {changeRow && changeOrder && (
+          <div>
+            <div style={{ background: '#f5f6ff', border: '1px solid #e6e8fb', borderRadius: 10, padding: '9px 11px', marginBottom: 12, lineHeight: 1.75, fontSize: 12.5, color: '#48566f' }}>
+              {changeOrders.length > 1 && (
+                <div style={{ marginBottom: 8 }}>
+                  <span style={{ marginRight: 6 }}>派工单号：</span>
+                  <Select
+                    size="small"
+                    style={{ minWidth: 210, maxWidth: '100%' }}
+                    value={activeOrderIdx}
+                    options={changeOrders.map((o, oi) => ({ value: oi, label: `${o.hubPgNo || o.woNo || '未选派工单'}${o.woNo ? `（${o.woNo}）` : ''}` }))}
+                    onChange={(v) => { setChangeOrderIdx(v); setDelta(0); }}
+                  />
+                </div>
+              )}
+              <div>派工单号：<b>{changeOrder.hubPgNo || '—'}</b>　工单号：<b>{changeOrder.woNo || '—'}</b></div>
+              <div>机台：<b>{changeRow.machine || '—'}</b>　产品：<b>{changeOrder.productName || '—'}</b></div>
+              <div>当前计划数量：<b>{changeBeforeQty}</b>　变更后：<b style={{ color: '#c2413b', fontSize: 15 }}>{changeBeforeQty + num(delta)}</b></div>
+            </div>
+            <Form layout="vertical" size="small">
+              <Form.Item label="变更数量（增加填正数，减少填负数）" required>
+                <InputNumber style={{ width: '100%' }} value={delta} onChange={(v) => setDelta(num(v))} placeholder="例如 50 或 -30" />
+              </Form.Item>
+              <Form.Item label="变更原因" required>
+                <Select value={reason} onChange={setReason} options={REASONS.map((x) => ({ label: x, value: x }))} />
+              </Form.Item>
+              <Form.Item label="变更依据（二选一）" required>
+                <div className="basis-seg">
+                  <button type="button" className={basisType === '通知人' ? 'active' : ''} onClick={() => setBasisType('通知人')}>通知人</button>
+                  <button type="button" className={basisType === '群消息截图' ? 'active' : ''} onClick={() => setBasisType('群消息截图')}>群消息截图</button>
+                </div>
+                {basisType === '通知人' ? (
+                  <Input value={basisText} onChange={(e) => setBasisText(e.target.value)} placeholder="如：销售 陈立 / 计划 王敏" maxLength={100} />
+                ) : (
+                  <Upload accept="image/*" showUploadList={false} beforeUpload={(file) => { handleBasisFile(file); return false; }}>
+                    {basisImg ? (
+                      <div className="basis-upload-preview">
+                        <img src={basisImg} alt="群消息截图" />
+                        <span>点击重新上传群消息截图</span>
+                      </div>
+                    ) : (
+                      <div className="basis-upload-box">
+                        <UploadOutlined />
+                        <span>{basisBusy ? '图片处理中…' : '上传群消息截图'}</span>
+                      </div>
+                    )}
+                  </Upload>
+                )}
+              </Form.Item>
+              <Form.Item label="备注">
+                <Input.TextArea rows={2} value={changeRemark} onChange={(e) => setChangeRemark(e.target.value)} placeholder="补充说明，例如客户加急追加" />
+              </Form.Item>
+            </Form>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={warnOpen}

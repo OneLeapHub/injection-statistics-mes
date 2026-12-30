@@ -10,6 +10,7 @@ import * as XLSX from 'xlsx';
 import { api } from '../api/client';
 import type { AttendanceCellData, AttendanceResponse } from '../types';
 import { num } from '../utils/format';
+import { useAutoRefresh } from '../utils/useAutoRefresh';
 import { registerNavigationGuard } from '../utils/navigationGuard';
 import {
   parseAttendanceWorkbook,
@@ -132,6 +133,8 @@ export default function MobileAttendance() {
       setLoading(false);
     }
   };
+  useAutoRefresh(() => load(month),
+    !loading && !savingAll && !importing && !editTarget && dirtyCount === 0, 15000);
 
   useEffect(() => {
     api.get('/bootstrap').then((b: any) => {

@@ -14,6 +14,7 @@ import { api } from '../api/client';
 import { useAuth } from '../auth';
 import type { AttendanceCellData, AttendanceResponse } from '../types';
 import { num } from '../utils/format';
+import { useAutoRefresh } from '../utils/useAutoRefresh';
 import { registerNavigationGuard } from '../utils/navigationGuard';
 import {
   parseAttendanceWorkbook,
@@ -201,6 +202,9 @@ export default function AttendancePage() {
       if (clickTimer.current) window.clearTimeout(clickTimer.current);
     };
   }, []);
+  useAutoRefresh(() => load(month),
+    !loading && !savingStd && !savingAll && !draftSaving && !syncLoading && !importing
+      && Object.keys(dirtyCells).length === 0, 15000);
 
   const days = useMemo(() => {
     const n = dayjs(`${month}-01`).daysInMonth();

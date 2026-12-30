@@ -11,6 +11,7 @@ import { api } from '../api/client';
 import { useAuth } from '../auth';
 import type { PlanItem, PlanWo, ProductionPlan, QtyChange } from '../types';
 import { fmtDateTime, num } from '../utils/format';
+import { useAutoRefresh } from '../utils/useAutoRefresh';
 import { saveRevokedDraft } from '../utils/revokedDraft';
 import { fileToCompressedDataUrl } from '../utils/image';
 
@@ -123,17 +124,17 @@ export default function MobilePlans() {
     }
   };
 
-  const load = async (d = date) => {
-    setLoading(true);
+  const load = async (d = date, silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const data = await api.get<ProductionPlan>('/production-plans', { params: { date: d } });
       setPlan(data);
-      setOpen(true);
+      if (!silent) setOpen(true);
       await loadChanges(d, data?.items || []);
     } catch {
       message.error('计划加载失败');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -150,6 +151,7 @@ export default function MobilePlans() {
     window.addEventListener('injection-statistics-mes:refresh', init);
     return () => window.removeEventListener('injection-statistics-mes:refresh', init);
   }, []);
+  useAutoRefresh(() => load(date, true), !loading && !submitting && !changeOpen && !detailOpen, 12000);
 
   const items = plan?.items || [];
   const isToday = date === today;

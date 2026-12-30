@@ -10,6 +10,7 @@ import { api } from '../api/client';
 import { useAuth } from '../auth';
 import type { CurrentReport, ProductionPlan, QtyChange, ReportRow } from '../types';
 import { fmtDateTime, num } from '../utils/format';
+import { useAutoRefresh } from '../utils/useAutoRefresh';
 
 interface RowCalc extends ReportRow {
   planQty: number;
@@ -41,8 +42,8 @@ export default function MobileReports() {
 
   const currentDay = dayjs(date).format('D');
 
-  const load = async (d = date) => {
-    setLoading(true);
+  const load = async (d = date, silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [r, pl, ch] = await Promise.all([
         api.get<CurrentReport>('/reports/current', { params: { date: d } }),
@@ -61,7 +62,7 @@ export default function MobileReports() {
     } catch {
       message.error('报表加载失败');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -73,6 +74,7 @@ export default function MobileReports() {
       load(d);
     }).catch(() => load(date));
   }, []);
+  useAutoRefresh(() => load(date, true), !loading && !saving && !publishing && !syncingReports && !dirty && !historyOpen, 12000);
 
   const mergedRows: RowCalc[] = useMemo(() => {
     const monthStart = dayjs(date).startOf('month').format('YYYY-MM-DD');

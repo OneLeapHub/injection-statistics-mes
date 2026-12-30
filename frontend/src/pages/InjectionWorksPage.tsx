@@ -12,6 +12,7 @@ import { api } from '../api/client';
 import { useAuth } from '../auth';
 import { exportExcel, fmtDateTime } from '../utils/format';
 import { parseInjectionWorksExcel } from '../utils/injectionWorksImport';
+import { useAutoRefresh } from '../utils/useAutoRefresh';
 
 interface EmpWorkRow {
   id: number;
@@ -99,20 +100,22 @@ export default function InjectionWorksPage() {
     keyword: q.keyword.trim() || undefined,
   });
 
-  const load = async (q = query) => {
-    setLoading(true);
+  const load = async (q = query, silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const data = await api.get<EmpWorkRow[]>('/employee-reports/manage', { params: buildParams(q) });
       setRows(data || []);
       setSelectedRowKeys([]);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     load(EMPTY_QUERY);
   }, []);
+  useAutoRefresh(() => load(queryRef.current, true),
+    !loading && !importing && !feishuImporting && !batchDeleting && !detailOpen, 12000);
 
   const patchQuery = (patch: Partial<Query>) => {
     const next = { ...queryRef.current, ...patch };

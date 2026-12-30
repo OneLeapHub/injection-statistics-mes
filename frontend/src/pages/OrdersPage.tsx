@@ -10,8 +10,9 @@ import { api } from '../api/client';
 import { useAuth } from '../auth';
 import type { WorkOrder } from '../types';
 import { exportExcel, fmtDate, num } from '../utils/format';
+import { useAutoRefresh } from '../utils/useAutoRefresh';
 
-const STATUS_COLOR: Record<string, string> = { 待开工: 'default', 生产中: 'blue', 已完工: 'green' };
+const STATUS_COLOR: Record<string, string | undefined> = { 待开工: 'default', 待生产: 'default', 生产中: 'blue', 已完工: 'green' };
 // 模具编号高亮显示
 const MOLD_HIGHLIGHT: React.CSSProperties = {
   display: 'inline-block', padding: '1px 7px', borderRadius: 4,
@@ -163,8 +164,8 @@ export default function OrdersPage() {
   const [kdTesting, setKdTesting] = useState(false);
   const [kdForm] = Form.useForm();
 
-  const load = async (status = statusFilter, kw = keyword) => {
-    setLoading(true);
+  const load = async (status = statusFilter, kw = keyword, silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const all: WorkOrder[] = [];
       let page = 1;
@@ -184,11 +185,13 @@ export default function OrdersPage() {
       }
       setRows(all);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => { load(); }, []);
+  // 与移动端/其它页面联动：移动端报工开工后，PC 端工单管理自动更新为生产中
+  useAutoRefresh(() => load(statusFilter, keyword, true), !loading && !modalOpen && !kdOpen, 8000);
 
   const filteredRows = rows.filter((r) => {
     if (orderType === '全部') return true;

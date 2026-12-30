@@ -8,6 +8,7 @@ import { api } from '../api/client';
 import { useNavigate } from 'react-router-dom';
 import type { WorkOrder } from '../types';
 import { num } from '../utils/format';
+import { useAutoRefresh } from '../utils/useAutoRefresh';
 
 const STATUS_FILTERS = ['全部', '待开工', '生产中', '已完工'];
 const ORDER_TYPES = ['全部', '工单', '桶单'] as const;
@@ -36,8 +37,8 @@ export default function MobileOrders() {
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ orderNo: '', name: '', customer: '', reqQty: 500, status: '待开工', remark: '', planRemark: '' });
 
-  const load = async (status = statusFilter, kw = keyword) => {
-    setLoading(true);
+  const load = async (status = statusFilter, kw = keyword, silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const all: WorkOrder[] = [];
       let page = 1;
@@ -59,11 +60,12 @@ export default function MobileOrders() {
     } catch {
       message.error('工单加载失败');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => { load(); }, []);
+  useAutoRefresh(() => load(statusFilter, keyword, true), !loading && !saving && !syncing && !createOpen, 8000);
 
   const filteredRows = useMemo(() => rows.filter((r) => {
     if (orderType === '全部') return true;

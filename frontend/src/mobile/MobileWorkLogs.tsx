@@ -11,6 +11,7 @@ import { api } from '../api/client';
 import type { ProductionPlan, WorkLogOrder, WorkLogRow, WorkOrderOption } from '../types';
 import { MACHINES } from '../utils/machines';
 import { cleanOrders, displayOrders, primaryFromOrders, rowOrders } from '../utils/worklogOrders';
+import { useAutoRefresh } from '../utils/useAutoRefresh';
 
 const STATES = ['生产', '流水线', '待调机', '待换模', '待换状态', '待计划', '待人', '修模', '修模堵孔飞边', '修模前膜热流道'];
 
@@ -37,8 +38,8 @@ export default function MobileWorkLogs() {
     ? `${pendingNames[0]}等 ${pendingNames.length} 台机台未确认开工`
     : `${pendingNames[0] || '当前机台'}未确认开工`;
 
-  const load = async (d = date, applyStart = false) => {
-    setLoading(true);
+  const load = async (d = date, applyStart = false, silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [data, options] = await Promise.all([
         api.get<WorkLogRow[]>('/work-logs', { params: { date: d } }),
@@ -118,7 +119,7 @@ export default function MobileWorkLogs() {
     } catch {
       message.error('报工记录加载失败');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -130,6 +131,7 @@ export default function MobileWorkLogs() {
       load(d, true);
     }).catch(() => load(date, true));
   }, []);
+  useAutoRefresh(() => load(date, false, true), !loading && !saving && !syncing && !importing && !dirty, 10000);
 
   const patch = (idx: number, p: Partial<WorkLogRow>) => {
     setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, ...p } : r)));

@@ -7,6 +7,7 @@ import { api } from '../api/client';
 import { useAuth } from '../auth';
 import type { CurrentReport, ProductionPlan, QtyChange, ReportRow } from '../types';
 import { exportExcel, fmtDateTime, num } from '../utils/format';
+import { useAutoRefresh } from '../utils/useAutoRefresh';
 
 interface GroupCalc {
   planQty: number;
@@ -47,8 +48,8 @@ export default function ReportsPage() {
   const monthStart = dayjs(date).startOf('month').format('YYYY-MM-DD');
   const currentDay = dayjs(date).format('D');
 
-  const load = async (d = date) => {
-    setLoading(true);
+  const load = async (d = date, silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [r, pl, ch] = await Promise.all([
         api.get<CurrentReport>('/reports/current', { params: { date: d } }),
@@ -61,7 +62,7 @@ export default function ReportsPage() {
       setChanges(ch || []);
       setDirty(false);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -72,6 +73,7 @@ export default function ReportsPage() {
       load(d);
     }).catch(() => load(date));
   }, []);
+  useAutoRefresh(() => load(date, true), !loading && !saving && !publishing && !syncingReports && !dirty && !historyOpen && !changeOpen, 12000);
 
   const groupMap = useMemo(() => {
     const map = new Map<string, GroupCalc>();

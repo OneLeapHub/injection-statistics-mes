@@ -266,9 +266,10 @@ public class WorkLogController {
         if (!startedWoNos.isEmpty()) {
             List<WorkOrder> orders = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
                     .in(WorkOrder::getOrderNo, startedWoNos)
-                    .eq(WorkOrder::getStatus, "待开工"));
+                    .ne(WorkOrder::getStatus, "已完工"));
             for (WorkOrder wo : orders) {
-                wo.setStatus("生产中");
+                // 报工记录已开工后，无论原状态是待开工、待生产还是其他未完工状态，PC/移动端统一流转为生产中
+                if (!"生产中".equals(wo.getStatus())) wo.setStatus("生产中");
                 if (wo.getStartDate() == null) wo.setStartDate(d);
                 workOrderMapper.updateById(wo);
                 planWorkOrderSyncService.syncOne(wo);

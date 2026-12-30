@@ -10,6 +10,7 @@ import dayjs from 'dayjs';
 import { api } from '../api/client';
 import { useAuth } from '../auth';
 import { MACHINES } from '../utils/machines';
+import { useAutoRefresh } from '../utils/useAutoRefresh';
 
 const DEFAULT_MACHINES = MACHINES;
 const MACHINE_STORE_KEY = 'injection_statistics_mes_employee_machines';
@@ -310,6 +311,7 @@ export default function MobileEmployee() {
     }).catch(() => load(date));
     return () => stopScan();
   }, []);
+  useAutoRefresh(() => load(date, false), !loading && !saving && !dirty, 12000);
 
   const changeDate = (d: string) => {
     setDate(d);

@@ -1,6 +1,7 @@
 import axios, { AxiosRequestConfig } from 'axios';
 import { message } from 'antd';
 import { toH5AwareHref } from '../mobile/h5Path';
+import { notifyDataChanged } from '../utils/useAutoRefresh';
 
 export const TOKEN_KEY = 'injection_statistics_mes_token';
 export const USER_KEY = 'injection_statistics_mes_user';
@@ -20,6 +21,11 @@ instance.interceptors.response.use(
       if (body.code !== 0) {
         message.error(body.message || '请求失败');
         return Promise.reject(new Error(body.message || '请求失败'));
+      }
+      const method = String(resp.config.method || '').toLowerCase();
+      if (['post', 'put', 'patch', 'delete'].includes(method)) {
+        // 写操作成功后通知其它端/标签页刷新（如移动端报工开工 -> PC端工单管理变生产中）
+        notifyDataChanged();
       }
       return body.data;
     }

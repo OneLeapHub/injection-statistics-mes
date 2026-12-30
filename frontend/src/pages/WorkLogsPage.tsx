@@ -10,6 +10,7 @@ import type { ProductionPlan, WorkLogOrder, WorkLogRow, WorkOrderOption } from '
 import { exportExcel } from '../utils/format';
 import { MACHINES } from '../utils/machines';
 import { cleanOrders, displayOrders, primaryFromOrders, rowHubPgNos, rowOrderNos, rowOrders, rowProducts } from '../utils/worklogOrders';
+import { useAutoRefresh } from '../utils/useAutoRefresh';
 
 const STATES = ['生产', '流水线', '待调机', '待换模', '待换状态', '待计划', '待人', '修模', '修模堵孔飞边', '修模前膜热流道'];
 
@@ -128,6 +129,7 @@ export default function WorkLogsPage() {
       load(d, true);
     }).catch(() => load(date, true));
   }, []);
+  useAutoRefresh(() => load(date, true), !loading && !saving && !syncing && !dirty, 10000);
 
   const patch = (idx: number, p: Partial<WorkLogRow>) => {
     setRows((prev) => prev.map((r, i) => i === idx ? { ...r, ...p } : r));

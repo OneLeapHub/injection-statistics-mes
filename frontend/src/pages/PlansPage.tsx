@@ -8,6 +8,7 @@ import { api } from '../api/client';
 import { useAuth } from '../auth';
 import type { PlanItem, PlanWo, ProductionPlan, QtyChange } from '../types';
 import { exportExcel, fmtDateTime, num } from '../utils/format';
+import { useAutoRefresh } from '../utils/useAutoRefresh';
 import { saveRevokedDraft } from '../utils/revokedDraft';
 import { fileToCompressedDataUrl } from '../utils/image';
 
@@ -69,13 +70,13 @@ export default function PlansPage() {
     }
   };
 
-  const load = async (d = date) => {
-    setLoading(true);
+  const load = async (d = date, silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const data = await api.get<ProductionPlan>('/production-plans', { params: { date: d } });
       setPlan(data);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -86,6 +87,7 @@ export default function PlansPage() {
       load(d);
     }).catch(() => load(date));
   }, []);
+  useAutoRefresh(() => load(date, true), !loading && !submitting && !changeOpen && !historyOpen && !detailOpen, 12000);
 
   const items = plan?.items || [];
 

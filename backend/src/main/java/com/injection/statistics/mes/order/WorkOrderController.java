@@ -2,6 +2,8 @@ package com.injection.statistics.mes.order;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.injection.statistics.mes.common.ApiResponse;
 import com.injection.statistics.mes.common.BusinessException;
 import com.injection.statistics.mes.common.PageResult;
@@ -35,6 +37,7 @@ public class WorkOrderController {
     private final PlanWorkOrderSyncService planWorkOrderSyncService;
     private final SyncLogMapper syncLogMapper;
     private final SettingService settingService;
+    private final ObjectMapper objectMapper;
 
     @GetMapping
     public ApiResponse<PageResult<WorkOrder>> list(@RequestParam(required = false) String status,
@@ -61,14 +64,8 @@ public class WorkOrderController {
      */
     private void fillActualStartDates(List<WorkOrder> records) {
         if (records == null || records.isEmpty()) return;
-        List<String> orderNos = records.stream()
-                .map(WorkOrder::getOrderNo)
-                .filter(no -> no != null && !no.isBlank())
-                .distinct()
-                .toList();
-        if (orderNos.isEmpty()) return;
+        // 同时兼容单工单号（wo_no）和同一机台多派工单（extra_orders），保证 PC/移动端开工状态一致
         List<WorkLog> logs = workLogMapper.selectList(Wrappers.<WorkLog>lambdaQuery()
-                .in(WorkLog::getWoNo, orderNos)
                 .eq(WorkLog::getStarted, 1)
                 .isNotNull(WorkLog::getLogDate)
                 .orderByAsc(WorkLog::getLogDate)
@@ -76,11 +73,29 @@ public class WorkOrderController {
                 .orderByAsc(WorkLog::getId));
         Map<String, LocalDate> earliest = new HashMap<>();
         for (WorkLog log : logs) {
-            if (log.getWoNo() == null) continue;
-            earliest.putIfAbsent(log.getWoNo().trim(), log.getLogDate());
+            if (log.getLogDate() == null) continue;
+            String primary = log.getWoNo() == null ? "" : log.getWoNo().trim();
+            if (!primary.isEmpty()) earliest.putIfAbsent(primary, log.getLogDate());
+            if (log.getExtraOrders() == null || log.getExtraOrders().isBlank()) continue;
+            try {
+                JsonNode arr = objectMapper.readTree(log.getExtraOrders());
+                if (arr != null && arr.isArray()) {
+                    for (JsonNode o : arr) {
+                        String wo = o.path("woNo").asText("").trim();
+                        if (!wo.isEmpty()) earliest.putIfAbsent(wo, log.getLogDate());
+                    }
+                }
+            } catch (Exception ignored) { }
         }
         for (WorkOrder wo : records) {
-            wo.setActualStartDate(earliest.get(wo.getOrderNo()));
+            LocalDate start = wo.getOrderNo() == null ? null : earliest.get(wo.getOrderNo().trim());
+            wo.setActualStartDate(start);
+            if (start != null && !"已完工".equals(wo.getStatus()) && !"生产中".equals(wo.getStatus())) {
+                wo.setStatus("生产中");
+                if (wo.getStartDate() == null) wo.setStartDate(start);
+                mapper.updateById(wo);
+                planWorkOrderSyncService.syncOne(wo);
+            }
         }
     }
 

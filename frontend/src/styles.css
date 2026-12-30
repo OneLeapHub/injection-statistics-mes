@@ -69,7 +69,7 @@ body {
 .dirty-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #d97706; margin-left: 4px; }
 
 .login-page {
-  min-height: 100vh; display: grid; grid-template-columns: 1.05fr .95fr; background: #f3f6f8;
+  min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: 1.05fr .95fr; background: #f3f6f8;
 }
 .login-hero {
   background: linear-gradient(150deg, #0b2537 0%, #0f5c8c 58%, #14866d 100%);
@@ -85,7 +85,7 @@ body {
 .login-desc { font-size: 13.5px; line-height: 1.8; opacity: .86; max-width: 420px; }
 .login-features { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 28px; max-width: 440px; position: relative; z-index: 1; }
 .login-feature { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.14); border-radius: 6px; padding: 10px 12px; font-size: 12px; }
-.login-form-side { display: flex; align-items: center; justify-content: center; padding: 24px; }
+.login-form-side { display: flex; align-items: center; justify-content: center; padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); }
 .login-card { width: 100%; max-width: 390px; background: #fff; border: 1px solid var(--panel-border); border-radius: 8px; padding: 28px 28px 22px; box-shadow: 0 16px 40px rgba(15, 50, 75, .12); }
 .login-card h2 { margin: 0 0 4px; font-size: 21px; color: #12364c; }
 .login-card .hint { color: #728693; font-size: 12px; margin-bottom: 18px; }

@@ -45,6 +45,7 @@ body:has(.m-boot) {
   max-width: 480px;
   margin: 0 auto;
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--m-bg);
   padding-bottom: calc(74px + env(safe-area-inset-bottom));
   box-shadow: 0 0 40px rgba(38, 33, 20, 0.08);
@@ -75,7 +76,7 @@ body:has(.m-boot) {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 28px;
+  padding: calc(28px + env(safe-area-inset-top)) 28px calc(28px + env(safe-area-inset-bottom));
 }
 .m-boot-inner::before {
   content: '';
@@ -240,7 +241,7 @@ body:has(.m-boot) {
   position: sticky;
   top: 0;
   z-index: 30;
-  padding: 0;
+  padding: env(safe-area-inset-top) 0 0;
   background: rgba(250, 247, 238, .94);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--m-line);

@@ -9,6 +9,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$ROOT" || exit 1
 
+# 同一应用同一时间只允许一个部署流程，避免并发重建容器时互相删除导致 No such container
+LOCK_FILE="${TMPDIR:-/tmp}/injection-statistics-mes-deploy.lock"
+exec 9>"$LOCK_FILE"
+if command -v flock >/dev/null 2>&1; then
+  flock -w 900 9 || { echo "[deploy] 等待部署锁超时" >&2; exit 1; }
+fi
+
 ENV_NAME="sandbox"
 COMMIT_ARG=""
 BRANCH_ARG=""
@@ -220,18 +227,31 @@ ensure_base_images() {
     "docker.1ms.run/library/maven:3.9-eclipse-temurin-21" \
     "swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/library/maven:3.9-eclipse-temurin-21" || return 1
 }
-build_and_up() {
+build_images() {
   local attempt
   for attempt in 1 2 3; do
     # 关闭 BuildKit/Bake：使用本机已有基础镜像构建，避免 buildx 查询远程 registry 元数据时被镜像源 524 卡住
-    if DOCKER_BUILDKIT=0 COMPOSE_BAKE=false docker compose up -d --build; then return 0; fi
-    echo "[deploy] docker compose 构建/启动第 $attempt 次失败" >&2
+    if DOCKER_BUILDKIT=0 COMPOSE_BAKE=false docker compose build backend; then return 0; fi
+    echo "[deploy] docker compose build 第 $attempt 次失败" >&2
     [ "$attempt" -lt 3 ] && sleep 5
   done
   return 1
 }
+start_services() {
+  local attempt
+  for attempt in 1 2 3; do
+    if docker compose up -d --no-build; then return 0; fi
+    echo "[deploy] docker compose up 第 $attempt 次失败，清理旧应用容器后重试" >&2
+    # 旧应用容器可能处于 Removed/重建中间态，compose 元数据会报 No such container；清理后再启动
+    docker rm -f "$APP_CONTAINER_NAME" >/dev/null 2>&1 || true
+    docker compose rm -sf backend >/dev/null 2>&1 || true
+    sleep 3
+  done
+  return 1
+}
 run_step docker-image ensure_base_images
-run_step up timeout 780 build_and_up
+run_step build timeout 600 build_images
+run_step up timeout 180 start_services
 docker compose ps 2>&1 | tail -n 20 || true
 
 # 5. 回调 deploy-report（成功）

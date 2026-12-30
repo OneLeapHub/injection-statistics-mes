@@ -131,7 +131,7 @@ echo "[deploy] env=$ENV_NAME branch=$BRANCH commit=${COMMIT_ARG:-<branch-head>} 
 # 固定 HTTP/1.1 + 浅拉取：规避部署机到 GitHub 的 HTTP/2 framing / TLS 中断，也避免协商数 GB 历史包；
 # GitHub 直连超时或不通时，自动切换国内 GitHub 加速镜像重试
 fetch_ref_with_retry() {
-  local ref="$1" attempt=1 out rc url
+  local ref="$1" depth="${2:-1}" attempt=1 out rc url
   local repo="https://github.com/OneLeapHub/injection-statistics-mes.git"
   local sources=(
     "$repo"
@@ -142,7 +142,7 @@ fetch_ref_with_retry() {
   while [ "$attempt" -le 2 ]; do
     for url in "${sources[@]}"; do
       if [ "$attempt" -gt 1 ] && [ "$url" = "$repo" ]; then continue; fi
-      out="$(timeout 120 git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 fetch --depth=1 "$url" "$ref" 2>&1)"
+      out="$(timeout 120 git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 fetch --depth="$depth" "$url" "$ref" 2>&1)"
       rc=$?
       if [ "$rc" -eq 0 ]; then
         printf '%s\n' "$out"
@@ -163,7 +163,16 @@ fi
 run_step git-fetch fetch_ref_with_retry "$BRANCH"
 if [ -n "$COMMIT_ARG" ]; then
   if ! git cat-file -e "${COMMIT_ARG}^{commit}" 2>/dev/null; then
-    fetch_ref_with_retry "$COMMIT_ARG" >/dev/null 2>&1 || true
+    fetch_ref_with_retry "$COMMIT_ARG" 1 >/dev/null 2>&1 || true
+  fi
+  # 有些镜像不支持按 commit SHA 直接拉取：从分支 HEAD 逐步加深 shallow 历史，把目标 commit 带回来
+  if ! git cat-file -e "${COMMIT_ARG}^{commit}" 2>/dev/null; then
+    for d in 2 5 10 20 50; do
+      echo "[deploy] 目标 commit 不在当前浅克隆中，按深度 $d 拉取 $BRANCH 以包含 $COMMIT_ARG"
+      if fetch_ref_with_retry "$BRANCH" "$d" >/dev/null 2>&1 && git cat-file -e "${COMMIT_ARG}^{commit}" 2>/dev/null; then
+        break
+      fi
+    done
   fi
   if ! git cat-file -e "${COMMIT_ARG}^{commit}" 2>/dev/null; then
     fail git-reset "目标 commit 不存在：$COMMIT_ARG"

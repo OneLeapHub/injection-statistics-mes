@@ -894,11 +894,20 @@ body:has(.m-app), body:has(.m-boot) { background: #eef1f8; }
 .scroll-nav button:active { transform: translateY(0); }
 .scroll-nav.is-mobile { right: 12px; bottom: 82px; gap: 6px; }
 .scroll-nav.is-mobile button {
-  width: 42px;
-  height: 42px;
-  border-radius: 13px;
-  font-size: 10px;
+  width: 50px;
+  height: 48px;
+  border-radius: 14px;
+  font-size: 9.5px;
   background: rgba(255, 255, 255, .96);
+}
+.scroll-nav.is-mobile button span { white-space: nowrap; }
+.scroll-nav.is-mobile button.is-soft { opacity: .72; }
+.scroll-nav.is-mobile button:disabled { opacity: .42; cursor: default; box-shadow: none; transform: none; }
+.m-last-edit-flash {
+  outline: 2px solid #6366f1 !important;
+  outline-offset: 2px;
+  border-radius: 8px;
+  transition: outline-color .2s ease;
 }
 
 /* ---------- 全局统一搜索框（圆角白底 + 左侧放大镜） ---------- */

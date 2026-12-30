@@ -12,6 +12,7 @@ import { api } from '../api/client';
 import { confirmNavigation } from '../utils/navigationGuard';
 import { setViewMode } from './useIsMobile';
 import { desktopHrefFromH5 } from './h5Path';
+import ScrollNav from '../components/ScrollNav';
 
 const PAGE_TITLES: Record<string, string> = {
   '/dashboard': '工作台',
@@ -311,6 +312,7 @@ export default function MobileShell() {
       <main className="m-main">
         <Outlet />
       </main>
+      <ScrollNav mobile />
 
       <nav className="m-tabbar" aria-label="底部导航">
         {tabs.map((t) => (

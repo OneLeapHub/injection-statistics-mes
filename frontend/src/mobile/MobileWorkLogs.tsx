@@ -8,8 +8,9 @@ import {
 import dayjs from 'dayjs';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
-import type { ProductionPlan, WorkLogRow, WorkOrderOption } from '../types';
+import type { ProductionPlan, WorkLogOrder, WorkLogRow, WorkOrderOption } from '../types';
 import { MACHINES } from '../utils/machines';
+import { cleanOrders, displayOrders, primaryFromOrders, rowOrders } from '../utils/worklogOrders';
 
 const STATES = ['生产', '流水线', '待调机', '待换模', '待换状态', '待计划', '待人', '修模', '修模堵孔飞边', '修模前膜热流道'];
 
@@ -45,15 +46,31 @@ export default function MobileWorkLogs() {
       ]);
       setOrderOptions(options || []);
       const optionByNo = new Map((options || []).map((o) => [String(o.orderNo || '').trim(), o]));
-      let next = (data || []).map((r) => ({
-        ...r,
-        started: !!r.started,
-        startTime: r.startTime || '',
-        hubPgNo: r.hubPgNo || optionByNo.get(String(r.woNo || '').trim())?.hubPgNo || '',
-      }));
+      let next = (data || []).map((r) => {
+        const orders = rowOrders(r).map((o) => {
+          const opt = optionByNo.get(String(o.woNo || '').trim());
+          return {
+            hubPgNo: o.hubPgNo || opt?.hubPgNo || '',
+            woNo: o.woNo || '',
+            productName: o.productName || opt?.name || '',
+          };
+        });
+        const list = orders.length ? orders : [{ hubPgNo: '', woNo: '', productName: '' }];
+        const primary = list.find((o) => o.hubPgNo || o.woNo);
+        return {
+          ...r,
+          started: !!r.started,
+          startTime: r.startTime || '',
+          orders: list,
+          hubPgNo: primary?.hubPgNo || r.hubPgNo || '',
+          productName: primary?.productName || r.productName || '',
+          woNo: r.woNo || primary?.woNo || '',
+        };
+      });
       let dirtyNow = false;
       if (applyStart && startWoNo) {
-        const idx = next.findIndex((r) => String(r.woNo || '').trim() === startWoNo);
+        const idx = next.findIndex((r) => (r.orders || []).some((o) => String(o.woNo || '').trim() === startWoNo)
+          || String(r.woNo || '').trim() === startWoNo);
         if (idx >= 0) {
           if (!next[idx].started || !next[idx].startTime) {
             next = next.map((r, i) => (i === idx
@@ -82,6 +99,12 @@ export default function MobileWorkLogs() {
             operator: '',
             woNo: startWoNo,
             hubPgNo: optionByNo.get(startWoNo)?.hubPgNo || '',
+            productName: optionByNo.get(startWoNo)?.name || '',
+            orders: [{
+              hubPgNo: optionByNo.get(startWoNo)?.hubPgNo || '',
+              woNo: startWoNo,
+              productName: optionByNo.get(startWoNo)?.name || '',
+            }],
             started: true,
             startTime: dayjs().format('HH:mm'),
           }];
@@ -113,6 +136,28 @@ export default function MobileWorkLogs() {
     setDirty(true);
   };
 
+  const updateOrders = (idx: number, orders: WorkLogOrder[]) => {
+    patch(idx, primaryFromOrders(orders));
+  };
+
+  const selectOrder = (idx: number, oi: number, value: string | undefined) => {
+    const opt = orderOptions.find((o) => (o.hubPgNo || o.orderNo) === value);
+    const current = displayOrders(rows[idx]);
+    const next = current.map((o, i) => (i === oi
+      ? { hubPgNo: opt?.hubPgNo || '', woNo: opt?.orderNo || '', productName: opt?.name || '' }
+      : o));
+    updateOrders(idx, next);
+  };
+
+  const addOrder = (idx: number) => {
+    updateOrders(idx, [...displayOrders(rows[idx]), { hubPgNo: '', woNo: '', productName: '' }]);
+  };
+
+  const removeOrder = (idx: number, oi: number) => {
+    const next = displayOrders(rows[idx]).filter((_, i) => i !== oi);
+    updateOrders(idx, next.length ? next : [{ hubPgNo: '', woNo: '', productName: '' }]);
+  };
+
   const addRow = () => {
     setRows((prev) => [...prev, {
       rowKey: `wl_${Date.now().toString(36)}`,
@@ -121,6 +166,8 @@ export default function MobileWorkLogs() {
       operator: '',
       woNo: '',
       hubPgNo: '',
+      productName: '',
+      orders: [{ hubPgNo: '', woNo: '', productName: '' }],
       started: false,
       startTime: '',
     }]);
@@ -133,26 +180,44 @@ export default function MobileWorkLogs() {
       const plan = await api.get<ProductionPlan>('/production-plans', { params: { date } });
       const items = plan?.items || [];
       if (!items.length) return message.info('当日暂无已发布生产计划');
-      const existing = new Set(rows.map((r) => r.machine));
-      const additions: WorkLogRow[] = [];
+      const next: WorkLogRow[] = rows.map((r) => ({ ...r, orders: displayOrders(r).map((o) => ({ ...o })) }));
+      let addedOrders = 0;
+      let addedMachines = 0;
       for (const it of items) {
-        if (existing.has(it.machine)) continue;
-        existing.add(it.machine);
-        additions.push({
-          rowKey: `wl_${Date.now().toString(36)}${Math.floor(Math.random() * 100)}`,
-          machine: it.machine,
-          state: it.machineState || '待调机',
-          operator: '',
+        if (!it.machine) continue;
+        const option = orderOptions.find((o) => o.orderNo === it.woNo);
+        const order: WorkLogOrder = {
+          hubPgNo: (it as any).hubPgNo || option?.hubPgNo || '',
           woNo: it.woNo || '',
-          hubPgNo: orderOptions.find((o) => o.orderNo === it.woNo)?.hubPgNo || '',
-          started: false,
-          startTime: '',
-        });
+          productName: it.name || option?.name || '',
+        };
+        if (!order.woNo && !order.hubPgNo) continue;
+        const existing = next.find((r) => r.machine === it.machine);
+        if (!existing) {
+          next.push({
+            rowKey: `wl_${Date.now().toString(36)}${Math.floor(Math.random() * 100)}`,
+            machine: it.machine,
+            state: it.machineState || '待调机',
+            operator: '',
+            woNo: order.woNo,
+            hubPgNo: order.hubPgNo,
+            productName: order.productName,
+            orders: [order],
+            started: false,
+            startTime: '',
+          });
+          addedMachines++;
+          continue;
+        }
+        const current = displayOrders(existing).filter((o) => o.woNo || o.hubPgNo);
+        if (current.some((o) => o.woNo === order.woNo && (o.hubPgNo || '') === (order.hubPgNo || ''))) continue;
+        Object.assign(existing, primaryFromOrders([...current, order]));
+        addedOrders++;
       }
-      if (!additions.length) return message.info('计划机台已全部带入');
-      setRows((prev) => [...prev, ...additions]);
+      if (!addedMachines && !addedOrders) return message.info('计划机台与派工单已全部带入');
+      setRows(next);
       setDirty(true);
-      message.success(`已带入 ${additions.length} 个机台`);
+      message.success(`已带入 ${addedMachines} 个机台、${addedOrders} 个派工单`);
     } finally {
       setImporting(false);
     }
@@ -169,15 +234,22 @@ export default function MobileWorkLogs() {
   const doSave = async () => {
     setSaving(true);
     try {
-      const payloadRows = rows.map((r, idx) => ({
-        id: r.rowKey || `wl_${idx}`,
-        machine: r.machine,
-        state: r.state,
-        operator: r.operator,
-        woNo: r.woNo,
-        started: !!r.started,
-        startTime: r.startTime || '',
-      }));
+      const payloadRows = rows.map((r, idx) => {
+        const orders = cleanOrders(r.orders);
+        const primary = orders[0];
+        return {
+          id: r.rowKey || `wl_${idx}`,
+          machine: r.machine,
+          state: r.state,
+          operator: r.operator,
+          woNo: primary?.woNo || r.woNo || '',
+          hubPgNo: primary?.hubPgNo || '',
+          productName: primary?.productName || '',
+          orders,
+          started: !!r.started,
+          startTime: r.startTime || '',
+        };
+      });
       const res = await api.put<any>('/work-logs', { rows: payloadRows }, { params: { date } });
       const started = res?.startedOrders || [];
       if (started.length) {
@@ -286,31 +358,45 @@ export default function MobileWorkLogs() {
                     />
                   </label>
                 </div>
-                <label className="m-field">
+                <div className="m-field">
                   <span>派工单号</span>
-                  <Select
-                    size="large"
-                    style={{ width: '100%' }}
-                    value={r.hubPgNo || undefined}
-                    placeholder="搜索派工单号 / 工单号 / 产品名称"
-                    allowClear
-                    showSearch
-                    optionFilterProp="label"
-                    filterOption={(input, option) => {
-                      const value = String(option?.value || '');
-                      const o = orderOptions.find((x) => (x.hubPgNo || x.orderNo) === value);
-                      const text = [option?.label, o?.orderNo, o?.hubPgNo, o?.name, o?.model].join(' ').toLowerCase();
-                      return text.includes(input.trim().toLowerCase());
-                    }}
-                    notFoundContent="暂无匹配派工单"
-                    options={orderOptions.map((o) => ({ label: o.hubPgNo || o.orderNo, value: o.hubPgNo || o.orderNo }))}
-                    onChange={(v) => {
-                      const opt = orderOptions.find((o) => (o.hubPgNo || o.orderNo) === v);
-                      patch(idx, { hubPgNo: opt?.hubPgNo || '', woNo: opt?.orderNo || '' });
-                    }}
-                  />
-                  <div className="m-dispatch-no">工单号：<b>{r.woNo || '—'}</b></div>
-                </label>
+                  {displayOrders(r).map((o, oi) => (
+                    <div key={oi} className="m-order-line">
+                      <div className="m-order-select-wrap">
+                        <Select
+                          size="large"
+                          style={{ width: '100%' }}
+                          value={(o.hubPgNo || o.woNo) || undefined}
+                          placeholder="搜索派工单号 / 工单号 / 产品名称"
+                          allowClear
+                          showSearch
+                          optionFilterProp="label"
+                          filterOption={(input, option) => {
+                            const value = String(option?.value || '');
+                            const found = orderOptions.find((x) => (x.hubPgNo || x.orderNo) === value);
+                            const text = [option?.label, found?.orderNo, found?.hubPgNo, found?.name, found?.model].join(' ').toLowerCase();
+                            return text.includes(input.trim().toLowerCase());
+                          }}
+                          notFoundContent="暂无匹配派工单"
+                          options={orderOptions.map((opt) => ({ label: opt.hubPgNo || opt.orderNo, value: opt.hubPgNo || opt.orderNo }))}
+                          onChange={(v) => selectOrder(idx, oi, v)}
+                        />
+                        <div className="m-dispatch-no">工单号：<b>{o.woNo || '—'}</b></div>
+                      </div>
+                      <button
+                        type="button"
+                        className="m-order-del"
+                        title="移除该派工单"
+                        onClick={() => removeOrder(idx, oi)}
+                      >
+                        <DeleteOutlined />
+                      </button>
+                    </div>
+                  ))}
+                  <button type="button" className="m-add-order-btn" onClick={() => addOrder(idx)}>
+                    <PlusOutlined /> 增加派工单号
+                  </button>
+                </div>
                 <label className="m-field">
                   <span>作业者</span>
                   <Input size="large" value={r.operator} placeholder="填写作业者姓名" onChange={(e) => patch(idx, { operator: e.target.value })} />

@@ -1,7 +1,7 @@
 import { beijingToday } from '../beijingDate';
 import React, { useEffect, useMemo, useState } from 'react';
 import { DatePicker, Button, Table, Tag, Space, InputNumber, message, Drawer, Popconfirm, Empty, Spin, Tooltip } from 'antd';
-import { ReloadOutlined, SaveOutlined, SendOutlined, HistoryOutlined, DownloadOutlined, DiffOutlined, DeleteOutlined } from '@ant-design/icons';
+import { ReloadOutlined, SaveOutlined, SendOutlined, HistoryOutlined, DownloadOutlined, DiffOutlined, DeleteOutlined, SyncOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { api } from '../api/client';
 import { useAuth } from '../auth';
@@ -37,6 +37,7 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [syncingReports, setSyncingReports] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyRows, setHistoryRows] = useState<any[]>([]);
@@ -209,6 +210,23 @@ export default function ReportsPage() {
     }
   };
 
+  const syncFromReports = async () => {
+    if (dirty) {
+      message.warning('当前有未保存的修改，请先保存草稿，再按报工记录更新报表');
+      return;
+    }
+    setSyncingReports(true);
+    try {
+      const res = await api.post<any>('/reports/sync-from-reports', { date });
+      const rep = res?.sync?.report;
+      const createdRows = rep?.createdRows || 0;
+      message.success(`已根据报工记录生成/更新生产报表${createdRows ? `，新增 ${createdRows} 行` : ''}`);
+      await load(date);
+    } finally {
+      setSyncingReports(false);
+    }
+  };
+
   const openHistory = async () => {
     setHistoryOpen(true);
     const list = await api.get<any[]>('/reports/history');
@@ -273,17 +291,24 @@ export default function ReportsPage() {
     { title: '用料', dataIndex: 'material', width: 160, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.6 }}>{v || '—'}</span> },
     { title: '产品名称', dataIndex: 'product', width: 200, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.6 }}>{v || '—'}</span> },
     {
-      title: <Tooltip title="同一机台+产品累积多张下单；生产数量按日期先后依次抵扣，差额=0 自动完工并从下单日期中删除"><span>下单日期</span></Tooltip>,
-      dataIndex: 'orderDate', width: 118,
+      title: <Tooltip title="同一机台+产品+用料归纳一行；同一行可累积多张下单/多个派工单，生产数量按日期先后依次抵扣，差额=0 自动完工并移除对应下单"><span>下单日期</span></Tooltip>,
+      dataIndex: 'orderDate', width: 168,
       render: (v: string, r: ReportRow) => {
         const orders = r.orders || [];
         if (!orders.length) return v || '—';
         return (
           <div style={{ lineHeight: 1.5 }}>
             {orders.map((o, i) => (
-              <div key={o.key || i} style={{ whiteSpace: 'nowrap' }}>
-                <span>{o.date}</span>
-                <span style={{ color: '#8a95ab', fontSize: 11, marginLeft: 4 }}>剩{Math.round((o.remain ?? o.qty) * 100) / 100}</span>
+              <div key={o.key || i} style={{ marginBottom: 2 }}>
+                <div style={{ whiteSpace: 'nowrap' }}>
+                  <span>{o.date}</span>
+                  <span style={{ color: '#8a95ab', fontSize: 11, marginLeft: 4 }}>剩{Math.round((o.remain ?? o.qty) * 100) / 100}</span>
+                </div>
+                {(o.hubPgNo || o.woNo) && (
+                  <div style={{ color: '#5c6b82', fontSize: 11, lineHeight: 1.35, wordBreak: 'break-all' }}>
+                    {o.hubPgNo || o.woNo}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -373,6 +398,11 @@ export default function ReportsPage() {
             }}
           />
           <Button icon={<ReloadOutlined />} onClick={() => load()} loading={loading}>刷新</Button>
+          {canEdit && (
+            <Button icon={<SyncOutlined spin={syncingReports} />} onClick={syncFromReports} loading={syncingReports}>
+              从报工记录生成/更新
+            </Button>
+          )}
           <Button icon={<HistoryOutlined />} onClick={openHistory}>历史版本</Button>
           <Button icon={<DownloadOutlined />} onClick={doExport}>导出 Excel</Button>
           {canEdit && (

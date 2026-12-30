@@ -1,0 +1,1 @@
+ALTER TABLE work_log ADD COLUMN extra_orders TEXT NULL COMMENT '同一机台多个派工单 JSON（[{hubPgNo,woNo,productName}]）' AFTER wo_no;

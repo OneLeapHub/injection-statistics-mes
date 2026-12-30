@@ -124,7 +124,7 @@ export interface ReportRow {
   orderDate: string;
   orderQty: number;
   orderDates?: string[];
-  orders?: { key?: string; date: string; qty: number; remain?: number; woNo?: string; name?: string; material?: string }[];
+  orders?: { key?: string; date: string; qty: number; remain?: number; woNo?: string; hubPgNo?: string; name?: string; material?: string; sortDate?: string }[];
   today: number;
   shift: string;
   daily: Record<string, number | null>;
@@ -169,6 +169,12 @@ export interface AttendanceResponse {
   importFileName?: string;
 }
 
+export interface WorkLogOrder {
+  hubPgNo?: string;
+  woNo?: string;
+  productName?: string;
+}
+
 export interface WorkLogRow {
   id?: number;
   rowKey?: string;
@@ -179,6 +185,7 @@ export interface WorkLogRow {
   woNo: string;
   hubPgNo?: string;
   productName?: string;
+  orders?: WorkLogOrder[];
   started: boolean | number;
   startTime: string;
 }

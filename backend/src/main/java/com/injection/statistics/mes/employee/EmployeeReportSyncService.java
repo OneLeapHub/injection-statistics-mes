@@ -11,6 +11,8 @@ import com.injection.statistics.mes.attendance.AttendanceCell;
 import com.injection.statistics.mes.attendance.AttendanceCellMapper;
 import com.injection.statistics.mes.attendance.AttendanceSetting;
 import com.injection.statistics.mes.attendance.AttendanceSettingMapper;
+import com.injection.statistics.mes.order.WorkOrder;
+import com.injection.statistics.mes.order.WorkOrderMapper;
 import com.injection.statistics.mes.report.ProductionReport;
 import com.injection.statistics.mes.report.ProductionReportMapper;
 import com.injection.statistics.mes.report.ReportBuilderService;
@@ -49,6 +51,7 @@ public class EmployeeReportSyncService {
     private final SyncLogMapper syncLogMapper;
     private final SettingService settingService;
     private final ObjectMapper objectMapper;
+    private final WorkOrderMapper workOrderMapper;
 
     /**
      * 按受影响的日期重新计算考勤和月度产量明细。
@@ -280,7 +283,7 @@ public class EmployeeReportSyncService {
             if (r.getWorkDate() == null) continue;
             byDate.computeIfAbsent(r.getWorkDate(), k -> new ArrayList<>()).add(r);
         }
-        int days = 0, updatedRows = 0, unmatched = 0, createdReports = 0;
+        int days = 0, updatedRows = 0, unmatched = 0, createdReports = 0, createdRows = 0;
         List<String> unmatchedDetails = new ArrayList<>();
         for (Map.Entry<LocalDate, List<EmployeeInjectionReport>> entry : byDate.entrySet()) {
             LocalDate date = entry.getKey();
@@ -288,21 +291,22 @@ public class EmployeeReportSyncService {
             int dayNo = date.getDayOfMonth();
             String dayKey = String.valueOf(dayNo);
 
-            // 按 机台号 + 产品名称 + 班次 汇总合格数量
+            // 按 机台号 + 产品名称 + 用料 汇总合格数量（同一机台同产品同用料归一行，多条报工/多班次合并到日单元格）
             Map<String, ReportGroup> groups = new LinkedHashMap<>();
             for (EmployeeInjectionReport r : dayRows) {
                 String machine = safe(r.getMachine()).trim();
                 String product = safe(r.getProductName()).trim();
                 if (machine.isEmpty() || product.isEmpty()) continue;
-                String shift = safe(r.getShift()).trim();
+                String material = safe(r.getMaterialCode()).trim();
                 BigDecimal qty = r.getQualifiedQty() == null
                         ? (r.getProductionQty() == null ? BigDecimal.ZERO : r.getProductionQty())
                         : r.getQualifiedQty();
-                String key = machineNorm(machine) + "|" + productNorm(product) + "|" + shiftNorm(shift);
-                ReportGroup g = groups.computeIfAbsent(key, k -> new ReportGroup(machine, product, shift));
+                String key = groupKey(machine, product, material);
+                ReportGroup g = groups.computeIfAbsent(key, k -> new ReportGroup(machine, product, material));
                 g.qty = g.qty.add(qty.max(BigDecimal.ZERO));
                 if (!safe(r.getOperator()).isBlank()) g.operators.add(r.getOperator().trim());
-                if (!safe(r.getMaterialCode()).isBlank()) g.material = r.getMaterialCode().trim();
+                if (!safe(r.getShift()).isBlank()) g.shifts.add(r.getShift().trim());
+                if (!safe(r.getWorkOrderCode()).isBlank()) g.woNos.add(r.getWorkOrderCode().trim());
             }
 
             ProductionReport latest = productionReportMapper.selectOne(Wrappers.<ProductionReport>lambdaQuery()
@@ -318,7 +322,7 @@ public class EmployeeReportSyncService {
             }
             if (report == null) {
                 // 当日没有生产计划时，也根据报工数据生成草稿报表行，保证报工数据能进入月度产量明细
-                report = createDraftFromReports(date, groups, latest, now);
+                report = createDraftFromReports(date, groups, latest);
                 if (report != null) {
                     generatedNew = true;
                     createdReports++;
@@ -352,42 +356,50 @@ public class EmployeeReportSyncService {
                 row.put("today", 0);
             }
 
-            // 候选行：机台号 + 产品名称
-            Map<String, List<ObjectNode>> candidatesMap = new HashMap<>();
+            // 候选行：优先 机台号+产品名称+用料 精确匹配；旧数据缺少用料时回退 机台号+产品名称
+            Map<String, List<ObjectNode>> exactMap = new HashMap<>();
+            Map<String, List<ObjectNode>> baseMap = new HashMap<>();
             for (JsonNode rn : reportRows) {
                 if (rn == null || !rn.isObject()) continue;
                 String rm = machineNorm(rn.path("machine").asText(""));
                 String rp = productNorm(rn.path("product").asText(""));
-                candidatesMap.computeIfAbsent(rm + "|" + rp, k -> new ArrayList<>()).add((ObjectNode) rn);
+                String rmat = materialNorm(rn.path("material").asText(""));
+                ObjectNode row = (ObjectNode) rn;
+                exactMap.computeIfAbsent(rm + "|" + rp + "|" + rmat, k -> new ArrayList<>()).add(row);
+                baseMap.computeIfAbsent(rm + "|" + rp, k -> new ArrayList<>()).add(row);
             }
 
             Map<ObjectNode, RowFill> fills = new LinkedHashMap<>();
+            int dayCreatedRows = 0;
             for (ReportGroup g : groups.values()) {
                 String baseKey = machineNorm(g.machine) + "|" + productNorm(g.product);
-                List<ObjectNode> candidates = candidatesMap.getOrDefault(baseKey, List.of());
-                if (candidates.isEmpty()) {
-                    unmatched++;
-                    if (unmatchedDetails.size() < 20) {
-                        unmatchedDetails.add(date + " " + g.machine + " / " + g.product + "（报表无对应行）");
-                    }
-                    continue;
-                }
+                String exactKey = baseKey + "|" + materialNorm(g.material);
                 ObjectNode target = null;
-                // 优先精确匹配班次行
-                for (ObjectNode c : candidates) {
-                    if (shiftNorm(c.path("shift").asText("")).equals(shiftNorm(g.shift))) {
-                        target = c;
-                        break;
+                List<ObjectNode> exactCandidates = exactMap.getOrDefault(exactKey, List.of());
+                if (!exactCandidates.isEmpty()) {
+                    target = exactCandidates.get(0);
+                } else {
+                    List<ObjectNode> baseCandidates = baseMap.getOrDefault(baseKey, List.of());
+                    if (!baseCandidates.isEmpty()) {
+                        // 报表旧行没有用料时，若同机台同产品只有唯一候选行则沿用
+                        if (g.material.isBlank()) target = baseCandidates.get(0);
+                        else {
+                            for (ObjectNode c : baseCandidates) {
+                                if (safe(c.path("material").asText("")).isBlank()) { target = c; break; }
+                            }
+                            if (target == null && baseCandidates.size() == 1) target = baseCandidates.get(0);
+                        }
                     }
                 }
-                // 同机台同产品在报表里只有一行时，多班次合并计入该行日单元格
-                if (target == null && candidates.size() == 1) target = candidates.get(0);
                 if (target == null) {
-                    for (ObjectNode c : candidates) {
-                        if (safe(c.path("shift").asText("")).isBlank()) { target = c; break; }
-                    }
+                    // 报表中不存在同机台+同产品+同用料的独立行时，按报工数据自动补建一行
+                    target = buildRowFromGroup(date, g, reportRows.size());
+                    reportRows.add(target);
+                    dayCreatedRows++;
+                    createdRows++;
+                    exactMap.computeIfAbsent(exactKey, k -> new ArrayList<>()).add(target);
+                    baseMap.computeIfAbsent(baseKey, k -> new ArrayList<>()).add(target);
                 }
-                if (target == null) target = candidates.get(0);
                 fills.computeIfAbsent(target, k -> new RowFill()).add(g);
             }
 
@@ -407,8 +419,9 @@ public class EmployeeReportSyncService {
                 updatedRows++;
             }
 
-            if (changed || generatedNew || resetChanged) {
+            if (changed || generatedNew || resetChanged || dayCreatedRows > 0) {
                 try {
+                    reportBuilderService.normalizeGrouping(reportRows);
                     reportBuilderService.rebalanceRows(date, reportRows);
                     report.setReportRows(objectMapper.writeValueAsString(reportRows));
                     productionReportMapper.updateById(report);
@@ -421,6 +434,7 @@ public class EmployeeReportSyncService {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("days", days);
         result.put("rows", updatedRows);
+        result.put("createdRows", createdRows);
         result.put("unmatched", unmatched);
         result.put("createdReports", createdReports);
         result.put("noPlanDays", 0);
@@ -428,32 +442,86 @@ public class EmployeeReportSyncService {
         return result;
     }
 
-    private ProductionReport createDraftFromReports(LocalDate date, Map<String, ReportGroup> groups,
-                                                    ProductionReport latest, LocalDateTime now) {
-        if (groups.isEmpty() && latest == null) return null;
-        ArrayNode rows = objectMapper.createArrayNode();
+    private ObjectNode buildRowFromGroup(LocalDate date, ReportGroup g, int index) {
         int dayNo = date.getDayOfMonth();
         String dayKey = String.valueOf(dayNo);
+        ObjectNode row = objectMapper.createObjectNode();
+        row.put("id", "rep_" + date + "_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8));
+        row.put("machine", g.machine);
+        row.put("state", "生产");
+        row.put("operator", String.join("、", g.operators));
+        row.put("material", g.material);
+        row.put("product", g.product);
+        row.put("shift", String.join("/", g.shifts));
+        ObjectNode daily = objectMapper.createObjectNode();
+        for (int i = 1; i <= 31; i++) {
+            if (i == dayNo) daily.put(String.valueOf(i), g.qty.setScale(4, RoundingMode.HALF_UP).doubleValue());
+            else daily.putNull(String.valueOf(i));
+        }
+        row.set("daily", daily);
+        row.put("today", g.qty.setScale(4, RoundingMode.HALF_UP).doubleValue());
+        ArrayNode orders = objectMapper.createArrayNode();
+        Set<String> seen = new HashSet<>();
+        double orderTotal = 0;
+        List<String> orderDates = new ArrayList<>();
+        for (String woNo : g.woNos) {
+            if (woNo.isBlank() || !seen.add(woNo)) continue;
+            WorkOrder wo = firstWorkOrder(woNo, g.product, g.material);
+            if (wo == null) continue;
+            double q = wo.getReqQty() == null ? 0 : wo.getReqQty().doubleValue();
+            if (q <= 0) continue;
+            LocalDate od = wo.getOrderDate() != null ? wo.getOrderDate() : date;
+            ObjectNode o = objectMapper.createObjectNode();
+            o.put("key", date + "|" + woNo + "|" + g.product + "|" + g.material + "|" + safe(wo.getHubPgNo()).trim());
+            o.put("date", od.format(DateTimeFormatter.ofPattern("MM/dd")));
+            o.put("sortDate", od.toString());
+            o.put("qty", q);
+            o.put("remain", q);
+            o.put("woNo", woNo);
+            o.put("hubPgNo", safe(wo.getHubPgNo()));
+            o.put("name", g.product);
+            o.put("material", g.material);
+            o.put("planDate", date.toString());
+            orders.add(o);
+            orderTotal += q;
+            String ds = od.format(DateTimeFormatter.ofPattern("MM/dd"));
+            if (!orderDates.contains(ds)) orderDates.add(ds);
+        }
+        row.set("orders", orders);
+        row.set("completedKeys", objectMapper.createArrayNode());
+        row.put("completedQty", 0);
+        row.put("orderDate", String.join("、", orderDates));
+        row.put("orderQty", orderTotal);
+        return row;
+    }
+
+    private WorkOrder firstWorkOrder(String woNo, String product, String material) {
+        List<WorkOrder> list = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
+                .eq(WorkOrder::getOrderNo, woNo));
+        if (list == null || list.isEmpty()) return null;
+        for (WorkOrder w : list) {
+            if (eq(w.getName(), product) && eq(w.getMaterial(), material)) return w;
+        }
+        for (WorkOrder w : list) if (eq(w.getName(), product)) return w;
+        return list.get(0);
+    }
+
+    private boolean eq(String a, String b) {
+        return safe(a).trim().equals(safe(b).trim());
+    }
+
+    private String groupKey(String machine, String product, String material) {
+        return machineNorm(machine) + "|" + productNorm(product) + "|" + materialNorm(material);
+    }
+
+    private ProductionReport createDraftFromReports(LocalDate date, Map<String, ReportGroup> groups,
+                                                    ProductionReport latest) {
+        if (groups.isEmpty() && latest == null) return null;
+        ArrayNode rows = objectMapper.createArrayNode();
         if (!groups.isEmpty()) {
+            int i = 0;
             for (ReportGroup g : groups.values()) {
-                ObjectNode row = objectMapper.createObjectNode();
-                row.put("id", "rep_" + date + "_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8));
-                row.put("machine", g.machine);
-                row.put("state", "生产");
-                row.put("operator", String.join("、", g.operators));
-                row.put("material", safe(g.material));
-                row.put("product", g.product);
-                row.put("orderDate", "");
-                row.put("orderQty", 0);
-                row.put("shift", g.shift);
-                ObjectNode daily = objectMapper.createObjectNode();
-                daily.put(dayKey, g.qty.setScale(4, RoundingMode.HALF_UP).doubleValue());
-                row.set("daily", daily);
-                row.put("today", g.qty.setScale(4, RoundingMode.HALF_UP).doubleValue());
-                row.set("orders", objectMapper.createArrayNode());
-                row.set("completedKeys", objectMapper.createArrayNode());
-                row.put("completedQty", 0);
-                rows.add(row);
+                rows.add(buildRowFromGroup(date, g, i++));
             }
         } else {
             try {
@@ -553,6 +621,10 @@ public class EmployeeReportSyncService {
         return s == null ? "" : s.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
     }
 
+    private String materialNorm(String s) {
+        return s == null ? "" : s.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
+    }
+
     private String shiftNorm(String s) {
         String t = s == null ? "" : s.trim().toLowerCase(Locale.ROOT);
         if (t.contains("夜")) return "night";
@@ -607,14 +679,15 @@ public class EmployeeReportSyncService {
     private static class ReportGroup {
         final String machine;
         final String product;
-        final String shift;
+        final String material;
         BigDecimal qty = BigDecimal.ZERO;
-        String material = "";
         Set<String> operators = new LinkedHashSet<>();
-        ReportGroup(String machine, String product, String shift) {
+        Set<String> shifts = new LinkedHashSet<>();
+        Set<String> woNos = new LinkedHashSet<>();
+        ReportGroup(String machine, String product, String material) {
             this.machine = machine;
             this.product = product;
-            this.shift = shift;
+            this.material = material == null ? "" : material;
         }
     }
 
@@ -625,7 +698,7 @@ public class EmployeeReportSyncService {
         void add(ReportGroup g) {
             qty = qty.add(g.qty);
             operators.addAll(g.operators);
-            if (!g.shift.isBlank()) shifts.add(g.shift);
+            shifts.addAll(g.shifts);
         }
     }
 }

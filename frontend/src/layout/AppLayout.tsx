@@ -14,6 +14,7 @@ import { useIsMobile, setViewMode } from '../mobile/useIsMobile';
 import MobileShell from '../mobile/MobileShell';
 import { confirmNavigation } from '../utils/navigationGuard';
 import { currentH5Href } from '../mobile/h5Path';
+import ScrollNav from '../components/ScrollNav';
 
 const { Header, Sider, Content } = Layout;
 const { useBreakpoint } = Grid;
@@ -242,6 +243,7 @@ function DesktopLayout() {
         </Header>
         <Content>
           <Outlet />
+          <ScrollNav />
         </Content>
       </Layout>
     </Layout>

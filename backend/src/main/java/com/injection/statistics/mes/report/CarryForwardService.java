@@ -41,17 +41,30 @@ public class CarryForwardService {
     private final PlanWorkOrderMapper planWorkOrderMapper;
     private final ObjectMapper objectMapper;
 
-    /** 当日已发布/已存在生产计划里出现过的机台（出现即视为该机台的生产计划已更新） */
-    public Set<String> planMachines(LocalDate date) {
-        Set<String> machines = new HashSet<>();
+    /** 当日已发布/已存在生产计划里出现过的 机台+产品+用料 组合（同机台不同产品或同产品不同用料互不影响） */
+    public Set<String> planKeys(LocalDate date) {
+        Set<String> keys = new HashSet<>();
         ProductionPlan plan = planMapper.selectOne(Wrappers.<ProductionPlan>lambdaQuery()
                 .eq(ProductionPlan::getPlanDate, date).orderByDesc(ProductionPlan::getId).last("LIMIT 1"));
-        if (plan == null) return machines;
+        if (plan == null) return keys;
         List<PlanItem> items = planItemMapper.selectList(Wrappers.<PlanItem>lambdaQuery().eq(PlanItem::getPlanId, plan.getId()));
         for (PlanItem item : items) {
             if (item == null || item.getMachine() == null) continue;
             String m = item.getMachine().trim();
-            if (!m.isEmpty() && !"未分配".equals(m)) machines.add(m);
+            if (!m.isEmpty() && !"未分配".equals(m)) {
+                keys.add(m + "|" + (item.getName() == null ? "" : item.getName().trim())
+                        + "|" + (item.getMaterial() == null ? "" : item.getMaterial().trim()));
+            }
+        }
+        return keys;
+    }
+
+    /** 兼容旧调用：返回当日生产计划中出现过的机台 */
+    public Set<String> planMachines(LocalDate date) {
+        Set<String> machines = new HashSet<>();
+        for (String key : planKeys(date)) {
+            int i = key.indexOf('|');
+            if (i > 0) machines.add(key.substring(0, i));
         }
         return machines;
     }
@@ -74,15 +87,16 @@ public class CarryForwardService {
             return result;
         }
         if (arr == null || !arr.isArray()) return result;
-        Set<String> planMachines = planMachines(date);
+        Set<String> planKeys = planKeys(date);
         for (JsonNode node : arr) {
             if (node == null || !node.isObject()) continue;
             ObjectNode row = ((ObjectNode) node).deepCopy();
             String machine = text(row, "machine").trim();
             String product = text(row, "product").trim();
+            String material = text(row, "material").trim();
             if (machine.isEmpty() || product.isEmpty()) continue;
-            // 当日生产计划已经更新了该机台 -> 不再带入
-            if (planMachines.contains(machine)) continue;
+            // 当日生产计划已经更新了同机台+同产品+同用料 -> 不再带入；不同产品或不同用料仍各自带入
+            if (planKeys.contains(machine + "|" + product + "|" + material)) continue;
             ArrayNode active = activeUnfinishedOrders(row);
             if (active.isEmpty()) continue;
             row.set("orders", active);

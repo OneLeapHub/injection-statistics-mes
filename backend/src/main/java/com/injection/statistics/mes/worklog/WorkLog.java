@@ -24,6 +24,11 @@ public class WorkLog {
     private String startTime;
     private Integer sortOrder;
     private LocalDateTime updatedAt;
+    /** 同一机台的多个派工单 JSON 数组 */
+    private String extraOrders;
+    /** 展开后的派工单列表（仅展示/读写转换，不落库） */
+    @TableField(exist = false)
+    private java.util.List<java.util.Map<String, Object>> orders;
     /** 由工单号带出的派工单号（仅展示，不落 work_log 表） */
     @TableField(exist = false)
     private String hubPgNo;

@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { DatePicker, Spin, InputNumber, Modal, message, Popconfirm } from 'antd';
 import {
   LeftOutlined, RightOutlined, ReloadOutlined, SaveOutlined, SendOutlined,
-  HistoryOutlined, CalendarOutlined, DiffOutlined, CheckCircleOutlined,
+  HistoryOutlined, CalendarOutlined, DiffOutlined, CheckCircleOutlined, SyncOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { api } from '../api/client';
@@ -33,6 +33,7 @@ export default function MobileReports() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [syncingReports, setSyncingReports] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyRows, setHistoryRows] = useState<any[]>([]);
@@ -171,6 +172,22 @@ export default function MobileReports() {
     }
   };
 
+  const syncFromReports = async () => {
+    if (dirty) {
+      message.warning('请先保存草稿，再按报工记录更新报表');
+      return;
+    }
+    setSyncingReports(true);
+    try {
+      const res = await api.post<any>('/reports/sync-from-reports', { date });
+      const createdRows = res?.sync?.report?.createdRows || 0;
+      message.success(`已根据报工记录更新报表${createdRows ? `，新增 ${createdRows} 行` : ''}`);
+      await load(date);
+    } finally {
+      setSyncingReports(false);
+    }
+  };
+
   const openHistory = async () => {
     setHistoryOpen(true);
     try {
@@ -249,6 +266,11 @@ export default function MobileReports() {
               </Popconfirm>
             </>
           )}
+          {canEdit && (
+            <button type="button" className="m-soft-btn" disabled={syncingReports} onClick={syncFromReports}>
+              <SyncOutlined spin={syncingReports} /> 从报工记录更新
+            </button>
+          )}
           {changes.length > 0 && (
             <button type="button" className="m-soft-btn" onClick={() => setChangeOpen(true)}>
               <DiffOutlined /> 本月变更 {changes.length}
@@ -308,7 +330,7 @@ export default function MobileReports() {
                 <div className="m-report-foot">
                   <span>达成率 <b>{r.rate}%</b></span>
                   <span>产品累计 <b style={{ color: '#4338ca' }}>{r.productCumQty.toLocaleString()}</b></span>
-                  <span>下单 {r.orderDate || '—'} · 订单 {r.orderQty}</span>
+                  <span>下单 {(r.orders || []).map((o) => `${o.date}${o.hubPgNo || o.woNo ? ` ${o.hubPgNo || o.woNo}` : ''}`).join('、') || r.orderDate || '—'} · 订单 {r.orderQty}</span>
                 </div>
               </article>
             ))}

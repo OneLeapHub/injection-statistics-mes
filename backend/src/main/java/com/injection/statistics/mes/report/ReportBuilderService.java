@@ -106,31 +106,49 @@ public class ReportBuilderService {
 
         ArrayNode rows = objectMapper.createArrayNode();
         Set<String> usedIds = new HashSet<>();
+        // 同一机台 + 同一产品 + 同一用料归纳为一行（可包含多个下单日期/多个派工单）；不同产品或不同用料分行
+        Map<String, List<PlanItem>> groupedItems = new LinkedHashMap<>();
         for (PlanItem item : items) {
-            String machine = safe(item.getMachine());
-            String product = safe(item.getName());
-            String key = rowKey(machine, product);
+            String machine = safe(item.getMachine()).trim();
+            String product = safe(item.getName()).trim();
+            String material = safe(item.getMaterial()).trim();
+            groupedItems.computeIfAbsent(rowKey(machine, product, material), k -> new ArrayList<>()).add(item);
+        }
+        for (Map.Entry<String, List<PlanItem>> entry : groupedItems.entrySet()) {
+            List<PlanItem> groupItems = entry.getValue();
+            if (groupItems.isEmpty()) continue;
+            PlanItem first = groupItems.get(0);
+            String machine = safe(first.getMachine()).trim();
+            String product = safe(first.getName()).trim();
+            String material = safe(first.getMaterial()).trim();
+            String key = entry.getKey();
             JsonNode old = existingByKey.get(key);
             JsonNode prev = previousByKey.get(key);
             JsonNode base = old != null ? old : prev;
-            WorkLog log = logByMachine.get(machine.trim());
-            if (log == null) log = logByWo.get(safe(item.getWoNo()).trim());
+            WorkLog log = null;
+            for (PlanItem it : groupItems) {
+                log = logByWo.get(safe(it.getWoNo()).trim());
+                if (log != null) break;
+            }
+            if (log == null) log = logByMachine.get(machine);
 
             ObjectNode row = objectMapper.createObjectNode();
             String id = old != null ? text(old, "id") : "";
             if (id.isBlank() || usedIds.contains(id)) {
-                id = item.getRowId() != null && !item.getRowId().isBlank()
-                        ? item.getRowId() : "rep_" + (item.getId() == null ? UUID.randomUUID().toString().substring(0, 8) : item.getId());
+                String firstRowId = first.getRowId() != null && !first.getRowId().isBlank()
+                        ? first.getRowId() : "rep_" + (first.getId() == null ? UUID.randomUUID().toString().substring(0, 8) : first.getId());
+                id = firstRowId;
+                if (usedIds.contains(id)) id = id + "_" + UUID.randomUUID().toString().substring(0, 4);
             }
             usedIds.add(id);
             row.put("id", id);
             row.put("machine", machine);
-            String state = log != null && !safe(log.getState()).isBlank() ? safe(log.getState()) : safe(item.getMachineState());
+            String state = log != null && !safe(log.getState()).isBlank() ? safe(log.getState()) : safe(first.getMachineState());
             row.put("state", state);
             String operator = log != null ? safe(log.getOperator()) : "";
             if (operator.isBlank() && old != null) operator = text(old, "operator");
             row.put("operator", operator);
-            row.put("material", safe(item.getMaterial()));
+            row.put("material", material);
             row.put("product", product);
 
             ObjectNode daily = buildDaily(date, base);
@@ -146,7 +164,6 @@ public class ReportBuilderService {
             String shift = old != null && !text(old, "shift").isBlank() ? text(old, "shift")
                     : (prev != null && !text(prev, "shift").isBlank() ? text(prev, "shift") : "白班");
             row.put("shift", shift);
-            // 产品累计数量人工编辑值：刷新草稿时沿用已有行，其次继承前一天
             if (old != null && old.hasNonNull("productCumQty")) {
                 row.set("productCumQty", old.get("productCumQty"));
             } else if (prev != null && prev.hasNonNull("productCumQty")) {
@@ -160,14 +177,16 @@ public class ReportBuilderService {
             if (baseOrders != null && baseOrders.isArray()) {
                 orders = baseOrders.deepCopy();
                 for (JsonNode o : orders) seenKeys.add(text(o, "key"));
-            } else if (base != null && !text(base, "orderDate").isBlank() && text(base, "orderQty") != null && num(base, "orderQty") > 0) {
+            } else if (base != null && !text(base, "orderDate").isBlank() && num(base, "orderQty") > 0) {
                 ObjectNode o = objectMapper.createObjectNode();
                 String d = text(base, "orderDate");
-                o.put("key", "legacy|" + d + "|" + product);
+                o.put("key", "legacy|" + d + "|" + product + "|" + material);
                 o.put("date", d);
                 o.put("sortDate", guessDate(d, date));
                 o.put("qty", num(base, "orderQty"));
                 o.put("remain", num(base, "orderQty"));
+                o.put("name", product);
+                o.put("material", material);
                 orders.add(o);
                 seenKeys.add(text(o, "key"));
             }
@@ -176,35 +195,41 @@ public class ReportBuilderService {
             if (baseDone != null && baseDone.isArray()) for (JsonNode k : baseDone) completedKeys.add(k.asText());
             double completedQty = base == null ? 0 : num(base, "completedQty");
 
-            LocalDate orderDay = item.getReleaseDate() != null ? item.getReleaseDate() : date;
-            String orderKey = date + "|" + safe(item.getWoNo()) + "|" + product + "|" + safe(item.getMaterial());
-            double orderQty = item.getReqQty() != null && item.getReqQty().doubleValue() > 0
-                    ? item.getReqQty().doubleValue()
-                    : (item.getQty() == null ? 0 : item.getQty().doubleValue());
-            // 前日带入继续排产的同一工单（工单号+产品+物料一致）仍在下单列表中时，不重复追加下单
-            boolean activeSameWo = false;
-            String itemWoNo = safe(item.getWoNo()).trim();
-            String itemMaterial = safe(item.getMaterial()).trim();
-            for (JsonNode o : orders) {
-                if (itemWoNo.equals(text(o, "woNo").trim())
-                        && product.equals(text(o, "name").trim())
-                        && itemMaterial.equals(text(o, "material").trim())) {
-                    activeSameWo = true;
-                    break;
+            // 同一行的多个下单（多个派工单）依次追加，已存在相同工单+产品+用料时不重复追加
+            for (PlanItem item : groupItems) {
+                LocalDate orderDay = item.getReleaseDate() != null ? item.getReleaseDate() : date;
+                String itemPgNo = safe(item.getHubPgNo()).trim();
+                String itemWoNo = safe(item.getWoNo()).trim();
+                String itemProduct = safe(item.getName()).trim();
+                String itemMaterial = safe(item.getMaterial()).trim();
+                String orderKey = date + "|" + itemWoNo + "|" + itemProduct + "|" + itemMaterial + "|" + itemPgNo;
+                double orderQty = item.getReqQty() != null && item.getReqQty().doubleValue() > 0
+                        ? item.getReqQty().doubleValue()
+                        : (item.getQty() == null ? 0 : item.getQty().doubleValue());
+                boolean activeSameWo = false;
+                for (JsonNode o : orders) {
+                    if (itemWoNo.equals(text(o, "woNo").trim())
+                            && itemProduct.equals(text(o, "name").trim())
+                            && itemMaterial.equals(text(o, "material").trim())) {
+                        activeSameWo = true;
+                        break;
+                    }
                 }
-            }
-            if (orderQty > 0 && !activeSameWo && !completedKeys.contains(orderKey) && !seenKeys.contains(orderKey)) {
-                ObjectNode o = objectMapper.createObjectNode();
-                o.put("key", orderKey);
-                o.put("date", orderDay.format(DateTimeFormatter.ofPattern("MM/dd")));
-                o.put("sortDate", orderDay.toString());
-                o.put("qty", orderQty);
-                o.put("remain", orderQty);
-                o.put("woNo", safe(item.getWoNo()));
-                o.put("name", product);
-                o.put("material", safe(item.getMaterial()));
-                o.put("planDate", date.toString());
-                orders.add(o);
+                if (orderQty > 0 && !activeSameWo && !completedKeys.contains(orderKey) && !seenKeys.contains(orderKey)) {
+                    ObjectNode o = objectMapper.createObjectNode();
+                    o.put("key", orderKey);
+                    o.put("date", orderDay.format(DateTimeFormatter.ofPattern("MM/dd")));
+                    o.put("sortDate", orderDay.toString());
+                    o.put("qty", orderQty);
+                    o.put("remain", orderQty);
+                    o.put("woNo", itemWoNo);
+                    o.put("hubPgNo", itemPgNo);
+                    o.put("name", itemProduct);
+                    o.put("material", itemMaterial);
+                    o.put("planDate", date.toString());
+                    orders.add(o);
+                    seenKeys.add(orderKey);
+                }
             }
 
             row.set("orders", orders);
@@ -218,7 +243,7 @@ public class ReportBuilderService {
 
         // 前一日未完工且当日生产计划未更新该机台的机台产品行，自动带入当日生产报表并继续向后延续
         for (ObjectNode carried : carryForwardService.findCarryForwardRows(date)) {
-            String key = rowKey(text(carried, "machine"), text(carried, "product"));
+            String key = rowKey(text(carried, "machine"), text(carried, "product"), text(carried, "material"));
             if (usedIds.contains("key:" + key)) continue;
             ObjectNode old = existingByKey.get(key) != null && existingByKey.get(key).isObject()
                     ? (ObjectNode) existingByKey.get(key) : null;
@@ -247,6 +272,8 @@ public class ReportBuilderService {
         }
 
         try {
+            normalizeGrouping(rows);
+            rebalanceRows(date, rows);
             String json = objectMapper.writeValueAsString(rows);
             if (latest != null && "草稿".equals(latest.getStatus())) {
                 latest.setReportRows(json);
@@ -273,7 +300,7 @@ public class ReportBuilderService {
             JsonNode arr = objectMapper.readTree(report.getReportRows());
             if (arr != null && arr.isArray()) {
                 for (JsonNode row : arr) {
-                    map.putIfAbsent(rowKey(text(row, "machine"), text(row, "product")), row);
+                    map.putIfAbsent(rowKey(text(row, "machine"), text(row, "product"), text(row, "material")), row);
                 }
             }
         } catch (Exception ignored) { }
@@ -444,8 +471,71 @@ public class ReportBuilderService {
         }
     }
 
-    private String rowKey(String machine, String product) {
-        return safe(machine).trim() + "|" + safe(product).trim();
+    private String rowKey(String machine, String product, String material) {
+        return safe(machine).trim() + "|" + safe(product).trim() + "|" + safe(material).trim();
+    }
+
+    /**
+     * 合并同一机台 + 产品 + 用料的历史重复行（兼容旧版本按机台+产品拆行留下的数据）。
+     */
+    public void normalizeGrouping(ArrayNode rows) {
+        if (rows == null || rows.size() <= 1) return;
+        Map<String, ObjectNode> merged = new LinkedHashMap<>();
+        Set<String> completedMerge = new HashSet<>();
+        for (JsonNode node : rows) {
+            if (node == null || !node.isObject()) continue;
+            ObjectNode row = (ObjectNode) node;
+            String key = rowKey(text(row, "machine"), text(row, "product"), text(row, "material"));
+            ObjectNode exist = merged.get(key);
+            if (exist == null) {
+                merged.put(key, row);
+                continue;
+            }
+            // 合并日产量、今日产量、累计/完工
+            ObjectNode dailyA = exist.has("daily") && exist.get("daily").isObject() ? (ObjectNode) exist.get("daily") : objectMapper.createObjectNode();
+            JsonNode dailyBNode = row.get("daily");
+            if (dailyBNode != null && dailyBNode.isObject()) {
+                Iterator<Map.Entry<String, JsonNode>> it = dailyBNode.fields();
+                while (it.hasNext()) {
+                    Map.Entry<String, JsonNode> e = it.next();
+                    if (e.getValue() != null && e.getValue().isNumber()) {
+                        double sum = dailyA.path(e.getKey()).isNumber() ? dailyA.path(e.getKey()).asDouble() : 0;
+                        dailyA.put(e.getKey(), sum + e.getValue().asDouble());
+                    }
+                }
+            }
+            exist.set("daily", dailyA);
+            exist.put("today", num(exist, "today") + num(row, "today"));
+            exist.put("completedQty", num(exist, "completedQty") + num(row, "completedQty"));
+            Set<String> ops = new LinkedHashSet<>();
+            for (String op : (text(exist, "operator") + "、" + text(row, "operator")).split("、")) if (!op.isBlank()) ops.add(op.trim());
+            if (!ops.isEmpty()) exist.put("operator", String.join("、", ops));
+            Set<String> shifts = new LinkedHashSet<>();
+            for (String sh : (text(exist, "shift") + "/" + text(row, "shift")).split("/")) if (!sh.isBlank()) shifts.add(sh.trim());
+            if (!shifts.isEmpty()) exist.put("shift", String.join("/", shifts));
+            ArrayNode ordersA = exist.has("orders") && exist.get("orders").isArray() ? (ArrayNode) exist.get("orders") : objectMapper.createArrayNode();
+            Set<String> seen = new HashSet<>();
+            for (JsonNode o : ordersA) seen.add(text(o, "woNo") + "|" + text(o, "name") + "|" + text(o, "material") + "|" + text(o, "sortDate"));
+            JsonNode ordersB = row.get("orders");
+            if (ordersB != null && ordersB.isArray()) {
+                for (JsonNode o : ordersB) {
+                    String ok = text(o, "woNo") + "|" + text(o, "name") + "|" + text(o, "material") + "|" + text(o, "sortDate");
+                    if (seen.add(ok)) ordersA.add(o.deepCopy());
+                }
+            }
+            exist.set("orders", ordersA);
+            Set<String> cks = new LinkedHashSet<>();
+            for (String f : new String[]{"completedKeys"}) {
+                for (JsonNode arr : new JsonNode[]{exist.get(f), row.get(f)}) {
+                    if (arr != null && arr.isArray()) for (JsonNode k : arr) cks.add(k.asText());
+                }
+            }
+            ArrayNode ckA = objectMapper.createArrayNode();
+            for (String k : cks) ckA.add(k);
+            exist.set("completedKeys", ckA);
+        }
+        rows.removeAll();
+        for (ObjectNode row : merged.values()) rows.add(row);
     }
 
     private String safe(String s) {

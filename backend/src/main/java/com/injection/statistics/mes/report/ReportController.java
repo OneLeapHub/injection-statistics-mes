@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.injection.statistics.mes.common.ApiResponse;
 import com.injection.statistics.mes.common.BusinessException;
+import com.injection.statistics.mes.employee.EmployeeReportSyncService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -24,6 +25,7 @@ public class ReportController {
     private final ProductionReportMapper mapper;
     private final ObjectMapper objectMapper;
     private final ReportBuilderService reportBuilderService;
+    private final EmployeeReportSyncService employeeReportSyncService;
 
     @Value("${app.business-date:2026-12-22}")
     private String businessDate;
@@ -34,6 +36,13 @@ public class ReportController {
         ProductionReport report = latest(d);
         if (report == null) {
             report = reportBuilderService.generateDraft(d);
+        }
+        // 没有生产计划时，按已提交的注塑报工记录自动生成报表（若当日已有草稿/已发布报表则直接读取，不覆盖人工修改）
+        if (report == null) {
+            try {
+                employeeReportSyncService.syncDates(List.of(d));
+            } catch (Exception ignored) { }
+            report = latest(d);
         }
         if (report == null) {
             Map<String, Object> empty = new LinkedHashMap<>();
@@ -113,14 +122,48 @@ public class ReportController {
         if (report == null || "草稿".equals(report.getStatus())) {
             ProductionReport generated = reportBuilderService.generateDraft(d);
             if (generated != null) report = generated;
+            else {
+                try {
+                    employeeReportSyncService.syncDates(List.of(d));
+                } catch (Exception ignored) { }
+                ProductionReport fromReports = latest(d);
+                if (fromReports != null && fromReports.getId() != null
+                        && (report == null || !Objects.equals(report.getId(), fromReports.getId()))) {
+                    report = fromReports;
+                }
+            }
         }
-        if (report == null) throw new BusinessException("当前日期暂无已发布生产计划，无法生成报表");
+        if (report == null) throw new BusinessException("当前日期暂无已发布生产计划或已提交报工记录，无法生成报表");
         return ApiResponse.ok(toView(report));
+    }
+
+    /**
+     * 根据所选日期已提交的注塑报工记录生成/更新月度产量明细（无生产计划时自动建行，有报表时补行/刷新日产量）。
+     */
+    @PostMapping("/sync-from-reports")
+    @PreAuthorize("hasAnyRole('STAT','ADMIN')")
+    public ApiResponse<Map<String, Object>> syncFromReports(@RequestBody(required = false) Map<String, Object> body) {
+        String date = body == null ? null : str(body.get("date"));
+        LocalDate d = parseDate(date);
+        Map<String, Object> sync = employeeReportSyncService.syncDates(List.of(d));
+        ProductionReport report = latest(d);
+        if (report == null) {
+            report = reportBuilderService.generateDraft(d);
+            if (report != null) {
+                employeeReportSyncService.syncDates(List.of(d));
+                report = latest(d);
+            }
+        }
+        if (report == null) throw new BusinessException("该日期暂无已提交的注塑报工记录或已发布生产计划，无法生成生产报表");
+        Map<String, Object> view = toView(report);
+        view.put("sync", sync);
+        return ApiResponse.ok(view);
     }
 
     private ProductionReport saveDraftInternal(LocalDate date, JsonNode rows) {
         try {
             if (rows != null && rows.isArray()) {
+                reportBuilderService.normalizeGrouping((ArrayNode) rows);
                 reportBuilderService.rebalanceRows(date, (ArrayNode) rows);
             }
             String json = objectMapper.writeValueAsString(rows);

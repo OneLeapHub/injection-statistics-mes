@@ -3,10 +3,13 @@ package com.injection.statistics.mes.worklog;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.injection.statistics.mes.common.ApiResponse;
 import com.injection.statistics.mes.common.BusinessException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.injection.statistics.mes.employee.EmployeeReportSyncService;
 import com.injection.statistics.mes.order.WorkOrder;
 import com.injection.statistics.mes.order.WorkOrderMapper;
 import com.injection.statistics.mes.plan.PlanWorkOrderSyncService;
 import com.injection.statistics.mes.report.ProductionReport;
+import com.injection.statistics.mes.report.ProductionReportMapper;
 import com.injection.statistics.mes.report.ReportBuilderService;
 import com.injection.statistics.mes.system.SettingService;
 import com.injection.statistics.mes.sync.SyncLog;
@@ -32,6 +35,9 @@ public class WorkLogController {
     private final SettingService settingService;
     private final ReportBuilderService reportBuilderService;
     private final PlanWorkOrderSyncService planWorkOrderSyncService;
+    private final ProductionReportMapper reportMapper;
+    private final EmployeeReportSyncService employeeReportSyncService;
+    private final ObjectMapper objectMapper;
 
     @GetMapping
     public ApiResponse<List<WorkLog>> list(@RequestParam String date) {
@@ -68,23 +74,153 @@ public class WorkLogController {
     private void fillHubPgNo(List<WorkLog> rows) {
         if (rows == null || rows.isEmpty()) return;
         Set<String> woNos = new LinkedHashSet<>();
+        Set<String> hubPgNos = new LinkedHashSet<>();
         for (WorkLog row : rows) {
             if (row.getWoNo() != null && !row.getWoNo().isBlank()) woNos.add(row.getWoNo().trim());
+            for (Map<String, Object> order : readOrders(row.getExtraOrders())) {
+                String wo = str(order.get("woNo"));
+                if (!wo.isBlank()) woNos.add(wo.trim());
+                String pg = str(order.get("hubPgNo"));
+                if (!pg.isBlank()) hubPgNos.add(pg.trim());
+            }
         }
-        if (woNos.isEmpty()) return;
-        List<WorkOrder> orders = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
-                .in(WorkOrder::getOrderNo, woNos));
         Map<String, WorkOrder> orderByWoNo = new HashMap<>();
-        for (WorkOrder wo : orders) {
-            if (wo.getOrderNo() == null) continue;
-            orderByWoNo.putIfAbsent(wo.getOrderNo().trim(), wo);
+        Map<String, WorkOrder> orderByHubPgNo = new HashMap<>();
+        if (!woNos.isEmpty() || !hubPgNos.isEmpty()) {
+            List<WorkOrder> orders = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
+                    .and(w -> {
+                        if (!woNos.isEmpty()) w.in(WorkOrder::getOrderNo, woNos);
+                        if (!hubPgNos.isEmpty()) {
+                            if (!woNos.isEmpty()) w.or();
+                            w.in(WorkOrder::getHubPgNo, hubPgNos);
+                        }
+                    }));
+            for (WorkOrder wo : orders) {
+                if (wo.getOrderNo() != null) orderByWoNo.putIfAbsent(wo.getOrderNo().trim(), wo);
+                if (wo.getHubPgNo() != null && !wo.getHubPgNo().isBlank()) orderByHubPgNo.putIfAbsent(wo.getHubPgNo().trim(), wo);
+            }
         }
         for (WorkLog row : rows) {
-            if (row.getWoNo() == null) continue;
-            WorkOrder wo = orderByWoNo.get(row.getWoNo().trim());
-            row.setHubPgNo(wo == null || wo.getHubPgNo() == null ? "" : wo.getHubPgNo());
-            row.setProductName(wo == null || wo.getName() == null ? "" : wo.getName());
+            List<Map<String, Object>> orders = readOrders(row.getExtraOrders());
+            if (orders.isEmpty() && row.getWoNo() != null && !row.getWoNo().isBlank()) {
+                Map<String, Object> legacy = new LinkedHashMap<>();
+                legacy.put("woNo", row.getWoNo().trim());
+                orders.add(legacy);
+            }
+            for (Map<String, Object> o : orders) {
+                String woNo = str(o.get("woNo")).trim();
+                String pg = str(o.get("hubPgNo")).trim();
+                WorkOrder wo = !woNo.isEmpty() ? orderByWoNo.get(woNo) : null;
+                if (wo == null && !pg.isEmpty()) wo = orderByHubPgNo.get(pg);
+                if (wo != null) {
+                    if (woNo.isEmpty()) woNo = safe(wo.getOrderNo());
+                    if (pg.isEmpty()) pg = safe(wo.getHubPgNo());
+                    if (str(o.get("productName")).isBlank()) o.put("productName", safe(wo.getName()));
+                }
+                o.put("woNo", woNo);
+                o.put("hubPgNo", pg);
+                if (!o.containsKey("productName")) o.put("productName", "");
+            }
+            row.setOrders(orders);
+            if (!orders.isEmpty()) {
+                row.setHubPgNo(str(orders.get(0).get("hubPgNo")));
+                row.setProductName(str(orders.get(0).get("productName")));
+                if (row.getWoNo() == null || row.getWoNo().isBlank()) row.setWoNo(str(orders.get(0).get("woNo")));
+            } else {
+                row.setHubPgNo("");
+                row.setProductName("");
+            }
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> readOrders(String json) {
+        List<Map<String, Object>> result = new ArrayList<>();
+        if (json == null || json.isBlank()) return result;
+        try {
+            Object parsed = objectMapper.readValue(json, Object.class);
+            if (parsed instanceof List<?> list) {
+                for (Object item : list) {
+                    if (item instanceof Map<?, ?> m) {
+                        Map<String, Object> one = new LinkedHashMap<>();
+                        one.put("woNo", str(m.get("woNo") == null ? m.get("orderNo") : m.get("woNo")));
+                        one.put("hubPgNo", str(m.get("hubPgNo")));
+                        one.put("productName", str(m.get("productName") == null ? m.get("name") : m.get("productName")));
+                        result.add(one);
+                    }
+                }
+            }
+        } catch (Exception ignored) { }
+        return result;
+    }
+
+    private List<Map<String, Object>> normalizeOrders(Object ordersObj, String fallbackWoNo,
+                                                      String fallbackHubPgNo, String fallbackProduct) {
+        List<Map<String, Object>> result = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        if (ordersObj instanceof List<?> list) {
+            for (Object item : list) {
+                if (!(item instanceof Map<?, ?> m)) continue;
+                String woNo = str(m.get("woNo") == null ? m.get("orderNo") : m.get("woNo")).trim();
+                String pg = str(m.get("hubPgNo")).trim();
+                String product = str(m.get("productName") == null ? m.get("name") : m.get("productName")).trim();
+                if (woNo.isEmpty() && pg.isEmpty()) continue;
+                if (woNo.isEmpty() && !pg.isEmpty()) {
+                    WorkOrder wo = findWorkOrder(null, pg);
+                    if (wo != null) {
+                        woNo = safe(wo.getOrderNo());
+                        if (product.isEmpty()) product = safe(wo.getName());
+                    }
+                }
+                String key = woNo.isEmpty() ? "pg:" + pg : "wo:" + woNo + "|pg:" + pg;
+                if (!seen.add(key)) continue;
+                Map<String, Object> one = new LinkedHashMap<>();
+                one.put("woNo", woNo);
+                one.put("hubPgNo", pg);
+                one.put("productName", product);
+                result.add(one);
+            }
+        }
+        String woNo = safe(fallbackWoNo).trim();
+        String pg = safe(fallbackHubPgNo).trim();
+        if (result.isEmpty() && (!woNo.isEmpty() || !pg.isEmpty())) {
+            Map<String, Object> one = new LinkedHashMap<>();
+            one.put("woNo", woNo);
+            one.put("hubPgNo", pg);
+            one.put("productName", safe(fallbackProduct).trim());
+            result.add(one);
+        }
+        return result;
+    }
+
+    private WorkOrder findWorkOrder(String woNo, String hubPgNo) {
+        if (woNo != null && !woNo.isBlank()) {
+            List<WorkOrder> list = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
+                    .eq(WorkOrder::getOrderNo, woNo.trim()).last("LIMIT 1"));
+            if (list != null && !list.isEmpty()) return list.get(0);
+        }
+        if (hubPgNo != null && !hubPgNo.isBlank()) {
+            List<WorkOrder> list = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
+                    .eq(WorkOrder::getHubPgNo, hubPgNo.trim()).last("LIMIT 1"));
+            if (list != null && !list.isEmpty()) return list.get(0);
+        }
+        return null;
+    }
+
+    private String writeOrders(List<Map<String, Object>> orders) {
+        try {
+            return objectMapper.writeValueAsString(orders == null ? List.of() : orders);
+        } catch (Exception e) {
+            return "[]";
+        }
+    }
+
+    private String safe(String s) {
+        return s == null ? "" : s;
+    }
+
+    private String str(Object o) {
+        return o == null ? "" : String.valueOf(o);
     }
 
     @PutMapping
@@ -105,7 +241,11 @@ public class WorkLogController {
             row.setMachine(text(m.get("machine"), ""));
             row.setState(text(m.get("state"), ""));
             row.setOperator(text(m.get("operator"), ""));
-            row.setWoNo(text(m.get("woNo"), ""));
+            List<Map<String, Object>> orders = normalizeOrders(m.get("orders"), text(m.get("woNo"), ""),
+                    text(m.get("hubPgNo"), ""), text(m.get("productName"), ""));
+            String primaryWoNo = orders.isEmpty() ? text(m.get("woNo"), "") : str(orders.get(0).get("woNo"));
+            row.setWoNo(primaryWoNo);
+            row.setExtraOrders(writeOrders(orders));
             row.setStarted(Boolean.TRUE.equals(m.get("started")) ? 1 : 0);
             row.setStartTime(text(m.get("startTime"), ""));
             row.setSortOrder(order++);
@@ -115,8 +255,11 @@ public class WorkLogController {
         // 读取开工记录中的“已开工”工单号，自动将对应待开工工单流转为生产中
         Set<String> startedWoNos = new LinkedHashSet<>();
         for (WorkLog row : saved) {
-            if (Integer.valueOf(1).equals(row.getStarted()) && row.getWoNo() != null && !row.getWoNo().isBlank()) {
-                startedWoNos.add(row.getWoNo().trim());
+            if (!Integer.valueOf(1).equals(row.getStarted())) continue;
+            if (row.getWoNo() != null && !row.getWoNo().isBlank()) startedWoNos.add(row.getWoNo().trim());
+            for (Map<String, Object> od : readOrders(row.getExtraOrders())) {
+                String wo = str(od.get("woNo")).trim();
+                if (!wo.isEmpty()) startedWoNos.add(wo);
             }
         }
         List<String> startedOrders = new ArrayList<>();
@@ -148,14 +291,15 @@ public class WorkLogController {
         String date = body == null ? null : text(body.get("date"), null);
         LocalDate d = date == null || date.isBlank() ? com.injection.statistics.mes.common.BusinessDate.todayDate() : LocalDate.parse(date);
         long workLogCount = mapper.selectCount(Wrappers.<WorkLog>lambdaQuery().eq(WorkLog::getLogDate, d));
-        ProductionReport report = reportBuilderService.generateDraft(d);
-        if (report == null) throw new BusinessException("当日暂无已发布生产计划，无法生成生产报表");
-        int reportRowCount = 0;
-        try {
-            reportRowCount = reportBuilderService.countRows(report);
-        } catch (Exception ignored) {
-            reportRowCount = (int) workLogCount;
+        // 先按生产计划生成/刷新草稿，再按已提交的注塑报工记录回填并自动补建报表行
+        reportBuilderService.generateDraft(d);
+        Map<String, Object> syncResult = employeeReportSyncService.syncDates(List.of(d));
+        ProductionReport report = reportMapper.selectOne(Wrappers.<ProductionReport>lambdaQuery()
+                .eq(ProductionReport::getReportDate, d).orderByDesc(ProductionReport::getVersion).last("LIMIT 1"));
+        if (report == null) {
+            throw new BusinessException("当日暂无已提交的注塑报工记录或已发布生产计划，无法生成生产报表");
         }
+        int reportRowCount = reportBuilderService.countRows(report);
         LocalDateTime now = LocalDateTime.now();
         SyncLog log = new SyncLog();
         log.setSource("WORK_LOG_REPORT");
@@ -175,6 +319,8 @@ public class WorkLogController {
         result.put("workLogCount", workLogCount);
         result.put("reportId", report.getId());
         result.put("reportVersion", report.getVersion());
+        result.put("reportSync", syncResult.get("report"));
+        result.put("attendanceSync", syncResult.get("attendance"));
         result.put("syncedAt", now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
         return ApiResponse.ok(result);
     }

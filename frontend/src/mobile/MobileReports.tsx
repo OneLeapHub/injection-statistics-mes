@@ -25,7 +25,6 @@ interface RowCalc extends ReportRow {
 export default function MobileReports() {
   const { hasRole } = useAuth();
   const canEdit = hasRole('STAT', 'ADMIN');
-  const isStat = hasRole('STAT');
   const [date, setDate] = useState(beijingToday());
   const [today, setToday] = useState(beijingToday());
   const [report, setReport] = useState<CurrentReport | null>(null);
@@ -125,28 +124,6 @@ export default function MobileReports() {
       };
     });
   }, [rows, plans, date, currentDay]);
-
-  const summary = useMemo(() => {
-    const effective = mergedRows.reduce((s, r) => s + r.effectiveQty, 0);
-    const todaySum = rows.reduce((s, r) => s + num(r.today), 0);
-    const dayNo = Number(currentDay);
-    const cumSum = rows.reduce((s, r) => {
-      let sum = 0;
-      for (let d = 1; d <= dayNo; d++) {
-        const v = r.daily?.[String(d)];
-        sum += v == null ? (d === dayNo ? num(r.today) : 0) : num(v);
-      }
-      return s + sum;
-    }, 0);
-    const changeCount = mergedRows.filter((r) => r.changeQty !== 0).length;
-    return {
-      effective,
-      todaySum,
-      diff: effective - cumSum,
-      rate: effective > 0 ? Math.round((cumSum / effective) * 1000) / 10 : 0,
-      changeCount,
-    };
-  }, [mergedRows, rows, currentDay]);
 
   const updateToday = (idx: number, v: number | null) => {
     setRows((prev) => prev.map((r, i) => (
@@ -262,27 +239,6 @@ export default function MobileReports() {
       </div>
       {date !== today && (
         <button type="button" className="m-today-chip" onClick={() => { setDate(today); load(today); }}>回到今天 {today.slice(5)}</button>
-      )}
-
-      {!isStat && (
-      <section className="m-report-hero">
-        <div className="m-report-hero-top">
-          <div>
-            <span>今日完成产量</span>
-            <b>{summary.todaySum.toLocaleString()}<small>件</small></b>
-          </div>
-          <div className="m-rate-ring">
-            <b>{summary.rate}%</b>
-            <span>达成率</span>
-          </div>
-        </div>
-        <div className="m-progress"><i style={{ width: `${Math.min(100, Math.max(0, summary.rate))}%` }} /></div>
-        <div className="m-report-hero-grid">
-          <div><span>有效计划</span><b>{summary.effective.toLocaleString()}</b></div>
-          <div><span>产量差额</span><b className={summary.diff > 0 ? 'minus' : 'plus'}>{summary.diff > 0 ? summary.diff : summary.diff.toLocaleString()}</b></div>
-          <div><span>数量变更</span><b>{summary.changeCount} 项</b></div>
-        </div>
-      </section>
       )}
 
       {(canEdit || changes.length > 0) && (

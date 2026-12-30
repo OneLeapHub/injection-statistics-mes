@@ -797,7 +797,7 @@ export default function MobilePlanning() {
             </div>
             <div className="m-detail-grid">
               <div className="d-f"><label>产品名称</label><div className="v">{detailWo.name || '—'}</div></div>
-              <div className="d-f"><label>物料编码</label><div className="v">{detailWo.material || '—'}</div></div>
+              <div className="d-f"><label>用料</label><div className="v">{detailWo.material || '—'}</div></div>
               <div className="d-f"><label>完工状态</label><div className="v">{detailWo.finished || '—'}</div></div>
               <div className="d-f"><label>规格</label><div className="v">{detailWo.spec || '—'}</div></div>
               <div className="d-f"><label>客户</label><div className="v">{detailWo.customer || '—'}</div></div>

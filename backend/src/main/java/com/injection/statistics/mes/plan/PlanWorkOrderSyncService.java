@@ -78,7 +78,7 @@ public class PlanWorkOrderSyncService {
             p.setHubPgNo(cut(wo.getHubPgNo(), 64));
             p.setExternalId(key);
             p.setName(cut(wo.getName(), 128));
-            p.setMaterial(cut(wo.getMaterial(), 64));
+            p.setMaterial(cut(feedMaterialOf(wo), 500));
             p.setFinished("待生产");
             p.setSpec(cut(wo.getModel(), 128));
             p.setQty(wo.getReqQty() == null ? BigDecimal.ZERO : wo.getReqQty());
@@ -101,7 +101,15 @@ public class PlanWorkOrderSyncService {
                 mapper.updateById(p);
                 updated++;
             }
-            if (p.getId() != null) keepIds.add(p.getId());
+            if (p.getId() != null) {
+                keepIds.add(p.getId());
+                // 已发布计划里的同名工单行同步更新「用料」，与工单管理保持一致
+                if (!creating && p.getMaterial() != null) {
+                    planItemMapper.update(null, Wrappers.<PlanItem>lambdaUpdate()
+                            .eq(PlanItem::getWoId, "pwo_" + p.getId())
+                            .set(PlanItem::getMaterial, p.getMaterial()));
+                }
+            }
         }
         int removed = 0;
         for (PlanWorkOrder p : mapper.selectAllAny()) {
@@ -218,12 +226,21 @@ public class PlanWorkOrderSyncService {
         }
         if (wo.getExternalId() != null && !wo.getExternalId().isBlank()) existing.setExternalId(wo.getExternalId());
         existing.setFinished(isInPublishedPlan(existing) ? "生产中" : "待生产");
+        existing.setMaterial(cut(feedMaterialOf(wo), 500));
         existing.setQty(wo.getReqQty() == null ? BigDecimal.ZERO : wo.getReqQty());
         existing.setStartDate(wo.getStartDate());
         if (wo.getCavities() != null) existing.setCavities(wo.getCavities());
         existing.setWorkshop(cut(wo.getWorkshop(), 64));
         existing.setPlanRemark(wo.getPlanRemark() == null ? "" : cut(wo.getPlanRemark(), 500));
         mapper.updateById(existing);
+    }
+
+    /** 用料与工单管理保持一致：优先取派工单用料明细聚合的 feedMaterial，没有时回退物料编码 */
+    private String feedMaterialOf(WorkOrder wo) {
+        if (wo == null) return null;
+        String feed = wo.getFeedMaterial();
+        if (feed != null && !feed.isBlank()) return feed;
+        return wo.getMaterial();
     }
 
     private String cut(String s, int maxLen) {

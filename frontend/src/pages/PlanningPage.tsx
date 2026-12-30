@@ -485,7 +485,7 @@ export default function PlanningPage() {
               { title: '下达日期', dataIndex: 'releaseDate', width: 112, defaultSortOrder: 'descend', sorter: (a, b) => compareDate(a.releaseDate, b.releaseDate), sortDirections: ['descend', 'ascend'], render: (v) => fmtDate(v) },
               { title: '状态', dataIndex: 'finished', width: 86, render: (v) => <Tag color={WO_STATUS_COLOR[v] || 'default'}>{displayWoStatus(v)}</Tag> },
               { title: '客户', dataIndex: 'customer', width: 128, ellipsis: true },
-              { title: '物料编码', dataIndex: 'material', width: 140, render: (v) => <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v || '—'}</span> },
+              { title: '用料', dataIndex: 'material', width: 160, render: (v) => <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v || '—'}</span> },
               {
                 title: '操作', width: 92, fixed: 'right',
                 render: (_: any, r: PlanWo) => (
@@ -822,7 +822,7 @@ export default function PlanningPage() {
               </div>
             </Descriptions.Item>
             <Descriptions.Item label="产品名称">{detailWo.name || '—'}</Descriptions.Item>
-            <Descriptions.Item label="物料编码">{detailWo.material || '—'}</Descriptions.Item>
+            <Descriptions.Item label="用料">{detailWo.material || '—'}</Descriptions.Item>
             <Descriptions.Item label="规格">{detailWo.spec || '—'}</Descriptions.Item>
             <Descriptions.Item label="数量">{detailWo.qty ?? '—'}</Descriptions.Item>
             <Descriptions.Item label="完工状态">{detailWo.finished || '—'}</Descriptions.Item>

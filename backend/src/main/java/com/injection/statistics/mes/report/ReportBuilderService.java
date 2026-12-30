@@ -103,6 +103,14 @@ public class ReportBuilderService {
                 .lt(ProductionReport::getReportDate, date)
                 .orderByDesc(ProductionReport::getReportDate).orderByDesc(ProductionReport::getVersion).last("LIMIT 1"));
         Map<String, JsonNode> previousByKey = rowsByKey(previous);
+        // 兼容旧报表：旧数据的「用料」存的是工单物料编码，现在统一成工单管理里的派工单用料明细，
+        // 生成/刷新时用旧编码找到旧行，把日产量、累计和下单历史平滑继承过来，避免拆成两行。
+        Map<String, String> legacyCodeByFeed = new HashMap<>();
+        for (WorkOrder w : workOrderMapper.selectList(null)) {
+            String feed = safe(w.getFeedMaterial()).trim();
+            String code = safe(w.getMaterial()).trim();
+            if (!feed.isEmpty() && !code.isEmpty() && !feed.equals(code)) legacyCodeByFeed.putIfAbsent(feed, code);
+        }
 
         ArrayNode rows = objectMapper.createArrayNode();
         Set<String> usedIds = new HashSet<>();
@@ -124,6 +132,9 @@ public class ReportBuilderService {
             String key = entry.getKey();
             JsonNode old = existingByKey.get(key);
             JsonNode prev = previousByKey.get(key);
+            String legacyCode = legacyCodeByFeed.get(material);
+            if (old == null && legacyCode != null) old = existingByKey.get(rowKey(machine, product, legacyCode));
+            if (prev == null && legacyCode != null) prev = previousByKey.get(rowKey(machine, product, legacyCode));
             JsonNode base = old != null ? old : prev;
             WorkLog log = null;
             for (PlanItem it : groupItems) {

@@ -26,6 +26,13 @@ interface MergedRow extends ReportRow {
   productCumQty: number;
 }
 
+/** 机台号只展示数字部分：Z-01-R(注塑机) -> 1 */
+function shortMachine(v: any) {
+  const s = String(v ?? '').trim();
+  const m = s.match(/\d+/);
+  return m ? String(Number(m[0])) : (s || '—');
+}
+
 export default function ReportsPage() {
   const { hasRole } = useAuth();
   const canEdit = hasRole('STAT', 'ADMIN');
@@ -246,7 +253,7 @@ export default function ReportsPage() {
     if (!mergedRows.length) return message.info('暂无报表数据可导出');
     const data = mergedRows.map((r) => {
       const row: Record<string, any> = {
-        机台号: r.machine,
+        机台号: shortMachine(r.machine),
         状态: r.state,
         作业者: r.operator,
         用料: r.material,
@@ -287,7 +294,7 @@ export default function ReportsPage() {
   }));
 
   const columns: any[] = [
-    { title: '机台号', dataIndex: 'machine', width: 74, fixed: 'left' },
+    { title: '机台号', dataIndex: 'machine', width: 74, fixed: 'left', render: (v: any) => shortMachine(v) },
     { title: '状态', dataIndex: 'state', width: 74, render: (v: string) => <Tag color={v === '生产' ? 'green' : v === '流水线' ? 'blue' : 'default'}>{v || '—'}</Tag> },
     { title: '作业者', dataIndex: 'operator', width: 70 },
     { title: '用料', dataIndex: 'material', width: 160, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.6 }}>{v || '—'}</span> },
@@ -493,7 +500,7 @@ export default function ReportsPage() {
           locale={{ emptyText: <Empty description="该产品本月暂无数量变更" /> }}
           columns={[
             { title: '计划日期', dataIndex: 'planDate', width: 96 },
-            { title: '机台号', dataIndex: 'machine', width: 74 },
+            { title: '机台号', dataIndex: 'machine', width: 74, render: (v: any) => shortMachine(v) },
             { title: '变更前', dataIndex: 'beforeQty', width: 74, align: 'right' },
             { title: '差额', dataIndex: 'deltaQty', width: 74, align: 'right', render: (v) => <Tag color={v >= 0 ? 'blue' : 'red'}>{v > 0 ? '+' : ''}{v}</Tag> },
             { title: '变更后', dataIndex: 'afterQty', width: 74, align: 'right' },

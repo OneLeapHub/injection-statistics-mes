@@ -294,7 +294,7 @@ export default function MobileReports() {
             {mergedRows.map((r, idx) => (
               <article className="m-report-card" key={r.id || `${r.machine}-${idx}`}>
                 <div className="m-report-top">
-                  <div className="m-machine-badge">{r.machine}</div>
+                  <div className="m-machine-badge">{String(r.machine ?? '').match(/\d+/g)?.slice(0, 1).map((x) => String(Number(x)))[0] || r.machine}</div>
                   <div className="m-report-title">
                     <b>{r.product || '未命名产品'}</b>
                     <span>{r.material || '—'} · {r.operator || '未登记作业者'}</span>

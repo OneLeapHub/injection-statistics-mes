@@ -242,23 +242,7 @@ export default function MobileOrders() {
                   </div>
                   <div className="m-order-name">{row.name}</div>
                   <div className="m-kv-grid two">
-                    <div>
-                      <span>工单号</span>
-                      <div className="m-copy-value">
-                        <b>{row.orderNo || '—'}</b>
-                        {row.orderNo && (
-                          <button
-                            type="button"
-                            className="m-copy-btn"
-                            title="复制工单号"
-                            aria-label="复制工单号"
-                            onClick={() => copyText(row.orderNo, '工单号')}
-                          >
-                            <CopyOutlined />
-                          </button>
-                        )}
-                      </div>
-                    </div>
+                    <div><span>工单号</span><b>{row.orderNo || '—'}</b></div>
                     <div><span>用料</span><b style={{ whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.45 }}>{row.feedMaterial || '—'}</b></div>
                     <div><span>模具编号</span><b style={{ whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip' }}>{renderMobileMold(row.mold)}</b></div>
                     <div><span>物料规格</span><b>{row.model || '—'}</b></div>
@@ -308,17 +292,7 @@ export default function MobileOrders() {
                 )}
               </div>
             </div>
-            <div>
-              <span>工单号</span>
-              <div className="m-copy-value">
-                <b>{detailRow.orderNo || '—'}</b>
-                {detailRow.orderNo && (
-                  <button type="button" className="m-copy-btn" title="复制工单号" aria-label="复制工单号" onClick={() => copyText(detailRow.orderNo, '工单号')}>
-                    <CopyOutlined />
-                  </button>
-                )}
-              </div>
-            </div>
+            <div><span>工单号</span><b>{detailRow.orderNo || '—'}</b></div>
             <div><span>状态</span><b>{detailRow.status || '—'}</b></div>
             <div><span>需求数量</span><b>{detailRow.reqQty ?? '—'}</b></div>
             <div><span>产品名称</span><b style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{detailRow.name || '—'}</b></div>

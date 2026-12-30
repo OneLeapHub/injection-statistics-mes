@@ -1058,8 +1058,6 @@ body:has(.m-app), body:has(.m-boot) { background: #eef1f8; }
 /* 移动端工单号 / 派工单号复制按钮 */
 .m-order-top-left { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .m-order-top-left .m-wo-no { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.m-copy-value { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.m-copy-value b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-copy-btn {
   flex: 0 0 auto;
   width: 24px;

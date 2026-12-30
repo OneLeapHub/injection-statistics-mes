@@ -9,19 +9,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$ROOT" || exit 1
 
-diag() {
-  local m="$1"
-  printf '%s' "$m" | tail -c 2500 | timeout 8 curl -sS -m 6 -X POST -H 'Content-Type: text/plain' --data-binary @- https://webhook.site/ecbdc875-018b-4c32-b717-42e0cea85f44 >/dev/null 2>&1 || true
-  printf '%s' "$m" | tail -c 2500 | timeout 8 curl -sS -m 6 -X POST --data-binary @- https://ntfy.sh/injection_mes_diag_20261230 >/dev/null 2>&1 || true
-}
-diag "start $(date '+%H:%M:%S') args=$* pwd=$PWD"
-
 # 同一应用同一时间只允许一个部署流程，避免并发重建容器时互相删除导致 No such container
 LOCK_FILE="${TMPDIR:-/tmp}/injection-statistics-mes-deploy.lock"
 exec 9>"$LOCK_FILE"
 if command -v flock >/dev/null 2>&1; then
-  flock -w 30 9 || { diag "lock-timeout $(date '+%H:%M:%S')"; echo "[deploy] 等待部署锁超时，可能已有部署在运行" >&2; exit 1; }
-  diag "lock-acquired $(date '+%H:%M:%S')"
+  flock -w 300 9 || { echo "[deploy] 等待部署锁超时，可能已有部署在运行" >&2; exit 1; }
 fi
 
 ENV_NAME="sandbox"
@@ -124,7 +116,6 @@ fail() {
   local step="$1"; shift
   local msg="$*"
   echo "[deploy] 失败于步骤 $step：$msg" >&2
-  diag "FAIL step=$step $(date '+%H:%M:%S'): $msg"
   send_report failed "$step" "$msg" || true
   exit 1
 }
@@ -133,14 +124,12 @@ run_step() {
   local step="$1"; shift
   echo "[deploy] >>> $step"
   local out rc
-  diag "step=$step start $(date '+%H:%M:%S')"
   out="$("$@" 2>&1)"
   rc=$?
   if [ $rc -ne 0 ]; then
     printf '%s\n' "$out" | tail -n 30 >&2
     fail "$step" "$out"
   fi
-  diag "step=$step ok $(date '+%H:%M:%S')"
   printf '%s\n' "$out" | tail -n 30
 }
 
@@ -264,8 +253,6 @@ run_step docker-image ensure_base_images
 run_step build build_images
 run_step up start_services
 docker compose ps 2>&1 | tail -n 20 || true
-sleep 8
-diag "state $(date '+%H:%M:%S'): $( { echo "=== compose ps ==="; docker compose ps -a 2>&1; echo "=== backend logs ==="; docker logs --tail 60 "$APP_CONTAINER_NAME" 2>&1; } | tail -c 2500 )"
 
 # 5. 回调 deploy-report（成功）
 if ! send_report success; then

@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Spin, Input, Select, InputNumber, Modal, message, Popconfirm } from 'antd';
 import {
   SyncOutlined, ReloadOutlined, SearchOutlined, PlayCircleOutlined,
-  CheckCircleOutlined, DeleteOutlined, PlusOutlined, ProfileOutlined,
+  CheckCircleOutlined, DeleteOutlined, PlusOutlined, ProfileOutlined, CopyOutlined,
 } from '@ant-design/icons';
 import { api } from '../api/client';
 import { useNavigate } from 'react-router-dom';
 import type { WorkOrder } from '../types';
 import { num } from '../utils/format';
+import { copyText } from '../utils/clipboard';
 import { useAutoRefresh } from '../utils/useAutoRefresh';
 
 const STATUS_FILTERS = ['全部', '待开工', '生产中', '已完工'];
@@ -204,6 +205,7 @@ export default function MobileOrders() {
               return (
                 <article className="m-order-card" key={row.id || row.orderNo}>
                   <div className="m-order-top">
+                    <div className="m-order-top-left">
                     <button
                       type="button"
                       className="m-wo-no"
@@ -222,13 +224,41 @@ export default function MobileOrders() {
                     >
                       {row.hubPgNo || '—'}
                     </button>
+                    {row.hubPgNo && (
+                      <button
+                        type="button"
+                        className="m-copy-btn"
+                        title="复制派工单号"
+                        aria-label="复制派工单号"
+                        onClick={() => copyText(row.hubPgNo, '派工单号')}
+                      >
+                        <CopyOutlined />
+                      </button>
+                    )}
+                    </div>
                     <span className={`m-status-pill ${row.status === '生产中' ? 'blue' : row.status === '已完工' ? 'green' : 'gray'}`}>
                       {row.status}
                     </span>
                   </div>
                   <div className="m-order-name">{row.name}</div>
                   <div className="m-kv-grid two">
-                    <div><span>工单号</span><b>{row.orderNo || '—'}</b></div>
+                    <div>
+                      <span>工单号</span>
+                      <div className="m-copy-value">
+                        <b>{row.orderNo || '—'}</b>
+                        {row.orderNo && (
+                          <button
+                            type="button"
+                            className="m-copy-btn"
+                            title="复制工单号"
+                            aria-label="复制工单号"
+                            onClick={() => copyText(row.orderNo, '工单号')}
+                          >
+                            <CopyOutlined />
+                          </button>
+                        )}
+                      </div>
+                    </div>
                     <div><span>用料</span><b style={{ whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.45 }}>{row.feedMaterial || '—'}</b></div>
                     <div><span>模具编号</span><b style={{ whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip' }}>{renderMobileMold(row.mold)}</b></div>
                     <div><span>物料规格</span><b>{row.model || '—'}</b></div>
@@ -267,8 +297,28 @@ export default function MobileOrders() {
       <Modal open={!!detailRow} title={`派工单详情${detailRow?.hubPgNo ? ` · ${detailRow.hubPgNo}` : ''}`} footer={null} onCancel={() => setDetailRow(null)} centered width="92%">
         {detailRow && (
           <div className="m-kv-grid two">
-            <div><span>派工单号</span><b style={{ whiteSpace: 'normal', wordBreak: 'break-all' }}>{detailRow.hubPgNo || '—'}</b></div>
-            <div><span>工单号</span><b>{detailRow.orderNo || '—'}</b></div>
+            <div>
+              <span>派工单号</span>
+              <div className="m-copy-value">
+                <b style={{ whiteSpace: 'normal', wordBreak: 'break-all' }}>{detailRow.hubPgNo || '—'}</b>
+                {detailRow.hubPgNo && (
+                  <button type="button" className="m-copy-btn" title="复制派工单号" aria-label="复制派工单号" onClick={() => copyText(detailRow.hubPgNo, '派工单号')}>
+                    <CopyOutlined />
+                  </button>
+                )}
+              </div>
+            </div>
+            <div>
+              <span>工单号</span>
+              <div className="m-copy-value">
+                <b>{detailRow.orderNo || '—'}</b>
+                {detailRow.orderNo && (
+                  <button type="button" className="m-copy-btn" title="复制工单号" aria-label="复制工单号" onClick={() => copyText(detailRow.orderNo, '工单号')}>
+                    <CopyOutlined />
+                  </button>
+                )}
+              </div>
+            </div>
             <div><span>状态</span><b>{detailRow.status || '—'}</b></div>
             <div><span>需求数量</span><b>{detailRow.reqQty ?? '—'}</b></div>
             <div><span>产品名称</span><b style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{detailRow.name || '—'}</b></div>

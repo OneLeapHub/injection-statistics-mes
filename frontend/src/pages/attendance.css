@@ -516,10 +516,10 @@ button.attp-metric .anticon {
   vertical-align: middle;
 }
 .attp-table .ant-table-tbody > tr > td.attp-index-td { border-left: none; text-align: center; }
-.attp-table .ant-table-tbody > tr > td.attp-name-td { padding: 5px 10px !important; }
+.attp-table .ant-table-tbody > tr > td.attp-name-td { padding: 4px 8px !important; }
 .attp-table .ant-table-tbody > tr > td.attp-day-td {
-  height: 49px;
-  padding: 3px 3px !important;
+  height: 46px;
+  padding: 2px 3px !important;
   border-left: 1px solid #f0ebe0;
   text-align: center;
 }
@@ -534,18 +534,18 @@ button.attp-metric .anticon {
 .attp-person {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 7px;
   min-width: 0;
 }
 .attp-avatar {
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
   color: #fff;
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 700;
   box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .08);
 }
@@ -553,20 +553,26 @@ button.attp-metric .anticon {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  flex: 1;
   gap: 1px;
+  overflow: hidden;
 }
 .attp-person-text b {
   color: #223445;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
-  line-height: 17px;
+  line-height: 16px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .attp-person-text span {
   color: #908674;
-  font-size: 11.5px;
-  line-height: 14px;
+  font-size: 11px;
+  line-height: 13px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .attp-cell {
@@ -579,8 +585,8 @@ button.attp-metric .anticon {
   align-items: center;
   justify-content: center;
   gap: 1px;
-  width: 46px;
-  height: 42px;
+  width: 44px;
+  height: 40px;
   margin: 0 auto;
   border: 1px solid var(--cell-border);
   border-radius: 9px;

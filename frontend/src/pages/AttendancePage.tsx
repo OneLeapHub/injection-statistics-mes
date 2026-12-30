@@ -752,7 +752,7 @@ export default function AttendancePage() {
         </div>
       ),
       key: `day_${day}`,
-      width: 54,
+      width: 52,
       align: 'center',
       onHeaderCell: () => ({
         className: `attp-day-th ${isWeekend ? 'weekend' : ''} ${isToday ? 'today' : ''}`,
@@ -768,9 +768,9 @@ export default function AttendancePage() {
 
   const columns: any[] = [
     {
-      title: '#',
+      title: '序号',
       key: 'idx',
-      width: 46,
+      width: 54,
       fixed: 'left',
       align: 'center',
       onHeaderCell: () => ({ className: 'attp-index-th' }),
@@ -780,7 +780,7 @@ export default function AttendancePage() {
     {
       title: '姓名 / 岗位 / 班制',
       key: 'emp',
-      width: 178,
+      width: 150,
       fixed: 'left',
       onHeaderCell: () => ({ className: 'attp-name-th' }),
       onCell: () => ({ className: 'attp-name-td' }),
@@ -1228,7 +1228,7 @@ export default function AttendancePage() {
               pagination={false}
               dataSource={filteredEmpIds}
               locale={{ emptyText: <Empty description="没有符合条件的员工，试试切换筛选条件" /> }}
-              scroll={{ x: 46 + 178 + visibleDays.length * 54, y: 'calc(100vh - 430px)' }}
+              scroll={{ x: 54 + 150 + visibleDays.length * 52, y: 'calc(100vh - 430px)' }}
               columns={columns}
               rowClassName={() => 'attp-row'}
               summary={() => (

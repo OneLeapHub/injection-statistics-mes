@@ -449,12 +449,7 @@ export default function ReportsPage() {
           <div className="stat-value">{summary.todaySum.toLocaleString()}</div>
           <div className="stat-hint">差额 {summary.diff} · 达成率 {summary.rate}%</div>
         </div>
-        <div className="stat-card accent">
-          <div className="stat-label">统计口径</div>
-          <div className="stat-value" style={{ fontSize: 16, lineHeight: '30px' }}>计划 − 今日累积</div>
-          <div className="stat-hint">差额为正表示尚需生产</div>
-        </div>
-      </div>
+              </div>
       )}
 
       <div className="panel">

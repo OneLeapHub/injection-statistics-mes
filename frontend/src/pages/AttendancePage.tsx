@@ -6,7 +6,7 @@ import {
 import {
   SearchOutlined, ReloadOutlined, RightOutlined, LeftOutlined, UndoOutlined,
   CheckOutlined, CloseOutlined, DeleteOutlined, InfoCircleOutlined, CalendarOutlined,
-  SaveOutlined, WarningOutlined, UploadOutlined, DownloadOutlined, FileExcelOutlined, SyncOutlined,
+  SaveOutlined, WarningOutlined, DownloadOutlined, FileExcelOutlined, SyncOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import * as XLSX from 'xlsx';
@@ -615,6 +615,35 @@ export default function AttendancePage() {
     XLSX.writeFile(wb, `考勤导入模板-${month}.xlsx`);
   };
 
+  // 导出当前考勤组、当前月份的考勤明细到 Excel
+  const exportAttendanceExcel = () => {
+    const header = ['序号', '工号', '姓名', '岗位/班制', '考勤组', ...days.map((d) => `${d}日`), '出勤天数', '出勤工时', '报工工时', '报工异常次数'];
+    const rows: any[][] = [];
+    empIdsAll.forEach((empId, idx) => {
+      const name = names[empId] || empId;
+      const std = stdForEmp(empId);
+      let presentDays = 0, totalHours = 0, totalReport = 0, anomalyCnt = 0;
+      const dayValues = days.map((d) => {
+        const c = getCellFrom(att, group, empId, dateKey(d));
+        const meta = STATUS_META[c.status] || STATUS_META.empty;
+        const h = num(c.hours), r = num(c.report);
+        if (['present', 'late', 'early', 'off'].includes(c.status)) presentDays++;
+        totalHours += h;
+        totalReport += r;
+        if (isAnomaly(c, std)) anomalyCnt++;
+        const val = r > 0 ? r : h;
+        if (!c.status || c.status === 'empty') return '';
+        return `${meta.label}${val > 0 ? ` ${Number(val.toFixed(2))}h` : ''}`;
+      });
+      rows.push([idx + 1, empId, name, roleWithTeam(empId), GROUP_META[group]?.label || group, ...dayValues, presentDays, Number(totalHours.toFixed(2)), Number(totalReport.toFixed(2)), anomalyCnt]);
+    });
+    const sheet = XLSX.utils.aoa_to_sheet([header, ...rows]);
+    sheet['!cols'] = [6, 12, 12, 16, 14, ...days.map(() => 12), 10, 10, 10, 12].map((wch) => ({ wch }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, sheet, '考勤明细');
+    XLSX.writeFile(wb, `考勤明细-${GROUP_META[group]?.label || group}-${month}.xlsx`);
+  };
+
   const openAnomalies = async () => {
     setAnomalyOpen(true);
     setAnomalyLoading(true);
@@ -1066,11 +1095,8 @@ export default function AttendancePage() {
               onPressEnter={(e) => (e.target as HTMLInputElement).blur()}
             />
           </div>
-          <Button className="attp-import-btn" icon={<DownloadOutlined />} onClick={downloadImportTemplate}>
-            下载模板
-          </Button>
-          <Button className="attp-sync-btn" type="primary" icon={<UploadOutlined />} loading={importParsing || importing} onClick={openImport}>
-            导入 Excel
+          <Button className="attp-sync-btn" type="primary" icon={<DownloadOutlined />} onClick={exportAttendanceExcel}>
+            导出 Excel
           </Button>
           <input
             ref={fileInputRef}

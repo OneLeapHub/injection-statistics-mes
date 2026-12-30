@@ -190,8 +190,40 @@ run_step check:hub timeout 30 npm run check:hub
 CONTRACT_VERSION="$(node -p "require('./contracts/package.json').contractVersion" 2>/dev/null || true)"
 [ -n "$CONTRACT_VERSION" ] || fail check:hub "读不到 contracts/package.json 的 contractVersion"
 
-# 3. 构建并启动（docker compose 一次完成镜像构建与服务启动；后端镜像由 backend/Dockerfile 多阶段打包 jar；前端静态包已随仓库提交）
-run_step up timeout 780 docker compose up -d --build
+# 3. 构建并启动（docker compose 一次完成镜像构建与服务启动；后端镜像直接打包仓库内已构建 jar，不在部署机做 Maven 构建）
+BASE_IMAGE="eclipse-temurin:21-jre"
+ensure_base_image() {
+  if docker image inspect "$BASE_IMAGE" >/dev/null 2>&1; then
+    echo "[deploy] 基础镜像已存在：$BASE_IMAGE"
+    return 0
+  fi
+  echo "[deploy] 本机缺少基础镜像，先拉取：$BASE_IMAGE"
+  if docker pull "$BASE_IMAGE"; then return 0; fi
+  local alt
+  for alt in \
+    "docker.1panel.live/library/eclipse-temurin:21-jre" \
+    "docker.m.daocloud.io/library/eclipse-temurin:21-jre" \
+    "docker.1ms.run/library/eclipse-temurin:21-jre" \
+    "swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/library/eclipse-temurin:21-jre"; do
+    echo "[deploy] 主源拉取失败，尝试备用镜像源：$alt"
+    if docker pull "$alt"; then
+      docker tag "$alt" "$BASE_IMAGE" && return 0
+    fi
+  done
+  return 1
+}
+build_and_up() {
+  local attempt
+  for attempt in 1 2 3; do
+    # 关闭 BuildKit/Bake：使用本机已有基础镜像构建，避免 buildx 查询远程 registry 元数据时被镜像源 524 卡住
+    if DOCKER_BUILDKIT=0 COMPOSE_BAKE=false docker compose up -d --build; then return 0; fi
+    echo "[deploy] docker compose 构建/启动第 $attempt 次失败" >&2
+    [ "$attempt" -lt 3 ] && sleep 5
+  done
+  return 1
+}
+run_step docker-image ensure_base_image
+run_step up timeout 780 build_and_up
 docker compose ps 2>&1 | tail -n 20 || true
 
 # 5. 回调 deploy-report（成功）

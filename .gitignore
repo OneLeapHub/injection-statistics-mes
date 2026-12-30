@@ -6,7 +6,6 @@ frontend/.vite/
 # 后端构建产物与本地数据
 backend/target/
 backend/data/
-backend/app.jar
 *.log
 
 # 导出压缩包

@@ -34,6 +34,7 @@ export default function MobileOrders() {
   const [keyword, setKeyword] = useState('');
   const [syncing, setSyncing] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [detailRow, setDetailRow] = useState<WorkOrder | null>(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ orderNo: '', name: '', customer: '', reqQty: 500, status: '待开工', remark: '', planRemark: '' });
 
@@ -203,14 +204,31 @@ export default function MobileOrders() {
               return (
                 <article className="m-order-card" key={row.id || row.orderNo}>
                   <div className="m-order-top">
-                    <span className="m-wo-no">{row.orderNo}</span>
+                    <button
+                      type="button"
+                      className="m-wo-no"
+                      style={{ border: 0, background: 'transparent', padding: 0, cursor: 'pointer', textAlign: 'left', textDecoration: 'underline', textUnderlineOffset: 3 }}
+                      title="点击查看派工单详情"
+                      onClick={async () => {
+                        if (row.id) {
+                          try {
+                            const d = await api.get<WorkOrder>(`/work-orders/${row.id}`);
+                            setDetailRow(d || row);
+                            return;
+                          } catch { /* 回退用行数据 */ }
+                        }
+                        setDetailRow(row);
+                      }}
+                    >
+                      {row.hubPgNo || '—'}
+                    </button>
                     <span className={`m-status-pill ${row.status === '生产中' ? 'blue' : row.status === '已完工' ? 'green' : 'gray'}`}>
                       {row.status}
                     </span>
                   </div>
                   <div className="m-order-name">{row.name}</div>
                   <div className="m-kv-grid two">
-                    <div><span>派工单号</span><b style={{ whiteSpace: 'normal', wordBreak: 'break-all' }}>{row.hubPgNo || '—'}</b></div>
+                    <div><span>工单号</span><b>{row.orderNo || '—'}</b></div>
                     <div><span>用料</span><b style={{ whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.45 }}>{row.feedMaterial || '—'}</b></div>
                     <div><span>模具编号</span><b style={{ whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip' }}>{renderMobileMold(row.mold)}</b></div>
                     <div><span>物料规格</span><b>{row.model || '—'}</b></div>
@@ -245,6 +263,27 @@ export default function MobileOrders() {
           </div>
         )}
       </Spin>
+
+      <Modal open={!!detailRow} title={`派工单详情${detailRow?.hubPgNo ? ` · ${detailRow.hubPgNo}` : ''}`} footer={null} onCancel={() => setDetailRow(null)} centered width="92%">
+        {detailRow && (
+          <div className="m-kv-grid two">
+            <div><span>派工单号</span><b style={{ whiteSpace: 'normal', wordBreak: 'break-all' }}>{detailRow.hubPgNo || '—'}</b></div>
+            <div><span>工单号</span><b>{detailRow.orderNo || '—'}</b></div>
+            <div><span>状态</span><b>{detailRow.status || '—'}</b></div>
+            <div><span>需求数量</span><b>{detailRow.reqQty ?? '—'}</b></div>
+            <div><span>产品名称</span><b style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{detailRow.name || '—'}</b></div>
+            <div><span>用料</span><b style={{ whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.45 }}>{detailRow.feedMaterial || '—'}</b></div>
+            <div><span>物料规格</span><b>{detailRow.model || '—'}</b></div>
+            <div><span>模具编号</span><b style={{ whiteSpace: 'normal' }}>{renderMobileMold(detailRow.mold)}</b></div>
+            <div><span>客户</span><b>{detailRow.customer || '—'}</b></div>
+            <div><span>下达日期</span><b>{detailRow.orderDate || '—'}</b></div>
+            <div><span>实际开工日期</span><b>{detailRow.actualStartDate || '—'}</b></div>
+            <div><span>完工日期</span><b>{detailRow.finishDate || '—'}</b></div>
+            <div><span>PPBOM</span><b>{detailRow.hubPpbomNo || '—'}</b></div>
+            <div><span>WMS派工单</span><b>{detailRow.hubWmsPgdNo || '—'}</b></div>
+          </div>
+        )}
+      </Modal>
 
       <Modal open={createOpen} title="新建工单" footer={null} onCancel={() => setCreateOpen(false)} centered width="92%">
         <div className="m-form">

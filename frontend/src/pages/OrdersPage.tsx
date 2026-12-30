@@ -424,14 +424,14 @@ export default function OrdersPage() {
           scroll={{ x: 2120 }}
           columns={[
             {
-              title: '工单号', dataIndex: 'orderNo', width: 150, fixed: 'left', ellipsis: true,
+              title: '派工单号', dataIndex: 'hubPgNo', width: 180, fixed: 'left', ellipsis: true,
               render: (v: string, r: WorkOrder) => (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                v ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
                   <Button
                     type="link"
                     size="small"
-                    style={{ padding: 0, fontWeight: 600 }}
-                    title="点击查看工单详情"
+                    style={{ padding: 0, fontWeight: 600, whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.4, height: 'auto', textAlign: 'left' }}
+                    title="点击查看派工单详情"
                     onClick={async () => {
                       if (r.id) {
                         try {
@@ -450,26 +450,6 @@ export default function OrdersPage() {
                     size="small"
                     icon={<CopyOutlined />}
                     style={{ padding: 0, height: 'auto' }}
-                    title="复制工单号"
-                    aria-label="复制工单号"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      copyOrderNo(v, '工单号');
-                    }}
-                  />
-                </span>
-              ),
-            },
-            {
-              title: '派工单号', dataIndex: 'hubPgNo', width: 180, fixed: 'left', ellipsis: true,
-              render: (v: string) => (
-                v ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-                  <span title={v} style={{ whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.4 }}>{v}</span>
-                  <Button
-                    type="link"
-                    size="small"
-                    icon={<CopyOutlined />}
-                    style={{ padding: 0, height: 'auto' }}
                     title="复制派工单号"
                     aria-label="复制派工单号"
                     onClick={(e) => {
@@ -478,6 +458,26 @@ export default function OrdersPage() {
                     }}
                   />
                 </span> : '—'
+              ),
+            },
+            {
+              title: '工单号', dataIndex: 'orderNo', width: 150, fixed: 'left', ellipsis: true,
+              render: (v: string) => (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                  <span style={{ fontWeight: 600 }}>{v}</span>
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={<CopyOutlined />}
+                    style={{ padding: 0, height: 'auto' }}
+                    title="复制工单号"
+                    aria-label="复制工单号"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      copyOrderNo(v, '工单号');
+                    }}
+                  />
+                </span>
               ),
             },
             { title: '用料', dataIndex: 'feedMaterial', width: 320, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.4 }}>{v || '—'}</span> },
@@ -524,7 +524,7 @@ export default function OrdersPage() {
       </div>
 
       <Modal
-        title={`工单详情${detailRow?.orderNo ? ` · ${detailRow.orderNo}` : ''}`}
+        title={`派工单详情${detailRow?.hubPgNo ? ` · ${detailRow.hubPgNo}` : ''}`}
         open={!!detailRow}
         onCancel={() => { setNoticeOpen(false); setDetailRow(null); }}
         footer={<Space><Button type="primary" onClick={() => setNoticeOpen(true)}>生产订单通知单</Button><Button onClick={() => setDetailRow(null)}>关闭</Button></Space>}
@@ -532,8 +532,11 @@ export default function OrdersPage() {
       >
         {detailRow && (
           <Descriptions bordered size="small" column={2} styles={{ label: { width: 104 } }}>
+            <Descriptions.Item label="派工单号" span={2}>{detailRow.hubPgNo || '—'}</Descriptions.Item>
             <Descriptions.Item label="工单号">{detailRow.orderNo || '—'}</Descriptions.Item>
             <Descriptions.Item label="状态"><Tag color={STATUS_COLOR[detailRow.status || ''] || 'default'}>{detailRow.status || '—'}</Tag></Descriptions.Item>
+            <Descriptions.Item label="PPBOM">{detailRow.hubPpbomNo || '—'}</Descriptions.Item>
+            <Descriptions.Item label="WMS派工单">{detailRow.hubWmsPgdNo || '—'}</Descriptions.Item>
             <Descriptions.Item label="产品名称" span={2}>{detailRow.name || '—'}</Descriptions.Item>
             <Descriptions.Item label="用料" span={2}>{detailRow.feedMaterial || '—'}</Descriptions.Item>
             <Descriptions.Item label="对应成品(状态)" span={2}>{detailRow.correspondingProduct || `${detailRow.name || '—'}（${detailRow.status || '—'}）`}</Descriptions.Item>

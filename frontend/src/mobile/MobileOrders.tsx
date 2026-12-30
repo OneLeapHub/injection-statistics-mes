@@ -210,17 +210,8 @@ export default function MobileOrders() {
                       type="button"
                       className="m-wo-no"
                       style={{ border: 0, background: 'transparent', padding: 0, cursor: 'pointer', textAlign: 'left', textDecoration: 'underline', textUnderlineOffset: 3 }}
-                      title="点击查看派工单详情"
-                      onClick={async () => {
-                        if (row.id) {
-                          try {
-                            const d = await api.get<WorkOrder>(`/work-orders/${row.id}`);
-                            setDetailRow(d || row);
-                            return;
-                          } catch { /* 回退用行数据 */ }
-                        }
-                        setDetailRow(row);
-                      }}
+                      title="点击复制派工单号"
+                      onClick={() => copyText(row.hubPgNo, '派工单号')}
                     >
                       {row.hubPgNo || '—'}
                     </button>

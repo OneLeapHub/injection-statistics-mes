@@ -1250,3 +1250,17 @@ button.attp-metric .anticon {
 @media (max-width: 720px) {
   .attp-import-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* 报工异常点击行跳转到考勤单元格高亮 */
+.attp-anomaly-drawer .ant-table-tbody > tr.ant-table-row:hover > td,
+.attp-anomaly-drawer .ant-table-tbody > tr.ant-table-row:hover { background: #eef6ff !important; }
+.attp-cell.is-jump-target {
+  position: relative;
+  z-index: 3;
+  box-shadow: 0 0 0 3px #1677ff, 0 0 0 6px rgba(22, 119, 255, 0.22) !important;
+  animation: attpJumpPulse 0.9s ease-in-out 2;
+}
+@keyframes attpJumpPulse {
+  0%, 100% { box-shadow: 0 0 0 3px #1677ff, 0 0 0 6px rgba(22, 119, 255, 0.22); }
+  50% { box-shadow: 0 0 0 4px #0958d9, 0 0 0 11px rgba(22, 119, 255, 0.12); }
+}

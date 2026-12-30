@@ -98,6 +98,8 @@ export default function AttendancePage() {
   const [savingAll, setSavingAll] = useState(false);
   const [leavePrompt, setLeavePrompt] = useState<{ text: string; confirmText: string } | null>(null);
   const [anomalyOpen, setAnomalyOpen] = useState(false);
+  const [jumpCell, setJumpCell] = useState('');
+  const jumpTimer = useRef<number | null>(null);
   const [anomalies, setAnomalies] = useState<any[]>([]);
   const [anomalyLoading, setAnomalyLoading] = useState(false);
   const [syncLoading, setSyncLoading] = useState(false);
@@ -626,6 +628,24 @@ export default function AttendancePage() {
     }
   };
 
+  // 点击报工异常行：关闭抽屉并滚动到考勤表对应员工、对应日期的单元格并高亮
+  const jumpToAnomaly = (r: any) => {
+    if (!r?.empId || !r?.date) return;
+    setAnomalyOpen(false);
+    setSearch('');
+    setStatusFilter('all');
+    setEmpFilter('all');
+    setViewMode('calendar');
+    setJumpCell(`${r.empId}|${r.date}`);
+    if (jumpTimer.current) window.clearTimeout(jumpTimer.current);
+    window.setTimeout(() => {
+      const cells = Array.from(document.querySelectorAll<HTMLElement>('.attp-table [data-att-emp]'));
+      const el = cells.find((c) => c.dataset.attEmp === r.empId && c.dataset.attDate === r.date);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+    }, 240);
+    jumpTimer.current = window.setTimeout(() => setJumpCell(''), 2800);
+  };
+
   const switchGroup = async (g: GroupKey) => {
     if (g === group) return;
     const applySwitch = async () => {
@@ -704,7 +724,9 @@ export default function AttendancePage() {
     return (
       <Tooltip title={tipTitle} color="#414a54" overlayClassName="attp-tip" mouseEnterDelay={0.15}>
         <div
-          className={`attp-cell attp-s-${c.status} ${abnormal ? 'is-anomaly' : ''} ${canEdit ? '' : 'readonly'}`}
+          className={`attp-cell attp-s-${c.status} ${abnormal ? 'is-anomaly' : ''} ${jumpCell === `${empId}|${date}` ? 'is-jump-target' : ''} ${canEdit ? '' : 'readonly'}`}
+          data-att-emp={empId}
+          data-att-date={date}
           onClick={(e) => handleCellClick(e, empId, day)}
           onDoubleClick={(e) => handleCellDoubleClick(e, empId, day)}
         >
@@ -1248,7 +1270,8 @@ export default function AttendancePage() {
         className="attp-anomaly-drawer"
       >
         <div className="attp-anomaly-tip">
-          判定口径：出勤 / 迟到 / 早退 / 脱岗状态下，报工 0h 为“应报未报”，低于标准工时为“工时不足”，高于标准工时为“超额报工”。
+          判定口径：出勤 / 迟到 / 早退 / 脱岗状态下，报工 0h 为“应报未报”，低于标准工时为“工时不足”，高于标准工时为“超额报工”。<br />
+          点击任意一行可跳转到考勤表中对应的员工、日期位置。
         </div>
         <Table
           rowKey={(r: any) => `${r.empId}-${r.date}-${r.type}`}
@@ -1257,6 +1280,11 @@ export default function AttendancePage() {
           dataSource={anomalies}
           pagination={{ pageSize: 12, size: 'small' }}
           locale={{ emptyText: <Empty description="本月暂无报工异常" /> }}
+          onRow={(r: any) => ({
+            onClick: () => jumpToAnomaly(r),
+            style: { cursor: 'pointer' },
+            title: '点击跳转到对应考勤位置',
+          })}
           columns={[
             { title: '日期', dataIndex: 'date', width: 100 },
             { title: '工号', dataIndex: 'empId', width: 84 },

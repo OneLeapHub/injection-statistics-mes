@@ -379,6 +379,28 @@ export default function MobileAttendance() {
     }
   };
 
+  // 点击异常条目：切到对应分组、日期和员工，打开该员工当天的考勤编辑
+  const jumpToAnomaly = (a: any) => {
+    const empId = a?.empId;
+    const dateStr = a?.date;
+    if (!empId || !dateStr) return;
+    const g: 'worker' | 'mgmt' = att?.data?.worker?.[empId] ? 'worker' : (att?.data?.mgmt?.[empId] ? 'mgmt' : group);
+    const data = att?.data?.[g]?.[empId]?.[dateStr] || { status: 'empty', hours: 0, report: 0, remark: '', orders: [], manual: false };
+    setAnomalyOpen(false);
+    setGroup(g);
+    const dayNum = Number(dateStr.slice(8, 10));
+    if (dayNum) setDay(dayNum);
+    setEditTarget({ empId, date: dateStr, data });
+    setStatus(data.status || 'empty');
+    setHours(num(data.hours));
+    setReport(num(data.report));
+    setRemark(data.remark || '');
+    window.setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(`[data-att-card="${empId}"]`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 200);
+  };
+
   const presentCount = empIds.filter((id) => ['present', 'late', 'early'].includes(getCell(id).status)).length;
   const abnormalCount = empIds.filter((id) => ['absent', 'off', 'sick', 'personal'].includes(getCell(id).status)).length;
 
@@ -474,6 +496,7 @@ export default function MobileAttendance() {
                   type="button"
                   className="m-att-card"
                   key={empId}
+                  data-att-card={empId}
                   onClick={() => openEdit(empId)}
                 >
                   <div className="m-att-avatar">{(names[empId] || empId).slice(0, 1)}</div>
@@ -541,7 +564,12 @@ export default function MobileAttendance() {
           ) : (
             <div className="m-history-list">
               {anomalies.map((a, i) => (
-                <div className="m-history-item" key={i}>
+                <div
+                  className="m-history-item"
+                  key={i}
+                  style={a.empId && a.date ? { cursor: 'pointer' } : undefined}
+                  onClick={() => jumpToAnomaly(a)}
+                >
                   <div className="m-history-top">
                     <b>{a.empName || a.empId || '员工'}</b>
                     <span className="minus">{a.count ?? a.days ?? ''}</span>

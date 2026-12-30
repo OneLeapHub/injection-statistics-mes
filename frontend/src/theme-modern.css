@@ -892,13 +892,17 @@ body:has(.m-app), body:has(.m-boot) { background: #eef1f8; }
   transform: translateY(-1px);
 }
 .scroll-nav button:active { transform: translateY(0); }
-.scroll-nav.is-mobile { right: 12px; bottom: 82px; gap: 6px; }
+.scroll-nav.is-mobile { right: 12px; bottom: 86px; gap: 6px; z-index: 9999 !important; }
 .scroll-nav.is-mobile button {
-  width: 50px;
-  height: 48px;
+  width: 52px;
+  height: 50px;
   border-radius: 14px;
-  font-size: 9.5px;
-  background: rgba(255, 255, 255, .96);
+  font-size: 10px;
+  font-weight: 700;
+  color: #4f46e5;
+  border-color: #d9dcff;
+  background: rgba(255, 255, 255, .97);
+  box-shadow: 0 6px 18px rgba(79, 70, 229, .22);
 }
 .scroll-nav.is-mobile button span { white-space: nowrap; }
 .scroll-nav.is-mobile button.is-soft { opacity: .72; }

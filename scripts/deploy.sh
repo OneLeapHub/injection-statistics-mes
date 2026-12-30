@@ -9,6 +9,28 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$ROOT" || exit 1
 
+# 卡死超过 15 分钟的旧部署进程会长期占着部署锁或卡在 git fetch，先连同子进程清理掉
+kill_tree() {
+  local p="$1" c
+  for c in $(ps -eo pid=,ppid= | awk -v p="$p" '$2==p{print $1}'); do
+    kill_tree "$c"
+  done
+  kill -9 "$p" 2>/dev/null || true
+}
+cleanup_stale_deploys() {
+  local self="$$" parent="$PPID" pid etimes
+  while read -r pid etimes; do
+    [ -n "$pid" ] || continue
+    [ "$pid" = "$self" ] && continue
+    [ "$pid" = "$parent" ] && continue
+    if [ "${etimes:-0}" -ge 900 ]; then
+      echo "[deploy] 清理卡死超过15分钟的旧部署进程 PID=$pid（已运行 ${etimes}s）" >&2
+      kill_tree "$pid"
+    fi
+  done < <(ps -eo pid=,ppid=,etimes=,args= | awk -v self="$self" -v parent="$parent" '$1!=self && $1!=parent && $0 ~ /(^|\/)(bash|sh)[[:space:]].*scripts\/deploy\.sh/ {print $1, $3}')
+}
+cleanup_stale_deploys
+
 # 同一应用同一时间只允许一个部署流程，避免并发重建容器时互相删除导致 No such container
 LOCK_FILE="${TMPDIR:-/tmp}/injection-statistics-mes-deploy.lock"
 exec 9>"$LOCK_FILE"

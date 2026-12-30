@@ -367,6 +367,7 @@ public class AttendanceController {
         }
         int count = 0;
         for (AttendanceCell c : cells) {
+            if (c.getManual() != null && c.getManual() == 1) continue;
             if (!List.of("present", "late", "early", "off").contains(c.getStatus())) continue;
             BigDecimal std = stdMap.get(c.getEmpId());
             if (std == null) std = stdMap.getOrDefault(c.getWorkerGroup() == null ? "worker" : c.getWorkerGroup(), BigDecimal.valueOf(12));
@@ -388,6 +389,7 @@ public class AttendanceController {
         }
         List<Map<String, Object>> result = new ArrayList<>();
         for (AttendanceCell c : cells) {
+            if (c.getManual() != null && c.getManual() == 1) continue;
             if (!List.of("present", "late", "early", "off").contains(c.getStatus())) continue;
             BigDecimal std = stdMap.getOrDefault(c.getEmpId(), BigDecimal.valueOf(12));
             BigDecimal report = c.getReportHours() == null ? BigDecimal.ZERO : c.getReportHours();

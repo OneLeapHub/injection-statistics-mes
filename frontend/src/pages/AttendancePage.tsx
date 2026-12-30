@@ -281,6 +281,7 @@ export default function AttendancePage() {
   const weekdayOf = (day: number) => WEEKDAYS[dayjs(`${month}-${String(day).padStart(2, '0')}`).day()];
 
   const isAnomaly = (c: AttendanceCellData, std: number) => {
+    if (c.manual) return false;
     if (!['present', 'late', 'early', 'off'].includes(c.status)) return false;
     const report = num(c.report);
     return Math.abs(report - std) > 0.001;

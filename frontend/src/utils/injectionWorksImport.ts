@@ -47,6 +47,22 @@ const HEADER_MAP: Record<string, string> = {
   '工单码': 'workOrderCode',
   '工单号': 'workOrderCode',
   '状态': 'status',
+  // 英文表头兼容（后端/集成表字段名）
+  'work_date': 'workDate',
+  'date': 'workDate',
+  'shift': 'shift',
+  'operator_name': 'operator',
+  'operator': 'operator',
+  'employee_name': 'employeeName',
+  'machine_no': 'machine',
+  'machine': 'machine',
+  'product_name': 'productName',
+  'material_code': 'materialCode',
+  'qualified_qty': 'qualifiedQty',
+  'work_hours': 'machineHours',
+  'operation_mode': 'operationMethod',
+  'spec_name': 'specification',
+  'status': 'status',
 };
 
 // 单次最多解析 10000 行，避免带有大量空白格式行的 Excel 在浏览器里卡死
@@ -124,6 +140,14 @@ function parseNum(raw: any): any {
   return Number(s);
 }
 
+function normalizeStatus(raw: any): string {
+  const s = String(raw ?? '').trim();
+  if (!s) return '已提交';
+  const low = s.toLowerCase();
+  if (low === 'draft' || low.includes('草稿') || low === '0') return '草稿';
+  return '已提交';
+}
+
 export async function parseInjectionWorksExcel(file: File): Promise<InjectionWorksParseResult> {
   let wb: XLSX.WorkBook;
   if (/\.csv$/i.test(file.name)) {
@@ -158,7 +182,7 @@ export async function parseInjectionWorksExcel(file: File): Promise<InjectionWor
   if (!aoa.length) return { rows: [], skipped: 0 };
 
   const headerIdx = aoa.findIndex((r) => Array.isArray(r)
-    && r.some((c) => ['工作日期', '日期'].includes(norm(c))));
+    && r.some((c) => ['工作日期', '日期', 'work_date', 'date'].includes(norm(c))));
   if (headerIdx < 0) {
     throw new Error('未找到有效表头，请使用包含“工作日期、班次、操作人、产品名称、生产数量（合格）、生产工时、备注”的 Excel 格式（至少包含“工作日期”列）');
   }
@@ -210,7 +234,7 @@ export async function parseInjectionWorksExcel(file: File): Promise<InjectionWor
       abnormalEnd: parseDateTime(obj.abnormalEnd),
       totalMoldShots: parseNum(obj.totalMoldShots),
       workOrderCode: String(obj.workOrderCode ?? '').trim(),
-      status: String(obj.status ?? '').trim() || '已提交',
+      status: normalizeStatus(obj.status),
     };
     rows.push(record);
     if (rows.length > MAX_PARSE_ROWS) {

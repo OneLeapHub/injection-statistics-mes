@@ -57,6 +57,7 @@ public class FeishuInjectionReportImportService {
     private final AttendanceSettingMapper attendanceSettingMapper;
     private final ProductionReportMapper productionReportMapper;
     private final ReportBuilderService reportBuilderService;
+    private final EmployeeReportSyncService reportSyncService;
     private final SyncLogMapper syncLogMapper;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate transactionTemplate;
@@ -204,8 +205,17 @@ public class FeishuInjectionReportImportService {
             throw new BusinessException("没有可导入的有效报工记录：" + first);
         }
 
-        Map<String, Object> attendance = generateAttendance(validRows, validRoster, now);
-        Map<String, Object> report = backfillProductionReports(validRows, now);
+        Set<LocalDate> syncDates = new LinkedHashSet<>();
+        for (EmployeeInjectionReport r : validRows) {
+            if (r.getWorkDate() != null && "已提交".equals(r.getStatus())) syncDates.add(r.getWorkDate());
+        }
+        Map<String, Object> sync = reportSyncService.syncDates(syncDates);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> attendance = sync.get("attendance") instanceof Map<?, ?> am
+                ? (Map<String, Object>) am : Map.of("total", 0, "unmatched", 0);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> report = sync.get("report") instanceof Map<?, ?> rm
+                ? (Map<String, Object>) rm : Map.of("rows", 0, "days", 0, "unmatched", 0, "noPlanDays", 0);
 
         String msg = "飞书「" + tableName + "」读取 " + records.size() + " 条，导入 " + (created + updated)
                 + " 条（新增 " + created + "，更新 " + updated + "）"
@@ -291,7 +301,7 @@ public class FeishuInjectionReportImportService {
 
         String machineType = str(f.get("machineType")).trim();
         String rawStatus = str(f.get("status")).trim();
-        String status = rawStatus.contains("草稿") ? "草稿" : "已提交";
+        String status = rawStatus.contains("草稿") || "draft".equalsIgnoreCase(rawStatus) ? "草稿" : "已提交";
         String shop = str(f.get("workshop")).trim();
         String shift = str(f.get("shift")).trim();
 

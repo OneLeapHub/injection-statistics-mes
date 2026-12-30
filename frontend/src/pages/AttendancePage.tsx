@@ -254,7 +254,7 @@ export default function AttendancePage() {
   const isAnomaly = (c: AttendanceCellData, std: number) => {
     if (!['present', 'late', 'early', 'off'].includes(c.status)) return false;
     const report = num(c.report);
-    return report <= 0 || report < std || report > std;
+    return Math.abs(report - std) > 0.001;
   };
 
   const hasAnomaly = (empId: string) => {
@@ -658,7 +658,7 @@ export default function AttendancePage() {
     const meta = STATUS_META[c.status] || STATUS_META.empty;
     const std = stdForEmp(empId);
     const abnormal = isAnomaly(c, std);
-    const dHours = num(c.hours) > 0 ? num(c.hours) : num(c.report);
+    const dHours = num(c.report) > 0 ? num(c.report) : num(c.hours);
     const displayHours = ['present', 'late', 'early', 'off', 'official', 'away'].includes(c.status) && dHours > 0;
 
     const tipTitle = (
@@ -677,7 +677,7 @@ export default function AttendancePage() {
     return (
       <Tooltip title={tipTitle} color="#414a54" overlayClassName="attp-tip" mouseEnterDelay={0.15}>
         <div
-          className={`attp-cell attp-s-${c.status} ${canEdit ? '' : 'readonly'}`}
+          className={`attp-cell attp-s-${c.status} ${abnormal ? 'is-anomaly' : ''} ${canEdit ? '' : 'readonly'}`}
           onClick={(e) => handleCellClick(e, empId, day)}
           onDoubleClick={(e) => handleCellDoubleClick(e, empId, day)}
         >

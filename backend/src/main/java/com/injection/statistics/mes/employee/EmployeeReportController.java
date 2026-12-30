@@ -34,6 +34,7 @@ public class EmployeeReportController {
     private final SysUserMapper userMapper;
     private final HubIdentityService hubIdentityService;
     private final FeishuInjectionReportImportService feishuInjectionReportImportService;
+    private final EmployeeReportSyncService reportSyncService;
 
     @GetMapping("/my")
     @PreAuthorize("hasAnyRole('EMPLOYEE','STAT','SUPERVISOR','ADMIN')")
@@ -104,6 +105,7 @@ public class EmployeeReportController {
             }
         }
         boolean creating = entity == null;
+        boolean wasSubmitted = !creating && "已提交".equals(entity.getStatus());
         if (creating) entity = new EmployeeInjectionReport();
         entity.setWorkDate(workDate);
         entity.setEmployeeUsername(username);
@@ -150,9 +152,14 @@ public class EmployeeReportController {
         }
         if (creating) mapper.insert(entity); else mapper.updateById(entity);
         EmployeeInjectionReport saved = mapper.selectById(entity.getId());
+        Map<String, Object> syncResult = null;
+        if (("已提交".equals(status) || wasSubmitted) && workDate != null) {
+            syncResult = reportSyncService.syncDates(List.of(workDate));
+        }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("id", saved.getId());
         result.put("record", saved);
+        result.put("sync", syncResult);
         result.put("message", "已提交".equals(status) ? "报工已提交" : "草稿已保存");
         return ApiResponse.ok(result);
     }
@@ -202,10 +209,30 @@ public class EmployeeReportController {
         if (list.size() > 5000) throw new BusinessException("单次最多导入 5000 条记录，请分批导入");
         int rowOffset = Math.max(0, safeInt(body.get("rowOffset"), 0));
         int imported = 0;
+        int updated = 0;
         int skipped = 0;
         int errorCount = 0;
         List<String> errors = new ArrayList<>();
         LocalDateTime now = LocalDateTime.now();
+        Set<LocalDate> touchedDates = new LinkedHashSet<>();
+        for (Object item : list) {
+            if (item instanceof Map<?, ?> m) {
+                LocalDate d = tryParseImportDate(str(m.get("workDate")));
+                if (d != null) touchedDates.add(d);
+            }
+        }
+        // 同一份 Excel 重复导入时按业务自然键更新已有记录，避免报工重复累加
+        Map<String, EmployeeInjectionReport> existingExcelRows = new LinkedHashMap<>();
+        if (!touchedDates.isEmpty()) {
+            List<EmployeeInjectionReport> existing = mapper.selectList(Wrappers.<EmployeeInjectionReport>lambdaQuery()
+                    .eq(EmployeeInjectionReport::getSource, "EXCEL")
+                    .in(EmployeeInjectionReport::getWorkDate, touchedDates));
+            for (EmployeeInjectionReport e : existing) {
+                existingExcelRows.putIfAbsent(excelRowKey(e.getWorkDate(), e.getOperator(), e.getMachine(),
+                        e.getShift(), e.getProductName(), e.getMaterialCode()), e);
+            }
+        }
+        Set<LocalDate> syncDates = new LinkedHashSet<>();
         // 不开启整批事务：逐行写入，单行异常只跳过该行，不影响其它已通过校验的数据
         for (int idx = 0; idx < list.size(); idx++) {
             Object item = list.get(idx);
@@ -274,9 +301,16 @@ public class EmployeeReportController {
             }
 
             try {
-                EmployeeInjectionReport entity = new EmployeeInjectionReport();
+                String naturalKey = excelRowKey(workDate, operator, machine, shift, productName, materialCode);
+                EmployeeInjectionReport entity = existingExcelRows.get(naturalKey);
+                boolean isNew = entity == null;
+                if (isNew) {
+                    entity = new EmployeeInjectionReport();
+                    entity.setEmployeeUsername(username.isEmpty()
+                            ? ("excel_" + workDate.toString().replace("-", "") + "_" + (rowNo + imported)) : username);
+                    entity.setCreatedAt(now);
+                }
                 entity.setWorkDate(workDate);
-                entity.setEmployeeUsername(username.isEmpty() ? ("excel_import" + (imported + 1)) : username);
                 entity.setEmployeeName(employeeName);
                 entity.setOperator(operator);
                 entity.setMachine(machine);
@@ -319,15 +353,20 @@ public class EmployeeReportController {
                 entity.setAbnormalEnd(safeDateTime(m.get("abnormalEnd")));
                 entity.setTotalMoldShots(safeInt(m.get("totalMoldShots"), 0));
                 entity.setWorkOrderCode(workOrderCode);
-                String status = str(m.get("status")).trim();
-                if (!ALLOWED_STATUS.contains(status)) status = "已提交";
+                String status = normalizeReportStatus(str(m.get("status")));
                 entity.setStatus(status);
                 entity.setSource("EXCEL");
                 entity.setSubmittedAt("已提交".equals(status) ? now : null);
-                entity.setCreatedAt(now);
                 entity.setUpdatedAt(now);
-                mapper.insert(entity);
-                imported++;
+                if (isNew) {
+                    mapper.insert(entity);
+                    imported++;
+                } else {
+                    mapper.updateById(entity);
+                    updated++;
+                }
+                existingExcelRows.put(naturalKey, entity);
+                syncDates.add(workDate);
             } catch (Exception ex) {
                 skipped++;
                 errorCount++;
@@ -337,14 +376,43 @@ public class EmployeeReportController {
             }
         }
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("imported", imported);
+        result.put("imported", imported + updated);
+        result.put("created", imported);
+        result.put("updated", updated);
         result.put("skipped", skipped);
         result.put("errorCount", errorCount);
         result.put("errors", errors);
-        result.put("message", skipped > 0
-                ? "导入完成：成功 " + imported + " 条，跳过 " + skipped + " 条"
-                : "导入完成：成功 " + imported + " 条");
+        if (!syncDates.isEmpty()) {
+            try {
+                result.put("sync", reportSyncService.syncDates(syncDates));
+            } catch (Exception ex) {
+                String msg = ex.getMessage();
+                if (msg != null && msg.length() > 180) msg = msg.substring(0, 180) + "…";
+                result.put("syncError", "报工已导入，但同步考勤/生产报表失败：" + (msg == null ? ex.getClass().getSimpleName() : msg));
+            }
+        }
+        result.put("message", "导入完成：新增 " + imported + " 条"
+                + (updated > 0 ? "，更新 " + updated + " 条" : "")
+                + (skipped > 0 ? "，跳过 " + skipped + " 条" : ""));
         return ApiResponse.ok(result);
+    }
+
+    private String normalizeReportStatus(String raw) {
+        String s = raw == null ? "" : raw.trim();
+        String lower = s.toLowerCase();
+        if ("draft".equals(lower) || "草稿".equals(s) || "0".equals(s)) return "草稿";
+        if ("submitted".equals(lower) || "已提交".equals(s) || "submit".equals(lower) || "1".equals(s)) return "已提交";
+        return "已提交";
+    }
+
+    private String excelRowKey(LocalDate workDate, String operator, String machine, String shift,
+                               String productName, String materialCode) {
+        return String.valueOf(workDate) + "|" + normKey(operator) + "|" + normKey(machine) + "|"
+                + normKey(shift) + "|" + normKey(productName) + "|" + normKey(materialCode);
+    }
+
+    private String normKey(String s) {
+        return s == null ? "" : s.replaceAll("\\s+", "").toLowerCase();
     }
 
     private void checkLength(List<String> errors, String label, String value, int max) {
@@ -392,11 +460,16 @@ public class EmployeeReportController {
         }
         if (ids.isEmpty()) throw new BusinessException("请选择要删除的注塑报工记录");
         int deleted = 0;
-        for (Long id : ids) {
-            deleted += mapper.deleteById(id);
+        List<EmployeeInjectionReport> toDelete = mapper.selectBatchIds(ids);
+        Set<LocalDate> dates = new LinkedHashSet<>();
+        for (EmployeeInjectionReport row : toDelete) {
+            if (row.getWorkDate() != null) dates.add(row.getWorkDate());
+            deleted += mapper.deleteById(row.getId());
         }
+        Map<String, Object> syncResult = dates.isEmpty() ? null : reportSyncService.syncDates(dates);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("deletedCount", deleted);
+        result.put("sync", syncResult);
         result.put("message", "已删除 " + deleted + " 条注塑报工记录");
         return ApiResponse.ok(result);
     }
@@ -408,8 +481,11 @@ public class EmployeeReportController {
         EmployeeInjectionReport row = mapper.selectById(id);
         if (row == null) throw new BusinessException(404, "注塑报工记录不存在");
         mapper.deleteById(id);
+        Map<String, Object> syncResult = row.getWorkDate() == null ? null
+                : reportSyncService.syncDates(List.of(row.getWorkDate()));
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("id", id);
+        result.put("sync", syncResult);
         result.put("message", "注塑报工记录已删除");
         return ApiResponse.ok(result);
     }

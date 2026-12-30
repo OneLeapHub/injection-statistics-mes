@@ -111,33 +111,25 @@ export default function ReportsPage() {
     return map;
   }, [rows, currentDay]);
 
-  // 产品累计数量支持人工编辑：编辑后的值优先于 1 日至报表日的日产量合计
-  const manualCumMap = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const r of rows) {
-      if (r.productCumQty != null) map.set(`${r.product}|${r.material || ''}`, num(r.productCumQty));
-    }
-    return map;
-  }, [rows]);
-
   const mergedRows: MergedRow[] = useMemo(() => rows.map((r) => {
     const key = `${r.product}|${r.material || ''}`;
     const group = groupMap.get(key);
     const planQty = group ? group.planQty : num(r.orderQty);
     const changeQty = group ? group.changeQty : 0;
     const effectiveQty = planQty + changeQty;
-    const todayQty = num(r.today);
+    const productCumQty = r.productCumQty != null ? num(r.productCumQty) : (productCumMap.get(key) || 0);
     return {
       ...r,
       planQty,
       changeQty,
       effectiveQty,
-      diff: effectiveQty - todayQty,
-      rate: effectiveQty > 0 ? Math.round((todayQty / effectiveQty) * 1000) / 10 : 0,
+      // 差额 = 计划数量 - 产品累计数量；达成率 = 累计 / 计划 * 100%
+      diff: planQty - productCumQty,
+      rate: planQty > 0 ? Math.round((productCumQty / planQty) * 1000) / 10 : 0,
       changeCount: group?.changeCount || 0,
-      productCumQty: manualCumMap.has(key) ? manualCumMap.get(key)! : (productCumMap.get(key) || 0),
+      productCumQty,
     };
-  }), [rows, groupMap, productCumMap, manualCumMap]);
+  }), [rows, groupMap, productCumMap]);
 
   const summary = useMemo(() => {
     const unique = new Map<string, GroupCalc>();
@@ -149,8 +141,21 @@ export default function ReportsPage() {
     const changeSum = Array.from(unique.values()).reduce((s, g) => s + g.changeQty, 0);
     const effective = planSum + changeSum;
     const todaySum = rows.reduce((s, r) => s + num(r.today), 0);
-    return { planSum, changeSum, effective, todaySum, diff: effective - todaySum, rate: effective > 0 ? Math.round((todaySum / effective) * 1000) / 10 : 0 };
-  }, [rows, groupMap]);
+    const dayNo = Number(currentDay);
+    const cumSum = rows.reduce((s, r) => {
+      let sum = 0;
+      for (let d = 1; d <= dayNo; d++) {
+        const v = r.daily?.[String(d)];
+        sum += v == null ? (d === dayNo ? num(r.today) : 0) : num(v);
+      }
+      return s + sum;
+    }, 0);
+    return {
+      planSum, changeSum, effective, todaySum, cumSum,
+      diff: effective - cumSum,
+      rate: effective > 0 ? Math.round((cumSum / effective) * 1000) / 10 : 0,
+    };
+  }, [rows, groupMap, currentDay]);
 
   const updateToday = (idx: number, v: number | null) => {
     setRows((prev) => prev.map((r, i) => i === idx ? { ...r, today: num(v), daily: { ...(r.daily || {}), [currentDay]: num(v) } } : r));
@@ -158,10 +163,7 @@ export default function ReportsPage() {
   };
 
   const updateProductCum = (idx: number, v: number | null) => {
-    const target = rows[idx];
-    if (!target) return;
-    const key = `${target.product}|${target.material || ''}`;
-    setRows((prev) => prev.map((r) => `${r.product}|${r.material || ''}` === key ? { ...r, productCumQty: v == null ? null : num(v) } : r));
+    setRows((prev) => prev.map((r, i) => i === idx ? { ...r, productCumQty: v == null ? null : num(v) } : r));
     setDirty(true);
   };
 

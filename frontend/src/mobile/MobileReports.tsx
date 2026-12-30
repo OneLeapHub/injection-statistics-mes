@@ -104,15 +104,15 @@ export default function MobileReports() {
       const planQty = g ? g.planQty : num(r.orderQty);
       const changeQty = g?.changeQty || 0;
       const effectiveQty = planQty + changeQty;
-      const todayQty = num(r.today);
+      const productCumQty = cumMap.get(`${r.product}|${r.material || ''}`) || 0;
       return {
         ...r,
         planQty,
         changeQty,
         effectiveQty,
-        diff: effectiveQty - todayQty,
-        rate: effectiveQty > 0 ? Math.round((todayQty / effectiveQty) * 1000) / 10 : 0,
-        productCumQty: cumMap.get(`${r.product}|${r.material || ''}`) || 0,
+        diff: planQty - productCumQty,
+        rate: planQty > 0 ? Math.round((productCumQty / planQty) * 1000) / 10 : 0,
+        productCumQty,
       };
     });
   }, [rows, plans, date, currentDay]);
@@ -120,15 +120,24 @@ export default function MobileReports() {
   const summary = useMemo(() => {
     const effective = mergedRows.reduce((s, r) => s + r.effectiveQty, 0);
     const todaySum = rows.reduce((s, r) => s + num(r.today), 0);
+    const dayNo = Number(currentDay);
+    const cumSum = rows.reduce((s, r) => {
+      let sum = 0;
+      for (let d = 1; d <= dayNo; d++) {
+        const v = r.daily?.[String(d)];
+        sum += v == null ? (d === dayNo ? num(r.today) : 0) : num(v);
+      }
+      return s + sum;
+    }, 0);
     const changeCount = mergedRows.filter((r) => r.changeQty !== 0).length;
     return {
       effective,
       todaySum,
-      diff: effective - todaySum,
-      rate: effective > 0 ? Math.round((todaySum / effective) * 1000) / 10 : 0,
+      diff: effective - cumSum,
+      rate: effective > 0 ? Math.round((cumSum / effective) * 1000) / 10 : 0,
       changeCount,
     };
-  }, [mergedRows, rows]);
+  }, [mergedRows, rows, currentDay]);
 
   const updateToday = (idx: number, v: number | null) => {
     setRows((prev) => prev.map((r, i) => (

@@ -621,6 +621,16 @@ button.attp-metric .anticon {
   background: #d78b2a;
   box-shadow: 0 0 0 1.5px #fffdf9;
 }
+/* 报工汇总工时 ≠ 标准工时：整格红色高亮，方便现场一眼识别 */
+.attp-cell.is-anomaly {
+  --cell-bg: #fde7e3 !important;
+  --cell-border: #e0524a !important;
+  --cell-color: #b42318 !important;
+  box-shadow: inset 0 0 0 1px rgba(224, 82, 74, 0.45);
+}
+.attp-cell.is-anomaly .attp-h,
+.attp-cell.is-anomaly .attp-mark { color: #b42318 !important; }
+.attp-cell.is-anomaly .attp-anomaly-dot { background: #d92d20; }
 .attp-remark-mark {
   position: absolute;
   bottom: 4px;

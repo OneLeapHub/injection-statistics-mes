@@ -168,6 +168,8 @@ export default function InjectionWorksPage() {
     let skipped = 0;
     let interrupted = '';
     const errors: string[] = [];
+    let synced = false;
+    const syncWarnings = new Set<string>();
     setImporting(true);
     try {
       const parsed = await parseInjectionWorksExcel(file);
@@ -193,6 +195,18 @@ export default function InjectionWorksPage() {
         imported += Number(res?.imported ?? batch.length);
         skipped += Number(res?.skipped ?? 0);
         if (Array.isArray(res?.errors) && res.errors.length) errors.push(...res.errors);
+        if (res?.sync) {
+          synced = true;
+          const att = res.sync.attendance;
+          const rep = res.sync.report;
+          if (att && Number(att.unmatched) > 0) {
+            syncWarnings.add(`以下操作人未匹配人员档案（未写入考勤）：${(att.unmatchedNames || []).join('、')}`);
+          }
+          if (rep && Number(rep.unmatched) > 0) {
+            syncWarnings.add(`生产报表有 ${rep.unmatched} 条报工未匹配到“机台+产品”行，未回填`);
+          }
+        }
+        if (res?.syncError) syncWarnings.add(res.syncError);
       }
     } catch (e: any) {
       interrupted = e?.response?.data?.message || e?.message || '导入失败';
@@ -207,10 +221,14 @@ export default function InjectionWorksPage() {
       }
     }
 
-    if (interrupted || errors.length || skipped > 0) {
+    if (interrupted || errors.length || skipped > 0 || syncWarnings.size > 0) {
       const lines: string[] = [];
-      if (imported > 0) lines.push(`成功导入：${imported} 条`);
+      if (imported > 0) lines.push(`成功导入：${imported} 条${synced ? '（已同步考勤与生产报表）' : ''}`);
       if (skipped > 0) lines.push(`跳过：${skipped} 条`);
+      if (syncWarnings.size > 0) {
+        lines.push('', '同步提醒：');
+        lines.push(...Array.from(syncWarnings));
+      }
       if (interrupted) {
         lines.push(`导入中断：${interrupted}`);
         if (imported > 0) lines.push('中断前已成功的批次已保存，可在列表中查看；修复问题后可重新导入剩余数据。');

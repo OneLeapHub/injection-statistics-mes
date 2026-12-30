@@ -10,6 +10,8 @@ import com.injection.statistics.mes.common.BusinessException;
 import com.injection.statistics.mes.employee.EmployeeReportSyncService;
 import com.injection.statistics.mes.order.WorkOrder;
 import com.injection.statistics.mes.order.WorkOrderMapper;
+import com.injection.statistics.mes.worklog.WorkLog;
+import com.injection.statistics.mes.worklog.WorkLogMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -32,6 +34,7 @@ public class ReportController {
     private final ReportBuilderService reportBuilderService;
     private final EmployeeReportSyncService employeeReportSyncService;
     private final WorkOrderMapper workOrderMapper;
+    private final WorkLogMapper workLogMapper;
 
     @Value("${app.business-date:2026-12-22}")
     private String businessDate;
@@ -211,7 +214,7 @@ public class ReportController {
             JsonNode rows = objectMapper.readTree(r.getReportRows());
             // 报表行没有下单/派工单时，默认带出同产品同用料的派工单计划数量
             if (rows != null && rows.isArray()) {
-                fillPlanOrdersFromWorkOrders((ArrayNode) rows);
+                fillPlanOrdersFromWorkOrders((ArrayNode) rows, r.getReportDate());
             }
             view.put("rows", rows);
         } catch (Exception e) {
@@ -221,7 +224,7 @@ public class ReportController {
         return view;
     }
 
-    private void fillPlanOrdersFromWorkOrders(ArrayNode rows) {
+    private void fillPlanOrdersFromWorkOrders(ArrayNode rows, LocalDate reportDate) {
         List<WorkOrder> allOrders = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
                 .orderByAsc(WorkOrder::getOrderDate).orderByAsc(WorkOrder::getId));
         if (allOrders == null || allOrders.isEmpty()) return;
@@ -231,13 +234,54 @@ public class ReportController {
             if (wo.getHubPgNo() != null && !wo.getHubPgNo().isBlank()) byPg.putIfAbsent(wo.getHubPgNo().trim(), wo);
             if (wo.getOrderNo() != null && !wo.getOrderNo().isBlank()) byWoNo.putIfAbsent(wo.getOrderNo().trim(), wo);
         }
+        LocalDate monthStart = reportDate == null ? null : reportDate.withDayOfMonth(1);
+        List<WorkLog> logs = reportDate == null ? List.of() : workLogMapper.selectList(Wrappers.<WorkLog>lambdaQuery()
+                .ge(WorkLog::getLogDate, monthStart)
+                .le(WorkLog::getLogDate, reportDate)
+                .orderByDesc(WorkLog::getLogDate).orderByDesc(WorkLog::getId));
         for (JsonNode node : rows) {
             if (!(node instanceof ObjectNode)) continue;
             ObjectNode row = (ObjectNode) node;
             String product = safe(row.path("product").asText(""));
             String material = safe(row.path("material").asText(""));
-            // 按派工单号找到工单，把用料统一成工单管理里的派工单用料明细（feedMaterial）
+            String machine = safe(row.path("machine").asText(""));
             String feed = "";
+            // 优先按报工记录里的派工单号匹配：报工记录用哪张派工单，生产报表就带出哪张派工单及其计划数量
+            List<WorkOrder> reportedOrders = findReportedOrders(logs, byPg, byWoNo, machine, product);
+            if (!reportedOrders.isEmpty()) {
+                for (WorkOrder wo : reportedOrders) {
+                    if (wo.getFeedMaterial() != null && !wo.getFeedMaterial().isBlank()) { feed = wo.getFeedMaterial().trim(); break; }
+                }
+                if (!feed.isEmpty()) { row.put("material", feed); material = feed; }
+                ArrayNode list = objectMapper.createArrayNode();
+                Set<String> dates = new LinkedHashSet<>();
+                BigDecimal total = BigDecimal.ZERO;
+                for (WorkOrder wo : reportedOrders) {
+                    BigDecimal qty = wo.getReqQty() == null ? BigDecimal.ZERO : wo.getReqQty();
+                    LocalDate od = wo.getOrderDate();
+                    String mmdd = od == null ? "" : od.format(DateTimeFormatter.ofPattern("MM/dd"));
+                    String woNo = safe(wo.getOrderNo());
+                    String pgNo = safe(wo.getHubPgNo());
+                    ObjectNode o = objectMapper.createObjectNode();
+                    o.put("key", (od == null ? "" : od.toString()) + "|" + woNo + "|" + product + "|" + material + "|" + pgNo);
+                    o.put("date", mmdd);
+                    o.put("sortDate", od == null ? "9999-12-31" : od.toString());
+                    o.put("qty", qty.doubleValue());
+                    o.put("remain", qty.doubleValue());
+                    o.put("woNo", woNo);
+                    o.put("hubPgNo", pgNo);
+                    o.put("name", product);
+                    o.put("material", material);
+                    list.add(o);
+                    if (!mmdd.isEmpty()) dates.add(mmdd);
+                    total = total.add(qty);
+                }
+                row.set("orders", list);
+                row.put("orderQty", total.doubleValue());
+                row.put("planQty", total.doubleValue());
+                row.put("orderDate", String.join("、", dates));
+                continue;
+            }
             JsonNode existing = row.get("orders");
             if (existing != null && existing.isArray()) {
                 for (JsonNode o : existing) {
@@ -300,6 +344,54 @@ public class ReportController {
                 row.put("orderDate", String.join("、", dates));
             }
         }
+    }
+
+    /** 从报工记录（work_log）里找出该机台、该产品最新一条记录所用的派工单/工单 */
+    private List<WorkOrder> findReportedOrders(List<WorkLog> logs, Map<String, WorkOrder> byPg,
+                                               Map<String, WorkOrder> byWoNo, String machine, String product) {
+        if (logs == null || logs.isEmpty()) return List.of();
+        for (WorkLog log : logs) {
+            if (!sameMachine(log.getMachine(), machine)) continue;
+            List<String[]> refs = new ArrayList<>();
+            String json = log.getExtraOrders();
+            if (json != null && !json.isBlank()) {
+                try {
+                    JsonNode arr = objectMapper.readTree(json);
+                    if (arr != null && arr.isArray()) {
+                        for (JsonNode n : arr) refs.add(new String[]{safe(n.path("woNo").asText("")), safe(n.path("hubPgNo").asText(""))});
+                    }
+                } catch (Exception ignored) { }
+            }
+            if (refs.isEmpty() && log.getWoNo() != null && !log.getWoNo().isBlank()) {
+                refs.add(new String[]{safe(log.getWoNo()), ""});
+            }
+            List<WorkOrder> matched = new ArrayList<>();
+            Set<String> seen = new LinkedHashSet<>();
+            for (String[] ref : refs) {
+                WorkOrder wo = !ref[1].isEmpty() ? byPg.get(ref[1]) : null;
+                if (wo == null && !ref[0].isEmpty()) wo = byWoNo.get(ref[0]);
+                if (wo == null || !productMatches(wo, product)) continue;
+                String key = safe(wo.getHubPgNo()).isEmpty() ? safe(wo.getOrderNo()) : safe(wo.getHubPgNo());
+                if (seen.add(key)) matched.add(wo);
+            }
+            if (!matched.isEmpty()) return matched;
+        }
+        return List.of();
+    }
+
+    private boolean sameMachine(String a, String b) {
+        String ma = safe(a), mb = safe(b);
+        if (ma.isEmpty() || mb.isEmpty()) return false;
+        String da = ma.replaceAll("\\D+", ""), db = mb.replaceAll("\\D+", "");
+        if (!da.isEmpty() && !db.isEmpty()) return da.equals(db) || Integer.parseInt(da) == Integer.parseInt(db);
+        return ma.replace("流水线", "生产线").equals(mb.replace("流水线", "生产线"));
+    }
+
+    private boolean productMatches(WorkOrder wo, String product) {
+        String name = safe(wo.getName());
+        String p = safe(product);
+        if (name.isEmpty() || p.isEmpty()) return false;
+        return p.equals(name) || p.startsWith(name + "-");
     }
 
     /**

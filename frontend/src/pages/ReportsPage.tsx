@@ -8,6 +8,7 @@ import { useAuth } from '../auth';
 import type { CurrentReport, ProductionPlan, QtyChange, ReportRow } from '../types';
 import { exportExcel, fmtDateTime, num } from '../utils/format';
 import { useAutoRefresh } from '../utils/useAutoRefresh';
+import { machineDisplayName } from '../utils/machines';
 
 interface GroupCalc {
   planQty: number;
@@ -26,11 +27,9 @@ interface MergedRow extends ReportRow {
   productCumQty: number;
 }
 
-/** 机台号只展示数字部分：Z-01-R(注塑机) -> 1 */
+/** 机台号统一展示为「数字+号机」：Z-01-R(注塑机) -> 1号机 */
 function shortMachine(v: any) {
-  const s = String(v ?? '').trim();
-  const m = s.match(/\d+/);
-  return m ? String(Number(m[0])) : (s || '—');
+  return machineDisplayName(v);
 }
 
 export default function ReportsPage() {

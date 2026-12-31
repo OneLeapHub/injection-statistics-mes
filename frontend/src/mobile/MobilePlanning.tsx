@@ -147,15 +147,20 @@ export default function MobilePlanning() {
   };
   const filteredWos = useMemo(() => {
     const kw = woKeyword.trim().toLowerCase();
-    return planWos.filter((wo) => {
+    const base = planWos.filter((wo) => {
       const okStatus = woStatusFilter === 'all'
         || (woStatusFilter === '待生产' ? ['待开工', '待生产'].includes(wo.finished || '') : wo.finished === woStatusFilter);
       if (!okStatus) return false;
       if (woReleaseDates.length && !(wo.releaseDate && woReleaseDates.includes(wo.releaseDate))) return false;
-      if (!kw) return true;
-      return [wo.planWoNo, wo.hubPgNo, wo.mold, wo.name, wo.customer, wo.spec, wo.material]
-        .some((v) => String(v || '').toLowerCase().includes(kw));
+      return true;
     });
+    if (!kw) return base;
+    if (/^\d+$/.test(kw)) {
+      const pgMatched = base.filter((wo) => String(wo.hubPgNo || '').toLowerCase().includes(kw));
+      if (pgMatched.length) return pgMatched;
+    }
+    return base.filter((wo) => [wo.planWoNo, wo.hubPgNo, wo.mold, wo.name, wo.customer, wo.spec, wo.material]
+      .some((v) => String(v || '').toLowerCase().includes(kw)));
   }, [planWos, woKeyword, woStatusFilter, woReleaseDates]);
   const visibleWos = useMemo(() => filteredWos.slice(0, woVisibleCount), [filteredWos, woVisibleCount]);
   useEffect(() => { setWoVisibleCount(50); }, [woKeyword, woStatusFilter, date, woReleaseDates.join(',')]);

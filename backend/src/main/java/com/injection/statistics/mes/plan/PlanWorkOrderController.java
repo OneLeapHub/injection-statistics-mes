@@ -22,13 +22,23 @@ public class PlanWorkOrderController {
 
     @GetMapping
     public ApiResponse<List<PlanWorkOrder>> list(@RequestParam(required = false) String keyword) {
+        String kw = keyword == null ? "" : keyword.trim();
+        if (!kw.isEmpty() && kw.matches("\\d+")) {
+            // 纯数字优先按派工单号搜索，有结果直接返回；没有匹配再回退全字段模糊搜索
+            List<PlanWorkOrder> pgRows = mapper.selectList(Wrappers.<PlanWorkOrder>lambdaQuery()
+                    .and(w -> w.isNull(PlanWorkOrder::getFinished).or().ne(PlanWorkOrder::getFinished, "已完工"))
+                    .like(PlanWorkOrder::getHubPgNo, kw)
+                    .orderByDesc(PlanWorkOrder::getReleaseDate).orderByDesc(PlanWorkOrder::getStartDate).orderByDesc(PlanWorkOrder::getId));
+            if (pgRows != null && !pgRows.isEmpty()) return ApiResponse.ok(pgRows);
+        }
         var query = Wrappers.<PlanWorkOrder>lambdaQuery()
                 .and(w -> w.isNull(PlanWorkOrder::getFinished).or().ne(PlanWorkOrder::getFinished, "已完工"))
                 .orderByDesc(PlanWorkOrder::getReleaseDate).orderByDesc(PlanWorkOrder::getStartDate).orderByDesc(PlanWorkOrder::getId);
-        if (keyword != null && !keyword.isBlank()) {
-            query.and(w -> w.like(PlanWorkOrder::getPlanWoNo, keyword).or().like(PlanWorkOrder::getName, keyword)
-                    .or().like(PlanWorkOrder::getCustomer, keyword).or().like(PlanWorkOrder::getMaterial, keyword)
-                    .or().like(PlanWorkOrder::getSpec, keyword).or().like(PlanWorkOrder::getMold, keyword));
+        if (!kw.isEmpty()) {
+            query.and(w -> w.like(PlanWorkOrder::getPlanWoNo, kw).or().like(PlanWorkOrder::getHubPgNo, kw)
+                    .or().like(PlanWorkOrder::getName, kw)
+                    .or().like(PlanWorkOrder::getCustomer, kw).or().like(PlanWorkOrder::getMaterial, kw)
+                    .or().like(PlanWorkOrder::getSpec, kw).or().like(PlanWorkOrder::getMold, kw));
         }
         return ApiResponse.ok(mapper.selectList(query));
     }

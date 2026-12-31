@@ -181,7 +181,7 @@ export default function PlanningPage() {
   );
   const filteredWos = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
-    return planWos.filter((w) => {
+    const base = planWos.filter((w) => {
       const okStatus = statusFilter === 'all'
         || (statusFilter === '待生产' ? ['待开工', '待生产'].includes(w.finished || '') : w.finished === statusFilter);
       if (!okStatus) return false;
@@ -190,9 +190,14 @@ export default function PlanningPage() {
         const isBucket = String(w.name || '').includes('桶');
         if (orderType === '桶单' ? !isBucket : isBucket) return false;
       }
-      if (!kw) return true;
-      return `${w.planWoNo} ${w.hubPgNo || ''} ${w.name} ${w.customer} ${w.material} ${w.spec} ${w.mold}`.toLowerCase().includes(kw);
+      return true;
     });
+    if (!kw) return base;
+    if (/^\d+$/.test(kw)) {
+      const pgMatched = base.filter((w) => String(w.hubPgNo || '').toLowerCase().includes(kw));
+      if (pgMatched.length) return pgMatched;
+    }
+    return base.filter((w) => `${w.planWoNo} ${w.hubPgNo || ''} ${w.name} ${w.customer} ${w.material} ${w.spec} ${w.mold}`.toLowerCase().includes(kw));
   }, [planWos, keyword, statusFilter, releaseDates, orderType]);
 
   const flyToDraft = (sourceEl: HTMLElement | null, label: string) => {

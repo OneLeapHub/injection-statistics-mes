@@ -47,14 +47,32 @@ public class WorkOrderController {
                                                    @RequestParam(defaultValue = "50") long size) {
         var query = Wrappers.<WorkOrder>lambdaQuery();
         if (status != null && !status.isBlank()) query.eq(WorkOrder::getStatus, status);
-        if (keyword != null && !keyword.isBlank()) {
-            query.and(w -> w.like(WorkOrder::getOrderNo, keyword).or().like(WorkOrder::getHubPgNo, keyword)
-                    .or().like(WorkOrder::getName, keyword)
-                    .or().like(WorkOrder::getCustomer, keyword).or().like(WorkOrder::getMold, keyword));
-        }
-        if (date != null && !date.isBlank()) query.le(WorkOrder::getOrderDate, LocalDate.parse(date));
+        LocalDate dateVal = (date != null && !date.isBlank()) ? LocalDate.parse(date) : null;
+        if (dateVal != null) query.le(WorkOrder::getOrderDate, dateVal);
         query.orderByDesc(WorkOrder::getOrderDate).orderByDesc(WorkOrder::getId);
-        Page<WorkOrder> p = mapper.selectPage(new Page<>(page, size), query);
+        String kw = keyword == null ? "" : keyword.trim();
+        Page<WorkOrder> p;
+        // 搜索纯数字时优先按派工单号（hub_pg_no）搜索；有派工单结果就直接返回，没有结果再回退全字段模糊搜索
+        if (!kw.isEmpty() && kw.matches("\\d+")) {
+            var pgQuery = Wrappers.<WorkOrder>lambdaQuery();
+            if (status != null && !status.isBlank()) pgQuery.eq(WorkOrder::getStatus, status);
+            if (dateVal != null) pgQuery.le(WorkOrder::getOrderDate, dateVal);
+            pgQuery.like(WorkOrder::getHubPgNo, kw).orderByDesc(WorkOrder::getOrderDate).orderByDesc(WorkOrder::getId);
+            p = mapper.selectPage(new Page<>(page, size), pgQuery);
+            if (p.getTotal() == 0) {
+                query.and(w -> w.like(WorkOrder::getOrderNo, kw).or().like(WorkOrder::getHubPgNo, kw)
+                        .or().like(WorkOrder::getName, kw)
+                        .or().like(WorkOrder::getCustomer, kw).or().like(WorkOrder::getMold, kw));
+                p = mapper.selectPage(new Page<>(page, size), query);
+            }
+        } else {
+            if (!kw.isEmpty()) {
+                query.and(w -> w.like(WorkOrder::getOrderNo, kw).or().like(WorkOrder::getHubPgNo, kw)
+                        .or().like(WorkOrder::getName, kw)
+                        .or().like(WorkOrder::getCustomer, kw).or().like(WorkOrder::getMold, kw));
+            }
+            p = mapper.selectPage(new Page<>(page, size), query);
+        }
         fillActualStartDates(p.getRecords());
         return ApiResponse.ok(new PageResult<>(p.getRecords(), p.getTotal(), page, size, null, false));
     }

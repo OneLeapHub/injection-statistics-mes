@@ -1,6 +1,6 @@
 import { beijingToday } from '../beijingDate';
 import React, { useEffect, useRef, useState } from 'react';
-import { DatePicker, Button, Table, Tag, Space, Input, InputNumber, Select, message, Empty, Spin, Modal, Form, Upload } from 'antd';
+import { DatePicker, Button, Table, Tag, Space, Input, InputNumber, Select, AutoComplete, message, Empty, Spin, Modal, Form, Upload } from 'antd';
 import { PlusOutlined, SaveOutlined, SyncOutlined, DeleteOutlined, ReloadOutlined, ImportOutlined, DownloadOutlined, WarningOutlined, EditOutlined, UploadOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -10,10 +10,10 @@ import type { ProductionPlan, WorkLogOrder, WorkLogRow, WorkOrderOption } from '
 import { exportExcel, num } from '../utils/format';
 import { fileToCompressedDataUrl } from '../utils/image';
 import { MACHINES } from '../utils/machines';
+import { machineStateOptions, rememberMachineState } from '../utils/machineStates';
 import { cleanOrders, displayOrders, primaryFromOrders, rowHubPgNos, rowOrderNos, rowOrders, rowProducts } from '../utils/worklogOrders';
 import { useAutoRefresh } from '../utils/useAutoRefresh';
 
-const STATES = ['生产', '流水线', '待调机', '待换模', '待换状态', '待计划', '待人', '修模', '修模堵孔飞边', '修模前膜热流道'];
 const REASONS = ['销售通知', '机台异常', '物料异常', '其他'];
 
 type DraftQtyChange = {
@@ -501,15 +501,19 @@ export default function WorkLogsPage() {
                 ),
               },
               {
-                title: '机台状态', width: 120,
+                title: '机台状态', width: 140,
                 render: (_: any, r: WorkLogRow, idx: number) => (
-                  <Select
+                  <AutoComplete
                     size="small"
-                    style={{ width: 106 }}
+                    style={{ width: 120 }}
                     disabled={!canEdit}
                     value={r.state}
-                    options={STATES.map((s) => ({ label: s, value: s }))}
-                    onChange={(v) => patch(idx, { state: v })}
+                    allowClear
+                    placeholder="选择或输入状态"
+                    options={machineStateOptions(r.state).map((s) => ({ label: s, value: s }))}
+                    filterOption={(input, option) => String(option?.value || '').toLowerCase().includes(input.trim().toLowerCase())}
+                    onChange={(v) => patch(idx, { state: (v || '').trim() })}
+                    onBlur={() => rememberMachineState(r.state)}
                   />
                 ),
               },

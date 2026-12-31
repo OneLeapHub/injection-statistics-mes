@@ -1,6 +1,6 @@
 import { beijingToday } from '../beijingDate';
 import React, { useEffect, useRef, useState } from 'react';
-import { DatePicker, Select, Input, InputNumber, Spin, message, Popconfirm, Modal, Form, Upload } from 'antd';
+import { DatePicker, Select, Input, InputNumber, Spin, message, Popconfirm, Modal, Form, Upload, AutoComplete } from 'antd';
 import {
   LeftOutlined, RightOutlined, PlusOutlined, SaveOutlined, SyncOutlined,
   ReloadOutlined, ImportOutlined, DeleteOutlined, CalendarOutlined, FormOutlined, CheckOutlined, WarningOutlined, EditOutlined, UploadOutlined,
@@ -10,12 +10,12 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import type { ProductionPlan, WorkLogOrder, WorkLogRow, WorkOrderOption } from '../types';
 import { MACHINES } from '../utils/machines';
+import { machineStateOptions, rememberMachineState } from '../utils/machineStates';
 import { num } from '../utils/format';
 import { fileToCompressedDataUrl } from '../utils/image';
 import { cleanOrders, displayOrders, primaryFromOrders, rowOrders } from '../utils/worklogOrders';
 import { useAutoRefresh } from '../utils/useAutoRefresh';
 
-const STATES = ['生产', '流水线', '待调机', '待换模', '待换状态', '待计划', '待人', '修模', '修模堵孔飞边', '修模前膜热流道'];
 const REASONS = ['销售通知', '机台异常', '物料异常', '其他'];
 
 type DraftQtyChange = {
@@ -498,12 +498,16 @@ export default function MobileWorkLogs() {
                   </label>
                   <label>
                     <span>机台状态</span>
-                    <Select
+                    <AutoComplete
                       size="large"
                       style={{ width: '100%' }}
                       value={r.state}
-                      options={STATES.map((s) => ({ label: s, value: s }))}
-                      onChange={(v) => patch(idx, { state: v })}
+                      allowClear
+                      placeholder="选择或输入状态"
+                      options={machineStateOptions(r.state).map((s) => ({ label: s, value: s }))}
+                      filterOption={(input, option) => String(option?.value || '').toLowerCase().includes(input.trim().toLowerCase())}
+                      onChange={(v) => patch(idx, { state: (v || '').trim() })}
+                      onBlur={() => rememberMachineState(r.state)}
                     />
                   </label>
                 </div>

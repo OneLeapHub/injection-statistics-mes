@@ -182,7 +182,7 @@ public class ReportBackfillService {
         return 3;
     }
 
-    private String machineNorm(String s) {
+    private static String machineNorm(String s) {
         if (s == null) return "";
         String t = s.replaceAll("\\s+", "").replace("#", "号机").toLowerCase(Locale.ROOT);
         t = t.replace("一号机", "1号机").replace("二号机", "2号机").replace("三号机", "3号机")
@@ -197,7 +197,7 @@ public class ReportBackfillService {
         return s == null ? "" : s.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
     }
 
-    private String materialNorm(String s) {
+    private static String materialNorm(String s) {
         return s == null ? "" : s.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
     }
 
@@ -217,9 +217,8 @@ public class ReportBackfillService {
             this.machine = machine;
             this.product = product;
             this.materialCode = materialCode == null ? "" : materialCode;
-            this.machineNorm = machine.replaceAll("\\s+", "").replace("#", "号机").toLowerCase(Locale.ROOT)
-                    .replaceAll("号机$", "").replaceAll("号$", "");
-            this.materialNorm = this.materialCode.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
+            this.machineNorm = ReportBackfillService.machineNorm(machine);
+            this.materialNorm = ReportBackfillService.materialNorm(this.materialCode);
             this.key = this.machineNorm + "|" + this.materialNorm;
         }
     }

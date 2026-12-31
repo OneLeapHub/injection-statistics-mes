@@ -5,6 +5,7 @@ import com.injection.statistics.mes.archive.ArchiveRecord;
 import com.injection.statistics.mes.archive.ArchiveRecordMapper;
 import com.injection.statistics.mes.attendance.AttendanceCell;
 import com.injection.statistics.mes.attendance.AttendanceCellMapper;
+import com.injection.statistics.mes.employee.EmployeeReportSyncService;
 import com.injection.statistics.mes.kingdee.KingdeeIntegrationService;
 import com.injection.statistics.mes.plan.PlanWorkOrderSyncService;
 import com.injection.statistics.mes.report.ReportBuilderService;
@@ -32,6 +33,7 @@ public class SyncService {
     private final KingdeeIntegrationService kingdeeIntegrationService;
     private final PlanWorkOrderSyncService planWorkOrderSyncService;
     private final ReportBuilderService reportBuilderService;
+    private final EmployeeReportSyncService employeeReportSyncService;
     private final SettingService settingService;
 
     @Value("${app.attendance-month:2026-12}")
@@ -80,6 +82,17 @@ public class SyncService {
             }
         } catch (Exception e) {
             log.warn("定时自动生成生产报表失败：{}", e.getMessage());
+        }
+        try {
+            Map<String, Object> backfilled = employeeReportSyncService.backfillRecentDraftReports(7);
+            Object dates = backfilled.get("dates");
+            if (dates instanceof java.util.Collection<?> c && !c.isEmpty()) {
+                settingService.put("reportAutoBackfillAt", now(), "生产报表最近自动回填时间");
+                log.info("定时按注塑工作报工自动回填草稿报表：{} 天，更新 {} 行，新增 {} 行，未匹配 {} 条",
+                        c.size(), backfilled.get("rows"), backfilled.get("createdRows"), backfilled.get("unmatched"));
+            }
+        } catch (Exception e) {
+            log.warn("定时按注塑工作报工自动回填失败：{}", e.getMessage());
         }
     }
 

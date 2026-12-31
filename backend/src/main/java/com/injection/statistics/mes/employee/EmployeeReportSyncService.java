@@ -11,6 +11,7 @@ import com.injection.statistics.mes.attendance.AttendanceCell;
 import com.injection.statistics.mes.attendance.AttendanceCellMapper;
 import com.injection.statistics.mes.attendance.AttendanceSetting;
 import com.injection.statistics.mes.attendance.AttendanceSettingMapper;
+import com.injection.statistics.mes.common.BusinessDate;
 import com.injection.statistics.mes.order.WorkOrder;
 import com.injection.statistics.mes.order.WorkOrderMapper;
 import com.injection.statistics.mes.report.ProductionReport;
@@ -21,6 +22,7 @@ import com.injection.statistics.mes.sync.SyncLogMapper;
 import com.injection.statistics.mes.system.SettingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -114,6 +116,48 @@ public class EmployeeReportSyncService {
         }
         result.put("attendance", attendance);
         result.put("report", report);
+        return result;
+    }
+
+    /**
+     * 定时兜底：对最近若干天内仍为草稿且已有已提交注塑工作报工的生产报表，
+     * 按 机台号 + 物料编码 自动回填（不重算考勤，避免覆盖人工考勤）。
+     */
+    @Transactional
+    public Map<String, Object> backfillRecentDraftReports(int days) {
+        LocalDate today = BusinessDate.todayDate();
+        LocalDate from = today.minusDays(Math.max(1, days));
+        List<ProductionReport> drafts = productionReportMapper.selectList(Wrappers.<ProductionReport>lambdaQuery()
+                .eq(ProductionReport::getStatus, "草稿")
+                .ge(ProductionReport::getReportDate, from)
+                .le(ProductionReport::getReportDate, today)
+                .orderByAsc(ProductionReport::getReportDate));
+        Set<LocalDate> draftDates = new LinkedHashSet<>();
+        if (drafts != null) {
+            for (ProductionReport r : drafts) {
+                if (r.getReportDate() != null) draftDates.add(r.getReportDate());
+            }
+        }
+        Map<String, Object> empty = new LinkedHashMap<>();
+        empty.put("days", 0);
+        empty.put("rows", 0);
+        empty.put("createdRows", 0);
+        empty.put("unmatched", 0);
+        empty.put("createdReports", 0);
+        empty.put("dates", List.of());
+        if (draftDates.isEmpty()) return empty;
+        List<EmployeeInjectionReport> submitted = reportMapper.selectList(Wrappers.<EmployeeInjectionReport>lambdaQuery()
+                .in(EmployeeInjectionReport::getWorkDate, draftDates)
+                .eq(EmployeeInjectionReport::getStatus, "已提交")
+                .orderByAsc(EmployeeInjectionReport::getId));
+        if (submitted == null || submitted.isEmpty()) return empty;
+        Set<LocalDate> datesWithRows = new LinkedHashSet<>();
+        for (EmployeeInjectionReport r : submitted) {
+            if (r.getWorkDate() != null) datesWithRows.add(r.getWorkDate());
+        }
+        if (datesWithRows.isEmpty()) return empty;
+        Map<String, Object> result = syncProductionReports(new ArrayList<>(datesWithRows), submitted, LocalDateTime.now());
+        result.put("dates", datesWithRows.stream().map(LocalDate::toString).toList());
         return result;
     }
 
@@ -455,10 +499,12 @@ public class EmployeeReportSyncService {
         double orderTotal = 0;
         List<String> orderDates = new ArrayList<>();
         String spec = "";
+        WorkOrder matchedWo = null;
         for (String woNo : g.woNos) {
             if (woNo.isBlank() || !seen.add(woNo)) continue;
             WorkOrder wo = firstWorkOrder(woNo, g.product, g.material);
             if (wo == null) continue;
+            if (matchedWo == null) matchedWo = wo;
             if (spec.isEmpty()) spec = safe(wo.getModel()).trim();
             double q = wo.getReqQty() == null ? 0 : wo.getReqQty().doubleValue();
             if (q <= 0) continue;
@@ -478,6 +524,19 @@ public class EmployeeReportSyncService {
             orderTotal += q;
             String ds = od.format(DateTimeFormatter.ofPattern("MM/dd"));
             if (!orderDates.contains(ds)) orderDates.add(ds);
+        }
+        if (matchedWo == null && !g.material.isBlank()) {
+            List<WorkOrder> candidates = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
+                    .eq(WorkOrder::getMaterial, g.material));
+            if (candidates != null) {
+                for (WorkOrder w : candidates) if (eq(w.getName(), g.product)) { matchedWo = w; break; }
+                if (matchedWo == null && !candidates.isEmpty()) matchedWo = candidates.get(0);
+            }
+        }
+        if (matchedWo != null) {
+            if (spec.isEmpty()) spec = safe(matchedWo.getModel()).trim();
+            String feed = safe(matchedWo.getFeedMaterial()).trim();
+            if (!feed.isEmpty()) row.put("material", feed);
         }
         row.put("spec", spec);
         row.set("orders", orders);

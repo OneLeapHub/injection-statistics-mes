@@ -577,8 +577,11 @@ public class ReportBuilderService {
                     matched = findOrderByProduct(allOrders, product, material);
                 }
             }
-            if (matched != null) row.put("materialCode", safe(matched.getMaterial()).trim());
-            else if (!row.has("materialCode")) row.put("materialCode", "");
+            if (matched != null) {
+                row.put("materialCode", safe(matched.getMaterial()).trim());
+                String matchedSpec = safe(matched.getModel()).trim();
+                if (!matchedSpec.isEmpty()) row.put("spec", matchedSpec);
+            } else if (!row.has("materialCode")) row.put("materialCode", "");
         }
     }
 

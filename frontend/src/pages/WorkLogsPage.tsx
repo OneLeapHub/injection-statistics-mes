@@ -1,8 +1,9 @@
 import { beijingToday } from '../beijingDate';
 import React, { useEffect, useRef, useState } from 'react';
-import { DatePicker, Button, Table, Tag, Space, Input, InputNumber, Select, Popover, message, Empty, Spin, Modal, Form, Upload } from 'antd';
+import { DatePicker, Button, Table, Tag, Space, Input, InputNumber, Select, message, Empty, Spin, Modal, Form, Upload } from 'antd';
 import { PlusOutlined, SaveOutlined, SyncOutlined, DeleteOutlined, ReloadOutlined, ImportOutlined, DownloadOutlined, WarningOutlined, EditOutlined, UploadOutlined, CloseOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth';
@@ -61,9 +62,24 @@ export default function WorkLogsPage() {
   const [basisBusy, setBasisBusy] = useState(false);
   const [customStates, setCustomStates] = useState<string[]>(() => loadCustomMachineStates());
   const [statePopOpen, setStatePopOpen] = useState(false);
+  const [stateAnchor, setStateAnchor] = useState<{ left: number; top: number } | null>(null);
   const [newStateText, setNewStateText] = useState('');
   const loadSeqRef = useRef(0);
   const stateOptions = [...STATES, ...customStates];
+
+  const toggleStatePopover = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    if (statePopOpen) {
+      setStatePopOpen(false);
+      return;
+    }
+    const r = e.currentTarget.getBoundingClientRect();
+    setStateAnchor({
+      left: Math.max(8, Math.min(r.left, window.innerWidth - 304)),
+      top: Math.min(r.bottom + 6, window.innerHeight - 260),
+    });
+    setStatePopOpen(true);
+  };
 
   const addStateOption = () => {
     const v = newStateText.trim();
@@ -558,23 +574,15 @@ export default function WorkLogsPage() {
                 title: (
                   <span className="wl-state-title">
                     机台状态
-                    <Popover
-                      content={stateManager}
-                      trigger="click"
-                      placement="bottomLeft"
-                      open={statePopOpen}
-                      onOpenChange={setStatePopOpen}
+                    <button
+                      type="button"
+                      className="wl-state-add-btn"
+                      title="添加机台状态选项"
+                      aria-label="添加机台状态选项"
+                      onClick={toggleStatePopover}
                     >
-                      <button
-                        type="button"
-                        className="wl-state-add-btn"
-                        title="添加机台状态选项"
-                        aria-label="添加机台状态选项"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <PlusOutlined />
-                      </button>
-                    </Popover>
+                      <PlusOutlined />
+                    </button>
                   </span>
                 ),
                 width: 130,
@@ -822,6 +830,20 @@ export default function WorkLogsPage() {
           </div>
         </div>
       </Modal>
+
+      {statePopOpen && stateAnchor && createPortal(
+        <>
+          <div className="wl-state-popover-mask" onMouseDown={() => setStatePopOpen(false)} />
+          <div
+            className="wl-state-popover"
+            style={{ left: stateAnchor.left, top: stateAnchor.top }}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            {stateManager}
+          </div>
+        </>,
+        document.body,
+      )}
     </div>
   );
 }

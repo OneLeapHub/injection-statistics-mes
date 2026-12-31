@@ -1,7 +1,7 @@
 import { beijingToday } from '../beijingDate';
 import React, { useEffect, useRef, useState } from 'react';
-import { DatePicker, Button, Table, Tag, Space, Input, InputNumber, Select, message, Empty, Spin, Modal, Form, Upload } from 'antd';
-import { PlusOutlined, SaveOutlined, SyncOutlined, DeleteOutlined, ReloadOutlined, ImportOutlined, DownloadOutlined, WarningOutlined, EditOutlined, UploadOutlined } from '@ant-design/icons';
+import { DatePicker, Button, Table, Tag, Space, Input, InputNumber, Select, Popover, message, Empty, Spin, Modal, Form, Upload } from 'antd';
+import { PlusOutlined, SaveOutlined, SyncOutlined, DeleteOutlined, ReloadOutlined, ImportOutlined, DownloadOutlined, WarningOutlined, EditOutlined, UploadOutlined, CloseOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
@@ -10,6 +10,7 @@ import type { ProductionPlan, WorkLogOrder, WorkLogRow, WorkOrderOption } from '
 import { exportExcel, num } from '../utils/format';
 import { fileToCompressedDataUrl } from '../utils/image';
 import { MACHINES } from '../utils/machines';
+import { loadCustomMachineStates, saveCustomMachineStates } from '../utils/machineStates';
 import { cleanOrders, displayOrders, primaryFromOrders, rowHubPgNos, rowOrderNos, rowOrders, rowProducts } from '../utils/worklogOrders';
 import { useAutoRefresh } from '../utils/useAutoRefresh';
 
@@ -58,7 +59,60 @@ export default function WorkLogsPage() {
   const [basisText, setBasisText] = useState('');
   const [basisImg, setBasisImg] = useState('');
   const [basisBusy, setBasisBusy] = useState(false);
+  const [customStates, setCustomStates] = useState<string[]>(() => loadCustomMachineStates());
+  const [statePopOpen, setStatePopOpen] = useState(false);
+  const [newStateText, setNewStateText] = useState('');
   const loadSeqRef = useRef(0);
+  const stateOptions = [...STATES, ...customStates];
+
+  const addStateOption = () => {
+    const v = newStateText.trim();
+    if (!v) return;
+    if (stateOptions.includes(v)) {
+      message.info('该机台状态已存在');
+      return;
+    }
+    const next = [...customStates, v];
+    saveCustomMachineStates(next);
+    setCustomStates(next);
+    setNewStateText('');
+    message.success(`已添加机台状态「${v}」`);
+  };
+
+  const removeStateOption = (s: string) => {
+    const next = customStates.filter((x) => x !== s);
+    saveCustomMachineStates(next);
+    setCustomStates(next);
+  };
+
+  const stateManager = (
+    <div className="wl-state-manager">
+      <div className="wl-state-manager-title">机台状态选项</div>
+      <div className="wl-state-manager-list">
+        {STATES.map((s) => (
+          <span className="wl-state-chip base" key={s}>{s}</span>
+        ))}
+        {customStates.map((s) => (
+          <span className="wl-state-chip custom" key={s}>
+            {s}
+            <button type="button" title="删除该自定义状态" onClick={() => removeStateOption(s)}>
+              <CloseOutlined />
+            </button>
+          </span>
+        ))}
+      </div>
+      <div className="wl-state-manager-add">
+        <Input
+          size="small"
+          value={newStateText}
+          placeholder="输入新的机台状态"
+          onChange={(e) => setNewStateText(e.target.value)}
+          onPressEnter={addStateOption}
+        />
+        <Button size="small" type="primary" onClick={addStateOption}>添加</Button>
+      </div>
+    </div>
+  );
 
   const pendingStartRows = rows
     .map((r, idx) => ({ r, idx }))
@@ -501,14 +555,36 @@ export default function WorkLogsPage() {
                 ),
               },
               {
-                title: '机台状态', width: 120,
+                title: (
+                  <span className="wl-state-title">
+                    机台状态
+                    <Popover
+                      content={stateManager}
+                      trigger="click"
+                      placement="bottomLeft"
+                      open={statePopOpen}
+                      onOpenChange={setStatePopOpen}
+                    >
+                      <button
+                        type="button"
+                        className="wl-state-add-btn"
+                        title="添加机台状态选项"
+                        aria-label="添加机台状态选项"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <PlusOutlined />
+                      </button>
+                    </Popover>
+                  </span>
+                ),
+                width: 130,
                 render: (_: any, r: WorkLogRow, idx: number) => (
                   <Select
                     size="small"
                     style={{ width: 106 }}
                     disabled={!canEdit}
                     value={r.state}
-                    options={STATES.map((s) => ({ label: s, value: s }))}
+                    options={stateOptions.map((s) => ({ label: s, value: s }))}
                     onChange={(v) => patch(idx, { state: v })}
                   />
                 ),

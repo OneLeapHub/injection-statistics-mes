@@ -995,6 +995,29 @@ body:has(.m-app), body:has(.m-boot) { background: #eef1f8; }
 .wl-panel .ant-table-tbody > tr > td.wl-product-cell { white-space: normal !important; word-break: break-word; overflow-wrap: anywhere; }
 .wl-panel .wl-product-text { font-size: 13px; font-weight: 600; line-height: 1.55; color: #1f2b46; }
 .wl-panel .wl-plan-qty { white-space: nowrap; }
+/* 机台状态表头 + 自定义选项弹窗 */
+.wl-state-title { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.wl-state-add-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; padding: 0;
+  border: 1px solid #c7cbfa; border-radius: 50%;
+  background: #fff; color: #4f46e5; font-size: 10px; line-height: 1;
+  cursor: pointer;
+}
+.wl-state-add-btn:hover { background: #eef0ff; border-color: #8b93ff; }
+.wl-state-manager { width: 260px; }
+.wl-state-manager-title { font-size: 12.5px; font-weight: 700; color: #27364f; margin-bottom: 8px; }
+.wl-state-manager-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 160px; overflow: auto; margin-bottom: 10px; }
+.wl-state-chip { display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.wl-state-chip.base { background: #f4f6fc; color: #5e6a85; }
+.wl-state-chip.custom { background: #eef0ff; color: #4f46e5; border: 1px solid #d9dcff; padding-right: 3px; }
+.wl-state-chip.custom button {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: #7c86b8; font-size: 9px; cursor: pointer;
+}
+.wl-state-chip.custom button:hover { background: #dfe3ff; color: #3a44b8; }
+.wl-state-manager-add { display: flex; gap: 6px; }
 
 /* ---------- 报工记录：移动端紧凑排版 + 计划数量/改量 ---------- */
 .m-worklog-card { padding: 11px 12px !important; border-radius: 16px !important; }

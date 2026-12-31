@@ -312,8 +312,10 @@ public class KingdeeIntegrationService {
         if (wo.getFinishDate() == null) {
             wo.setFinishDate(parseDate(text(head, "kd_finish_date", "kd_plan_finish_date", "kd_plan_finish")));
         }
-        if (wo.getSales() == null) wo.setSales(clean(text(head, "sales_name", "sales")));
-        if (wo.getCustomer() == null) wo.setCustomer(clean(text(head, "customer_name", "customer")));
+        String sales = clean(text(head, "kd_saler_name", "sales_name", "saler_name", "sale_name", "sales"));
+        if (sales != null && (wo.getSales() == null || wo.getSales().isBlank())) wo.setSales(sales);
+        String customer = clean(text(head, "kd_customer_name", "customer_name", "customer"));
+        if (customer != null && (wo.getCustomer() == null || wo.getCustomer().isBlank())) wo.setCustomer(customer);
         // 派工单用料明细按 pg_no 聚合主料（kd_material_type=1；没有主料标记时取全部明细）
         List<JsonNode> matRows = pgNo == null ? null : matsByPg.get(pgNo);
         Set<String> feedParts = new LinkedHashSet<>();
@@ -671,11 +673,28 @@ public class KingdeeIntegrationService {
      * 没有该字段时尝试从产品名称/规格中的“N穴 / 1出N”解析；仍取不到返回 null（不写死 1）。
      */
     private Integer extractCavities(JsonNode item, String name, String spec) {
-        String raw = text(item, "FCavity", "FCavities", "F_Cavity", "F_CavityCount", "FCavityCount",
+        String raw = text(item, "cavity_num", "cavityNum", "cavities", "FCavity", "FCavities", "F_Cavity", "F_CavityCount", "FCavityCount",
                 "FMoldCavities", "FMouldCavities", "F_MouldCavity", "FMoldCavityQty", "F_MJXS", "FMJXS",
                 "F模穴数", "F穴数", "F_CavityNum", "F_CavityQty");
         Integer fromField = parseCavity(raw);
         if (fromField != null) return fromField;
+        for (String key : new String[]{"mold_list", "molds"}) {
+            JsonNode arr = item.get(key);
+            if (arr == null || !arr.isArray()) continue;
+            for (JsonNode m : arr) {
+                if (m == null) continue;
+                if (m.isObject()) {
+                    Integer v = parseCavity(text(m, "cavity_num", "cavityNum", "cavities", "kd_cavity_num"));
+                    if (v != null) return v;
+                } else if (m.isTextual()) {
+                    java.util.regex.Matcher cm = java.util.regex.Pattern.compile("(\\d+)\\s*穴").matcher(m.asText());
+                    if (cm.find()) {
+                        Integer v = parseCavity(cm.group(1));
+                        if (v != null) return v;
+                    }
+                }
+            }
+        }
         for (String txt : new String[]{name, spec}) {
             if (txt == null || txt.isBlank()) continue;
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)\\s*穴").matcher(txt);

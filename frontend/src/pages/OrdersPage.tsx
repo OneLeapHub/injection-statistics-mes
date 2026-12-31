@@ -585,11 +585,17 @@ export default function OrdersPage() {
       >
         <Form form={form} layout="vertical" disabled={readonly}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 14px' }}>
+            <Form.Item name="hubPgNo" label="派工单号">
+              <Input placeholder="派工单号" disabled />
+            </Form.Item>
             <Form.Item name="orderNo" label="工单号" rules={editing ? undefined : []}>
               <Input placeholder={editing ? '' : '留空则自动生成'} disabled={!!editing} />
             </Form.Item>
             <Form.Item name="customer" label="客户">
               <Input placeholder="客户名称" />
+            </Form.Item>
+            <Form.Item name="sales" label="销售">
+              <Input placeholder="销售姓名" />
             </Form.Item>
             <Form.Item name="name" label="产品名称" rules={[{ required: true, message: '请输入产品名称' }]}>
               <Input placeholder="产品名称" />
@@ -601,7 +607,7 @@ export default function OrdersPage() {
               <Input placeholder="物料编码" />
             </Form.Item>
             <Form.Item name="feedMaterial" label="用料">
-              <Input placeholder="从金蝶派工单自动带出，可手工调整" />
+              <Input placeholder="从派工单用料明细自动带出，可手工调整" />
             </Form.Item>
             <Form.Item name="mold" label="模具号">
               <Input placeholder="如 M-OA30-05" />
@@ -614,9 +620,6 @@ export default function OrdersPage() {
             </Form.Item>
             <Form.Item name="cavities" label="模穴数">
               <InputNumber style={{ width: '100%' }} min={1} max={128} placeholder="如 1 / 2 / 4" />
-            </Form.Item>
-            <Form.Item name="sales" label="销售">
-              <Input placeholder="销售姓名" />
             </Form.Item>
           </div>
           <Form.Item name="remark" label="金蝶备注">

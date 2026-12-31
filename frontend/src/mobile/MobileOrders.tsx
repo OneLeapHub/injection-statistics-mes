@@ -236,7 +236,7 @@ export default function MobileOrders() {
                     <div><span>工单号</span><b>{row.orderNo || '—'}</b></div>
                     <div><span>用料</span><b style={{ whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.45 }}>{row.feedMaterial || '—'}</b></div>
                     <div><span>模具编号</span><b style={{ whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip' }}>{renderMobileMold(row.mold)}</b></div>
-                    <div><span>物料规格</span><b>{row.model || '—'}</b></div>
+                    <div><span>产品规格</span><b>{row.model || '—'}</b></div>
                     <div><span>客户</span><b>{row.customer || '—'}</b></div>
                     <div><span>下达日期</span><b>{row.orderDate || '—'}</b></div>
                     <div><span>实际开工日期</span><b>{row.actualStartDate || '—'}</b></div>
@@ -288,7 +288,7 @@ export default function MobileOrders() {
             <div><span>计划数量</span><b>{detailRow.reqQty ?? '—'}</b></div>
             <div><span>产品名称</span><b style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{detailRow.name || '—'}</b></div>
             <div><span>用料</span><b style={{ whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.45 }}>{detailRow.feedMaterial || '—'}</b></div>
-            <div><span>物料规格</span><b>{detailRow.model || '—'}</b></div>
+            <div><span>产品规格</span><b>{detailRow.model || '—'}</b></div>
             <div><span>模具编号</span><b style={{ whiteSpace: 'normal' }}>{renderMobileMold(detailRow.mold)}</b></div>
             <div><span>客户</span><b>{detailRow.customer || '—'}</b></div>
             <div><span>下达日期</span><b>{detailRow.orderDate || '—'}</b></div>

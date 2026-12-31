@@ -345,7 +345,7 @@ export default function OrdersPage() {
   const doExport = () => {
     if (!filteredRows.length) return message.info('暂无工单可导出');
     exportExcel(filteredRows.map((r) => ({
-      工单号: r.orderNo, 派工单号: r.hubPgNo || '', 产品名称: r.name, 物料规格: r.model, 用料: r.feedMaterial || '', 计划数量: r.reqQty,
+      工单号: r.orderNo, 派工单号: r.hubPgNo || '', 产品名称: r.name, 产品规格: r.model, 用料: r.feedMaterial || '', 计划数量: r.reqQty,
       备注: r.systemRemark || '', 下达日期: r.orderDate, 实际开工日期: r.actualStartDate, 完工日期: r.finishDate, 状态: r.status,
     })), `工单列表-${dayjs().format('YYYYMMDD')}`, '工单');
   };
@@ -482,7 +482,7 @@ export default function OrdersPage() {
             },
             { title: '用料', dataIndex: 'feedMaterial', width: 320, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.4 }}>{v || '—'}</span> },
             { title: '产品名称', dataIndex: 'name', width: 220, render: (v) => <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.4 }}>{v}</span> },
-            { title: '物料规格', dataIndex: 'model', width: 110, ellipsis: true },
+            { title: '产品规格', dataIndex: 'model', width: 110, ellipsis: true },
             { title: '计划数量', dataIndex: 'reqQty', width: 84, align: 'right' },
             { title: '下达日期', dataIndex: 'orderDate', width: 112, sorter: (a, b) => compareDate(a.orderDate, b.orderDate), sortDirections: ['ascend', 'descend'], render: (v) => fmtDate(v) },
             { title: '实际开工日期', dataIndex: 'actualStartDate', width: 124, sorter: (a, b) => compareDate(a.actualStartDate, b.actualStartDate), sortDirections: ['ascend', 'descend'], render: (v) => fmtDate(v) },
@@ -594,8 +594,8 @@ export default function OrdersPage() {
             <Form.Item name="name" label="产品名称" rules={[{ required: true, message: '请输入产品名称' }]}>
               <Input placeholder="产品名称" />
             </Form.Item>
-            <Form.Item name="model" label="物料规格">
-              <Input placeholder="物料规格" />
+            <Form.Item name="model" label="产品规格">
+              <Input placeholder="产品规格" />
             </Form.Item>
             <Form.Item name="material" label="物料编码">
               <Input placeholder="物料编码" />

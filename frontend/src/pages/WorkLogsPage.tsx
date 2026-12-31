@@ -1,7 +1,7 @@
 import { beijingToday } from '../beijingDate';
 import React, { useEffect, useRef, useState } from 'react';
 import { DatePicker, Button, Table, Tag, Space, Input, InputNumber, Select, message, Empty, Spin, Modal, Form, Upload } from 'antd';
-import { PlusOutlined, SaveOutlined, SyncOutlined, DeleteOutlined, ReloadOutlined, ImportOutlined, DownloadOutlined, WarningOutlined, EditOutlined, UploadOutlined, CloseOutlined } from '@ant-design/icons';
+import { PlusOutlined, SaveOutlined, SyncOutlined, DeleteOutlined, ReloadOutlined, ImportOutlined, DownloadOutlined, WarningOutlined, EditOutlined, UploadOutlined, CloseOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -472,6 +472,22 @@ export default function WorkLogsPage() {
     }
   };
 
+  const confirmAllStart = () => {
+    if (!rows.length) {
+      message.info('暂无报工记录');
+      return;
+    }
+    const pendingCount = rows.filter((r) => !r.started).length;
+    if (!pendingCount) {
+      message.info('所有机台已确认开工');
+      return;
+    }
+    const now = dayjs().format('HH:mm');
+    setRows((prev) => prev.map((r) => (r.started ? r : { ...r, started: true, startTime: r.startTime || now })));
+    setDirty(true);
+    message.success(`已统一确认开工 ${pendingCount} 台机台，请点击“保存报工记录”提交`);
+  };
+
   const doExport = () => {
     if (!rows.length) return message.info('暂无报工记录可导出');
     exportExcel(rows.map((r) => ({
@@ -510,6 +526,7 @@ export default function WorkLogsPage() {
           {canEdit && <Button icon={<ImportOutlined />} onClick={importFromPlan}>从当日计划带入机台</Button>}
           {canEdit && <Button icon={<PlusOutlined />} onClick={addRow}>新增机台</Button>}
           <Button icon={<DownloadOutlined />} onClick={doExport}>导出 Excel</Button>
+          {canEdit && <Button icon={<CheckCircleOutlined />} onClick={confirmAllStart}>统一确认开工</Button>}
           {canEdit && <Button type="primary" icon={<SaveOutlined />} onClick={requestSave} loading={saving}>保存报工记录</Button>}
           {canSync && (
             <Button icon={<SyncOutlined />} onClick={syncToReport} loading={syncing}>

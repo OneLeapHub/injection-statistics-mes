@@ -32,7 +32,7 @@ import java.util.*;
 /**
  * 注塑报工数据派生同步：
  * 1）注塑报工（仅已提交）按 操作人 + 工作日期 + 班次 SUM(work_hours) 汇总写入考勤；
- * 2）按 机台号 + 产品名称 + 班次 回填当日生产报表的日期列、作业者、班次；
+ * 2）按 机台号 + 物料编码 校验匹配生产报表行，回填日期列、作业者、班次；
  * 3）报工修改/删除后，重新计算对应日期，自动清空失效的考勤与报表产量。
  */
 @Service
@@ -291,7 +291,7 @@ public class EmployeeReportSyncService {
             int dayNo = date.getDayOfMonth();
             String dayKey = String.valueOf(dayNo);
 
-            // 按 机台号 + 产品名称 + 用料 汇总合格数量（同一机台同产品同用料归一行，多条报工/多班次合并到日单元格）
+            // 按 机台号 + 产品名称 + 物料编码 汇总合格数量（同一机台同产品同物料编码归一行，多条报工/多班次合并到日单元格）
             Map<String, ReportGroup> groups = new LinkedHashMap<>();
             for (EmployeeInjectionReport r : dayRows) {
                 String machine = safe(r.getMachine()).trim();
@@ -340,6 +340,8 @@ public class EmployeeReportSyncService {
             } catch (Exception e) {
                 reportRows = objectMapper.createArrayNode();
             }
+            // 补齐生产报表隐藏的物料编码列，供 机台号 + 物料编码 校验使用
+            reportBuilderService.enrichMaterialCodes(reportRows);
 
             // 先清空该日期列，随后按当前已提交报工重新填入（同时清理已删除报工对应的旧数据）
             boolean resetChanged = false;
@@ -356,49 +358,35 @@ public class EmployeeReportSyncService {
                 row.put("today", 0);
             }
 
-            // 候选行：优先 机台号+产品名称+用料 精确匹配；旧数据缺少用料时回退 机台号+产品名称
-            Map<String, List<ObjectNode>> exactMap = new HashMap<>();
-            Map<String, List<ObjectNode>> baseMap = new HashMap<>();
+            // 候选行：按 机台号 + 物料编码 校验匹配生产报表行
+            Map<String, List<ObjectNode>> codeMap = new HashMap<>();
             for (JsonNode rn : reportRows) {
                 if (rn == null || !rn.isObject()) continue;
                 String rm = machineNorm(rn.path("machine").asText(""));
-                String rp = productNorm(rn.path("product").asText(""));
-                String rmat = materialNorm(rn.path("material").asText(""));
+                String rcode = materialNorm(rn.path("materialCode").asText(""));
+                if (rcode.isEmpty()) continue;
                 ObjectNode row = (ObjectNode) rn;
-                exactMap.computeIfAbsent(rm + "|" + rp + "|" + rmat, k -> new ArrayList<>()).add(row);
-                baseMap.computeIfAbsent(rm + "|" + rp, k -> new ArrayList<>()).add(row);
+                codeMap.computeIfAbsent(rm + "|" + rcode, k -> new ArrayList<>()).add(row);
             }
 
             Map<ObjectNode, RowFill> fills = new LinkedHashMap<>();
             int dayCreatedRows = 0;
             for (ReportGroup g : groups.values()) {
-                String baseKey = machineNorm(g.machine) + "|" + productNorm(g.product);
-                String exactKey = baseKey + "|" + materialNorm(g.material);
+                String codeKey = materialNorm(g.material);
                 ObjectNode target = null;
-                List<ObjectNode> exactCandidates = exactMap.getOrDefault(exactKey, List.of());
-                if (!exactCandidates.isEmpty()) {
-                    target = exactCandidates.get(0);
-                } else {
-                    List<ObjectNode> baseCandidates = baseMap.getOrDefault(baseKey, List.of());
-                    if (!baseCandidates.isEmpty()) {
-                        // 报表旧行没有用料时，若同机台同产品只有唯一候选行则沿用
-                        if (g.material.isBlank()) target = baseCandidates.get(0);
-                        else {
-                            for (ObjectNode c : baseCandidates) {
-                                if (safe(c.path("material").asText("")).isBlank()) { target = c; break; }
-                            }
-                            if (target == null && baseCandidates.size() == 1) target = baseCandidates.get(0);
-                        }
-                    }
+                if (!codeKey.isEmpty()) {
+                    List<ObjectNode> candidates = codeMap.getOrDefault(machineNorm(g.machine) + "|" + codeKey, List.of());
+                    if (!candidates.isEmpty()) target = candidates.get(0);
                 }
                 if (target == null) {
-                    // 报表中不存在同机台+同产品+同用料的独立行时，按报工数据自动补建一行
+                    // 报表中不存在同机台+同物料编码的独立行时，按报工数据自动补建一行
                     target = buildRowFromGroup(date, g, reportRows.size());
                     reportRows.add(target);
                     dayCreatedRows++;
                     createdRows++;
-                    exactMap.computeIfAbsent(exactKey, k -> new ArrayList<>()).add(target);
-                    baseMap.computeIfAbsent(baseKey, k -> new ArrayList<>()).add(target);
+                    if (!codeKey.isEmpty()) {
+                        codeMap.computeIfAbsent(machineNorm(g.machine) + "|" + codeKey, k -> new ArrayList<>()).add(target);
+                    }
                 }
                 fills.computeIfAbsent(target, k -> new RowFill()).add(g);
             }
@@ -421,6 +409,7 @@ public class EmployeeReportSyncService {
 
             if (changed || generatedNew || resetChanged || dayCreatedRows > 0) {
                 try {
+                    reportBuilderService.enrichMaterialCodes(reportRows);
                     reportBuilderService.normalizeGrouping(reportRows);
                     reportBuilderService.rebalanceRows(date, reportRows);
                     report.setReportRows(objectMapper.writeValueAsString(reportRows));
@@ -451,6 +440,7 @@ public class EmployeeReportSyncService {
         row.put("state", "生产");
         row.put("operator", String.join("、", g.operators));
         row.put("material", g.material);
+        row.put("materialCode", g.material);
         row.put("product", g.product);
         row.put("shift", String.join("/", g.shifts));
         ObjectNode daily = objectMapper.createObjectNode();

@@ -257,7 +257,7 @@ export default function ReportsPage() {
       const unmatched = res?.unmatched || [];
       message.success(`已按注塑工作报工回填 ${targetDate} 生产报表：更新 ${res?.updatedRows || 0} 行，回填合格数量 ${res?.totalQty || 0}`);
       if (unmatched.length) {
-        message.warning(`有 ${unmatched.length} 个报工未能按「机台号+产品名称」匹配到报表行：${unmatched.slice(0, 3).join('；')}`);
+        message.warning(`有 ${unmatched.length} 个报工未能按「机台号+物料编码」匹配到报表行：${unmatched.slice(0, 3).join('；')}`);
       }
       if (targetDate && targetDate !== date) {
         setDate(targetDate);
@@ -459,7 +459,7 @@ export default function ReportsPage() {
             </Button>
           )}
           {canEdit && (
-            <Tooltip title="按注塑工作报工管理中当天已提交的报工，以机台号+产品名称校验，回填作业者、班次和合格生产数量">
+            <Tooltip title="按注塑工作报工管理中当天已提交的报工，以机台号+物料编码校验，回填作业者、班次和合格生产数量">
               <Button icon={<RollbackOutlined />} onClick={backfillYesterday} loading={backfilling}>
                 回填当日报工
               </Button>

@@ -21,7 +21,7 @@ import java.util.*;
 
 /**
  * 生产报表回填：按目标日期（默认当天）已提交的注塑工作报工记录，
- * 以 机台号 + 产品名称 校验匹配生产报表行，回填作业者、班次和当天合格生产数量。
+ * 以 机台号 + 物料编码 校验匹配生产报表行，回填作业者、班次和当天合格生产数量。
  * 同一行包含多个班次时，按班次分别汇总数量与作业者，写入 shiftDetails 并合并展示。
  */
 @Service
@@ -48,14 +48,15 @@ public class ReportBackfillService {
                         .eq(EmployeeInjectionReport::getStatus, "已提交")
                         .orderByAsc(EmployeeInjectionReport::getId));
 
-        // 按 机台号 + 产品名称 归组，组内再按班次汇总
+        // 按 机台号 + 物料编码 归组，组内再按班次汇总
         Map<String, ProductGroup> groups = new LinkedHashMap<>();
         for (EmployeeInjectionReport er : reports) {
             String machine = safe(er.getMachine()).trim();
             String product = safe(er.getProductName()).trim();
-            if (machine.isEmpty() || product.isEmpty()) continue;
-            String key = machineNorm(machine) + "|" + productNorm(product);
-            ProductGroup g = groups.computeIfAbsent(key, k -> new ProductGroup(machine, product));
+            String materialCode = safe(er.getMaterialCode()).trim();
+            if (machine.isEmpty()) continue;
+            String key = machineNorm(machine) + "|" + materialNorm(materialCode);
+            ProductGroup g = groups.computeIfAbsent(key, k -> new ProductGroup(machine, product, materialCode));
             String shift = safe(er.getShift()).trim();
             if (shift.isEmpty()) shift = "未填班次";
             String shiftKey = shift;
@@ -64,8 +65,6 @@ public class ReportBackfillService {
             BigDecimal q = er.getQualifiedQty() != null ? er.getQualifiedQty()
                     : (er.getProductionQty() == null ? BigDecimal.ZERO : er.getProductionQty());
             if (q != null && q.signum() > 0) st.qty = st.qty.add(q);
-            String materialCode = safe(er.getMaterialCode()).trim();
-            if (!materialCode.isEmpty()) g.materialCodes.add(materialCode);
         }
 
         ArrayNode rows;
@@ -75,6 +74,8 @@ public class ReportBackfillService {
         } catch (Exception e) {
             rows = objectMapper.createArrayNode();
         }
+        // 补齐报表行隐藏的物料编码（来自派工单/工单），按 机台号 + 物料编码 校验
+        reportBuilderService.enrichMaterialCodes(rows);
 
         int updatedRows = 0;
         BigDecimal totalQty = BigDecimal.ZERO;
@@ -85,8 +86,8 @@ public class ReportBackfillService {
             if (node == null || !node.isObject()) continue;
             ObjectNode row = (ObjectNode) node;
             String machine = safe(row.path("machine").asText(""));
-            String product = safe(row.path("product").asText(""));
-            ProductGroup g = findGroup(groups, machine, product, safe(row.path("material").asText("")));
+            String materialCode = safe(row.path("materialCode").asText(""));
+            ProductGroup g = findGroup(groups, machine, materialCode);
             if (g == null) continue;
 
             List<ShiftStat> shifts = new ArrayList<>(g.byShift.values());
@@ -125,7 +126,7 @@ public class ReportBackfillService {
             if (!usedGroups.contains(g.key)) {
                 BigDecimal qty = BigDecimal.ZERO;
                 for (ShiftStat st : g.byShift.values()) qty = qty.add(st.qty);
-                unmatched.add(g.machine + " + " + g.product + "（" + qty.stripTrailingZeros().toPlainString() + "）");
+                unmatched.add(g.machine + " + " + g.product + "（物料编码：" + (g.materialCode.isEmpty() ? "无" : g.materialCode) + "，" + qty.stripTrailingZeros().toPlainString() + "）");
             }
         }
 
@@ -169,20 +170,9 @@ public class ReportBackfillService {
         return result;
     }
 
-    private ProductGroup findGroup(Map<String, ProductGroup> groups, String machine, String product, String material) {
-        if (machine.isBlank() || product.isBlank()) return null;
-        String exactKey = machineNorm(machine) + "|" + productNorm(product);
-        ProductGroup exact = groups.get(exactKey);
-        if (exact != null) return exact;
-        // 兼容产品名称带规格后缀的旧报表行：机台号一致且产品名前缀匹配
-        for (ProductGroup g : groups.values()) {
-            if (!g.machineNorm.equals(machineNorm(machine))) continue;
-            if (productNorm(product).startsWith(g.productNorm + "-")
-                    || g.productNorm.startsWith(productNorm(product) + "-")) {
-                return g;
-            }
-        }
-        return null;
+    private ProductGroup findGroup(Map<String, ProductGroup> groups, String machine, String materialCode) {
+        if (machine.isBlank() || materialCode.isBlank()) return null;
+        return groups.get(machineNorm(machine) + "|" + materialNorm(materialCode));
     }
 
     private int shiftOrder(String shift) {
@@ -207,6 +197,10 @@ public class ReportBackfillService {
         return s == null ? "" : s.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
     }
 
+    private String materialNorm(String s) {
+        return s == null ? "" : s.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
+    }
+
     private String safe(String s) {
         return s == null ? "" : s;
     }
@@ -214,18 +208,19 @@ public class ReportBackfillService {
     private static class ProductGroup {
         final String machine;
         final String product;
+        final String materialCode;
         final String machineNorm;
-        final String productNorm;
+        final String materialNorm;
         final String key;
         final Map<String, ShiftStat> byShift = new LinkedHashMap<>();
-        final Set<String> materialCodes = new LinkedHashSet<>();
-        ProductGroup(String machine, String product) {
+        ProductGroup(String machine, String product, String materialCode) {
             this.machine = machine;
             this.product = product;
+            this.materialCode = materialCode == null ? "" : materialCode;
             this.machineNorm = machine.replaceAll("\\s+", "").replace("#", "号机").toLowerCase(Locale.ROOT)
                     .replaceAll("号机$", "").replaceAll("号$", "");
-            this.productNorm = product.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
-            this.key = this.machineNorm + "|" + this.productNorm;
+            this.materialNorm = this.materialCode.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
+            this.key = this.machineNorm + "|" + this.materialNorm;
         }
     }
 

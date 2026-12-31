@@ -190,7 +190,7 @@ public class ReportController {
 
     /**
      * 生产报表回填：默认回填当天（或传入 date 指定日期）的生产报表，按注塑工作报工管理（已提交记录）的工作日期，
-     * 以 机台号 + 产品名称 校验，回填作业者、班次与合格生产数量（按不同班次汇总）。
+     * 以 机台号 + 物料编码 校验，回填作业者、班次与合格生产数量（按不同班次汇总）。
      */
     @PostMapping("/backfill")
     @PreAuthorize("hasAnyRole('STAT','ADMIN')")
@@ -247,6 +247,8 @@ public class ReportController {
             // 报表行没有下单/派工单时，默认带出同产品同用料的派工单计划数量
             if (rows != null && rows.isArray()) {
                 fillPlanOrdersFromWorkOrders((ArrayNode) rows, r.getReportDate());
+                // 隐藏的物料编码列：仅用于注塑车间工作明细回写生产报表时校验，不展示在前端
+                reportBuilderService.enrichMaterialCodes((ArrayNode) rows);
             }
             view.put("rows", rows);
         } catch (Exception e) {

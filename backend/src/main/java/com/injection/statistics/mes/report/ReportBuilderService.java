@@ -305,6 +305,7 @@ public class ReportBuilderService {
         }
 
         try {
+            enrichMaterialCodes(rows);
             normalizeGrouping(rows);
             rebalanceRows(date, rows);
             String json = objectMapper.writeValueAsString(rows);
@@ -509,6 +510,60 @@ public class ReportBuilderService {
     }
 
     /**
+     * 生产报表行的隐藏「物料编码」列：用于注塑车间工作明细回写生产报表时按 机台号 + 物料编码 校验。
+     * 取派工单对应工单的物料编码（kd_material_code），前端不展示。
+     */
+    public void enrichMaterialCodes(ArrayNode rows) {
+        if (rows == null || rows.isEmpty()) return;
+        List<WorkOrder> allOrders = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
+                .orderByAsc(WorkOrder::getOrderDate).orderByAsc(WorkOrder::getId));
+        if (allOrders == null || allOrders.isEmpty()) return;
+        Map<String, WorkOrder> byPg = new HashMap<>();
+        Map<String, WorkOrder> byNo = new HashMap<>();
+        for (WorkOrder wo : allOrders) {
+            if (safe(wo.getMaterial()).trim().isEmpty()) continue;
+            String pg = safe(wo.getHubPgNo()).trim();
+            if (!pg.isEmpty()) byPg.putIfAbsent(pg, wo);
+            String no = safe(wo.getOrderNo()).trim();
+            if (!no.isEmpty()) byNo.putIfAbsent(no, wo);
+        }
+        for (JsonNode node : rows) {
+            if (!(node instanceof ObjectNode)) continue;
+            ObjectNode row = (ObjectNode) node;
+            if (!text(row, "materialCode").trim().isEmpty()) continue;
+            WorkOrder matched = null;
+            JsonNode orderArr = row.get("orders");
+            if (orderArr != null && orderArr.isArray()) {
+                for (JsonNode o : orderArr) {
+                    String pg = safe(o.path("hubPgNo").asText("")).trim();
+                    String no = safe(o.path("woNo").asText("")).trim();
+                    WorkOrder wo = !pg.isEmpty() ? byPg.get(pg) : null;
+                    if (wo == null && !no.isEmpty()) wo = byNo.get(no);
+                    if (wo != null && !safe(wo.getMaterial()).trim().isEmpty()) {
+                        matched = wo;
+                        break;
+                    }
+                }
+            }
+            String product = text(row, "product").trim();
+            String material = text(row, "material").trim();
+            if (matched == null && !product.isEmpty()) {
+                for (WorkOrder wo : allOrders) {
+                    String code = safe(wo.getMaterial()).trim();
+                    if (code.isEmpty()) continue;
+                    String name = safe(wo.getName()).trim();
+                    if (!name.isEmpty() && !product.equals(name) && !product.startsWith(name + "-")) continue;
+                    String feed = safe(wo.getFeedMaterial()).trim();
+                    if (!material.isEmpty() && !material.equals(feed) && !material.equals(code)) continue;
+                    matched = wo;
+                    break;
+                }
+            }
+            if (matched != null) row.put("materialCode", safe(matched.getMaterial()).trim());
+        }
+    }
+
+    /**
      * 合并同一机台 + 产品 + 用料的历史重复行（兼容旧版本按机台+产品拆行留下的数据）。
      */
     public void normalizeGrouping(ArrayNode rows) {
@@ -557,6 +612,9 @@ public class ReportBuilderService {
                 }
             }
             exist.set("orders", ordersA);
+            if (text(exist, "materialCode").trim().isEmpty() && !text(row, "materialCode").trim().isEmpty()) {
+                exist.put("materialCode", text(row, "materialCode").trim());
+            }
             Set<String> cks = new LinkedHashSet<>();
             for (String f : new String[]{"completedKeys"}) {
                 for (JsonNode arr : new JsonNode[]{exist.get(f), row.get(f)}) {

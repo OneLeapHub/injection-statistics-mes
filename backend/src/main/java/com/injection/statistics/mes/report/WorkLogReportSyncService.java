@@ -216,6 +216,13 @@ public class WorkLogReportSyncService {
             }
             if (!groupSpec.isEmpty()) row.put("spec", groupSpec);
             else if (!row.hasNonNull("spec")) row.put("spec", "");
+            String groupMaterialCode = "";
+            for (WorkOrder wo : g.orders.values()) {
+                String c = safe(wo.getMaterial()).trim();
+                if (!c.isEmpty()) { groupMaterialCode = c; break; }
+            }
+            if (!groupMaterialCode.isEmpty()) row.put("materialCode", groupMaterialCode);
+            else if (!row.hasNonNull("materialCode")) row.put("materialCode", "");
 
             // 合并派工单：规则3保留前一日派工单，同时补充今日新增的其他派工单
             ArrayNode orders = row.has("orders") && row.get("orders").isArray()
@@ -272,6 +279,7 @@ public class WorkLogReportSyncService {
             usedKeys.add(key);
         }
 
+        reportBuilderService.enrichMaterialCodes(rows);
         reportBuilderService.normalizeGrouping(rows);
         reportBuilderService.rebalanceRows(date, rows);
         String json;

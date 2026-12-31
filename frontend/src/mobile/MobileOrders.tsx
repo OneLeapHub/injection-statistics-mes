@@ -33,6 +33,7 @@ export default function MobileOrders() {
   const [statusFilter, setStatusFilter] = useState('全部');
   const [orderType, setOrderType] = useState<(typeof ORDER_TYPES)[number]>('全部');
   const [keyword, setKeyword] = useState('');
+  const [visibleCount, setVisibleCount] = useState(40);
   const [syncing, setSyncing] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [detailRow, setDetailRow] = useState<WorkOrder | null>(null);
@@ -67,12 +68,14 @@ export default function MobileOrders() {
   };
 
   useEffect(() => { load(); }, []);
-  useAutoRefresh(() => load(statusFilter, keyword, true), !loading && !saving && !syncing && !createOpen, 8000);
+  useAutoRefresh(() => load(statusFilter, keyword, true), !loading && !saving && !syncing && !createOpen, 20000);
 
   const filteredRows = useMemo(() => rows.filter((r) => {
     if (orderType === '全部') return true;
     return orderType === '桶单' ? isBucketOrder(r) : !isBucketOrder(r);
   }), [rows, orderType]);
+  const visibleRows = useMemo(() => filteredRows.slice(0, visibleCount), [filteredRows, visibleCount]);
+  useEffect(() => { setVisibleCount(40); }, [statusFilter, orderType, keyword]);
 
   const counts = useMemo(() => ({
     waiting: filteredRows.filter((r) => r.status === '待开工').length,
@@ -200,7 +203,7 @@ export default function MobileOrders() {
           </div>
         ) : (
           <div className="m-card-list">
-            {filteredRows.map((row) => {
+            {visibleRows.map((row) => {
               const pct = row.reqQty > 0 ? Math.min(100, Math.round((num(row.doneQty) / num(row.reqQty)) * 100)) : 0;
               return (
                 <article className="m-order-card" key={row.id || row.orderNo}>
@@ -265,6 +268,13 @@ export default function MobileOrders() {
                 </article>
               );
             })}
+            {filteredRows.length > visibleRows.length && (
+              <div style={{ textAlign: 'center', padding: '12px 0 6px' }}>
+                <button type="button" className="m-soft-btn" onClick={() => setVisibleCount((c) => c + 40)}>
+                  加载更多（还有 {filteredRows.length - visibleRows.length} 条）
+                </button>
+              </div>
+            )}
           </div>
         )}
       </Spin>

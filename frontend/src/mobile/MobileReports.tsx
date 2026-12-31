@@ -288,8 +288,13 @@ export default function MobileReports() {
                 <div className="m-report-top">
                   <div className="m-machine-badge">{machineDisplayName(r.machine)}</div>
                   <div className="m-report-title">
-                    <b>{r.product || '未命名产品'}</b>
-                    <span>{r.spec ? `规格 ${r.spec} · ` : ''}{r.material || '—'} · {r.operator || '未登记作业者'}</span>
+                    <b>{(() => {
+                      const name = String(r.product || '').trim() || '未命名产品';
+                      const spec = String(r.spec || '').trim();
+                      if (!spec || spec === '/' || spec === '—' || name.endsWith(spec)) return name;
+                      return `${name}-${spec}`;
+                    })()}</b>
+                    <span>{r.material || '—'} · {r.operator || '未登记作业者'}</span>
                   </div>
                   <span className="m-state-tag">{r.state || '—'}</span>
                 </div>

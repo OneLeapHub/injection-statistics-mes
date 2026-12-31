@@ -60,7 +60,8 @@ public class WorkOrderController {
     }
 
     /**
-     * 工单的“实际开工日期”取自报工记录：同一工单号有多条已开工记录时，取最早一条的报工日期。
+     * 工单的“实际开工日期”取自报工记录：以派工单号（hubPgNo）为主匹配确认开工的报工日期，
+     * 同一派工单有多条已开工记录时取最早一条；旧数据没有派工单号时回退按工单号（orderNo）匹配。
      */
     private void fillActualStartDates(List<WorkOrder> records) {
         if (records == null || records.isEmpty()) return;
@@ -71,24 +72,38 @@ public class WorkOrderController {
                 .orderByAsc(WorkLog::getLogDate)
                 .orderByAsc(WorkLog::getStartTime)
                 .orderByAsc(WorkLog::getId));
-        Map<String, LocalDate> earliest = new HashMap<>();
+        Map<String, LocalDate> earliestByPg = new HashMap<>();
+        Map<String, LocalDate> earliestByWo = new HashMap<>();
         for (WorkLog log : logs) {
             if (log.getLogDate() == null) continue;
             String primary = log.getWoNo() == null ? "" : log.getWoNo().trim();
-            if (!primary.isEmpty()) earliest.putIfAbsent(primary, log.getLogDate());
+            if (!primary.isEmpty()) {
+                if (primary.toUpperCase().startsWith("PG")) earliestByPg.putIfAbsent(primary, log.getLogDate());
+                else earliestByWo.putIfAbsent(primary, log.getLogDate());
+            }
             if (log.getExtraOrders() == null || log.getExtraOrders().isBlank()) continue;
             try {
                 JsonNode arr = objectMapper.readTree(log.getExtraOrders());
                 if (arr != null && arr.isArray()) {
                     for (JsonNode o : arr) {
                         String wo = o.path("woNo").asText("").trim();
-                        if (!wo.isEmpty()) earliest.putIfAbsent(wo, log.getLogDate());
+                        String pg = o.path("hubPgNo").asText("").trim();
+                        if (!pg.isEmpty()) earliestByPg.putIfAbsent(pg, log.getLogDate());
+                        if (!wo.isEmpty()) earliestByWo.putIfAbsent(wo, log.getLogDate());
                     }
                 }
             } catch (Exception ignored) { }
         }
         for (WorkOrder wo : records) {
-            LocalDate start = wo.getOrderNo() == null ? null : earliest.get(wo.getOrderNo().trim());
+            String pg = wo.getHubPgNo() == null ? "" : wo.getHubPgNo().trim();
+            LocalDate start = null;
+            if (!pg.isEmpty()) {
+                start = earliestByPg.get(pg);
+                if (start == null) start = earliestByPg.get(pg.toUpperCase());
+            }
+            if (start == null && wo.getOrderNo() != null) {
+                start = earliestByWo.get(wo.getOrderNo().trim());
+            }
             wo.setActualStartDate(start);
             if (start != null && !"已完工".equals(wo.getStatus()) && !"生产中".equals(wo.getStatus())) {
                 wo.setStatus("生产中");

@@ -550,7 +550,7 @@ export default function OrdersPage() {
             <Descriptions.Item label="生产车间">{detailRow.workshop || '—'}</Descriptions.Item>
             <Descriptions.Item label="工艺">{detailRow.process || '—'}</Descriptions.Item>
             <Descriptions.Item label="下达日期">{fmtDate(detailRow.orderDate)}</Descriptions.Item>
-            <Descriptions.Item label="实际开工日期">{fmtDate(detailRow.actualStartDate || detailRow.startDate)}</Descriptions.Item>
+            <Descriptions.Item label="实际开工日期">{fmtDate(detailRow.actualStartDate)}</Descriptions.Item>
             <Descriptions.Item label="完工日期">{fmtDate(detailRow.finishDate)}</Descriptions.Item>
             <Descriptions.Item label="销售">{detailRow.sales || '—'}</Descriptions.Item>
             <Descriptions.Item label="金蝶备注" span={2}>{detailRow.remark || '—'}</Descriptions.Item>

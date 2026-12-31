@@ -324,28 +324,42 @@ public class WorkLogController {
             mapper.insert(row);
             saved.add(row);
         }
-        // 读取开工记录中的“已开工”工单号，自动将对应待开工工单流转为生产中
+        // 读取开工记录中的“已开工”派工单号/工单号，仅将确认开工的那张派工单流转为生产中
+        Set<String> startedPgNos = new LinkedHashSet<>();
         Set<String> startedWoNos = new LinkedHashSet<>();
         for (WorkLog row : saved) {
             if (!Integer.valueOf(1).equals(row.getStarted())) continue;
-            if (row.getWoNo() != null && !row.getWoNo().isBlank()) startedWoNos.add(row.getWoNo().trim());
+            boolean rowHasPg = false;
             for (Map<String, Object> od : readOrders(row.getExtraOrders())) {
+                String pg = str(od.get("hubPgNo")).trim();
                 String wo = str(od.get("woNo")).trim();
-                if (!wo.isEmpty()) startedWoNos.add(wo);
+                if (!pg.isEmpty()) { startedPgNos.add(pg); rowHasPg = true; }
+                else if (!wo.isEmpty()) startedWoNos.add(wo);
+            }
+            if (!rowHasPg && row.getWoNo() != null && !row.getWoNo().isBlank()) {
+                String wo = row.getWoNo().trim();
+                if (wo.toUpperCase().startsWith("PG")) startedPgNos.add(wo);
+                else startedWoNos.add(wo);
             }
         }
         List<String> startedOrders = new ArrayList<>();
-        if (!startedWoNos.isEmpty()) {
-            List<WorkOrder> orders = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
-                    .in(WorkOrder::getOrderNo, startedWoNos)
-                    .ne(WorkOrder::getStatus, "已完工"));
+        if (!startedPgNos.isEmpty() || !startedWoNos.isEmpty()) {
+            var orderQuery = Wrappers.<WorkOrder>lambdaQuery().ne(WorkOrder::getStatus, "已完工");
+            if (!startedPgNos.isEmpty() && !startedWoNos.isEmpty()) {
+                orderQuery.and(w -> w.in(WorkOrder::getHubPgNo, startedPgNos).or().in(WorkOrder::getOrderNo, startedWoNos));
+            } else if (!startedPgNos.isEmpty()) {
+                orderQuery.in(WorkOrder::getHubPgNo, startedPgNos);
+            } else {
+                orderQuery.in(WorkOrder::getOrderNo, startedWoNos);
+            }
+            List<WorkOrder> orders = workOrderMapper.selectList(orderQuery);
             for (WorkOrder wo : orders) {
                 // 报工记录已开工后，无论原状态是待开工、待生产还是其他未完工状态，PC/移动端统一流转为生产中
                 if (!"生产中".equals(wo.getStatus())) wo.setStatus("生产中");
                 if (wo.getStartDate() == null) wo.setStartDate(d);
                 workOrderMapper.updateById(wo);
                 planWorkOrderSyncService.syncOne(wo);
-                startedOrders.add(wo.getOrderNo());
+                startedOrders.add(!safe(wo.getHubPgNo()).isBlank() ? wo.getHubPgNo() : wo.getOrderNo());
             }
         }
         applyQtyChanges(d, saved, body.get("qtyChanges"));

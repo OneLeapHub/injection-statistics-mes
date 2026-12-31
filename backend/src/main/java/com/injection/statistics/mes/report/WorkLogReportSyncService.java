@@ -383,6 +383,11 @@ public class WorkLogReportSyncService {
         t = t.replace("一号机", "1号机").replace("二号机", "2号机").replace("三号机", "3号机")
                 .replace("四号机", "4号机").replace("五号机", "5号机").replace("六号机", "6号机")
                 .replace("七号机", "7号机").replace("八号机", "8号机").replace("九号机", "9号机");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d+").matcher(t);
+        if (m.find()) {
+            try { return String.valueOf(Long.parseLong(m.group())); }
+            catch (Exception e) { return m.group(); }
+        }
         if (t.endsWith("号机")) return t.substring(0, t.length() - 2);
         if (t.endsWith("号")) return t.substring(0, t.length() - 1);
         return t;

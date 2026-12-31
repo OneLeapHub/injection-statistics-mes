@@ -106,10 +106,16 @@ public class ReportBuilderService {
         // 兼容旧报表：旧数据的「用料」存的是工单物料编码，现在统一成工单管理里的派工单用料明细，
         // 生成/刷新时用旧编码找到旧行，把日产量、累计和下单历史平滑继承过来，避免拆成两行。
         Map<String, String> legacyCodeByFeed = new HashMap<>();
+        Map<String, WorkOrder> woByNo = new HashMap<>();
+        Map<String, WorkOrder> woByPg = new HashMap<>();
         for (WorkOrder w : workOrderMapper.selectList(null)) {
             String feed = safe(w.getFeedMaterial()).trim();
             String code = safe(w.getMaterial()).trim();
             if (!feed.isEmpty() && !code.isEmpty() && !feed.equals(code)) legacyCodeByFeed.putIfAbsent(feed, code);
+            String no = safe(w.getOrderNo()).trim();
+            if (!no.isEmpty()) woByNo.putIfAbsent(no, w);
+            String pg = safe(w.getHubPgNo()).trim();
+            if (!pg.isEmpty()) woByPg.putIfAbsent(pg, w);
         }
 
         ArrayNode rows = objectMapper.createArrayNode();
@@ -161,6 +167,22 @@ public class ReportBuilderService {
             row.put("operator", operator);
             row.put("material", material);
             row.put("product", product);
+
+            // 产品规格：取派工单上的产品规格（同步派工单时落在工单 model，计划明细 spec 同源）
+            String spec = "";
+            for (PlanItem it : groupItems) {
+                String s = safe(it.getSpec()).trim();
+                if (!s.isEmpty()) { spec = s; break; }
+            }
+            if (spec.isEmpty()) {
+                for (PlanItem it : groupItems) {
+                    WorkOrder w = woByPg.get(safe(it.getHubPgNo()).trim());
+                    if (w == null) w = woByNo.get(safe(it.getWoNo()).trim());
+                    String s = w == null ? "" : safe(w.getModel()).trim();
+                    if (!s.isEmpty()) { spec = s; break; }
+                }
+            }
+            row.put("spec", spec);
 
             ObjectNode daily = buildDaily(date, base);
             row.set("daily", daily);

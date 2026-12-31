@@ -278,13 +278,21 @@ public class ReportController {
             String material = safe(row.path("material").asText(""));
             String machine = safe(row.path("machine").asText(""));
             String feed = "";
+            String rowSpec = "";
             // 优先按报工记录里的派工单号匹配：报工记录用哪张派工单，生产报表就带出哪张派工单及其计划数量
             List<WorkOrder> reportedOrders = findReportedOrders(logs, byPg, byWoNo, machine, product, material);
             if (!reportedOrders.isEmpty()) {
                 for (WorkOrder wo : reportedOrders) {
-                    if (wo.getFeedMaterial() != null && !wo.getFeedMaterial().isBlank()) { feed = wo.getFeedMaterial().trim(); break; }
+                    if (feed.isEmpty() && wo.getFeedMaterial() != null && !wo.getFeedMaterial().isBlank()) {
+                        feed = wo.getFeedMaterial().trim();
+                    }
+                    if (rowSpec.isEmpty() && wo.getModel() != null && !wo.getModel().isBlank()) {
+                        rowSpec = wo.getModel().trim();
+                    }
+                    if (!feed.isEmpty() && !rowSpec.isEmpty()) break;
                 }
                 if (!feed.isEmpty()) { row.put("material", feed); material = feed; }
+                if (!rowSpec.isEmpty()) row.put("spec", rowSpec);
                 ArrayNode list = objectMapper.createArrayNode();
                 Set<String> dates = new LinkedHashSet<>();
                 BigDecimal total = BigDecimal.ZERO;
@@ -321,21 +329,29 @@ public class ReportController {
                     String woNo = safe(o.path("woNo").asText(""));
                     WorkOrder wo = !pg.isEmpty() ? byPg.get(pg) : null;
                     if (wo == null && !woNo.isEmpty()) wo = byWoNo.get(woNo);
-                    if (wo != null && wo.getFeedMaterial() != null && !wo.getFeedMaterial().isBlank()) {
+                    if (wo == null) continue;
+                    if (feed.isEmpty() && wo.getFeedMaterial() != null && !wo.getFeedMaterial().isBlank()) {
                         feed = wo.getFeedMaterial().trim();
-                        break;
                     }
+                    if (rowSpec.isEmpty() && wo.getModel() != null && !wo.getModel().isBlank()) {
+                        rowSpec = wo.getModel().trim();
+                    }
+                    if (!feed.isEmpty() && !rowSpec.isEmpty()) break;
                 }
             }
-            if (feed.isEmpty() && !product.isEmpty()) {
+            if ((feed.isEmpty() || rowSpec.isEmpty()) && !product.isEmpty()) {
                 for (WorkOrder wo : allOrders) {
                     if (!matchesRow(wo, product, material)) continue;
-                    if (wo.getFeedMaterial() != null && !wo.getFeedMaterial().isBlank()) {
+                    if (feed.isEmpty() && wo.getFeedMaterial() != null && !wo.getFeedMaterial().isBlank()) {
                         feed = wo.getFeedMaterial().trim();
-                        break;
                     }
+                    if (rowSpec.isEmpty() && wo.getModel() != null && !wo.getModel().isBlank()) {
+                        rowSpec = wo.getModel().trim();
+                    }
+                    if (!feed.isEmpty() && !rowSpec.isEmpty()) break;
                 }
             }
+            if (!rowSpec.isEmpty()) row.put("spec", rowSpec);
             if (!feed.isEmpty() && !feed.equals(material)) {
                 row.put("material", feed);
                 material = feed;

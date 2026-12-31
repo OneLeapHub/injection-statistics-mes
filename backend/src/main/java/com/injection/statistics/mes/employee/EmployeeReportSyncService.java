@@ -464,10 +464,12 @@ public class EmployeeReportSyncService {
         Set<String> seen = new HashSet<>();
         double orderTotal = 0;
         List<String> orderDates = new ArrayList<>();
+        String spec = "";
         for (String woNo : g.woNos) {
             if (woNo.isBlank() || !seen.add(woNo)) continue;
             WorkOrder wo = firstWorkOrder(woNo, g.product, g.material);
             if (wo == null) continue;
+            if (spec.isEmpty()) spec = safe(wo.getModel()).trim();
             double q = wo.getReqQty() == null ? 0 : wo.getReqQty().doubleValue();
             if (q <= 0) continue;
             LocalDate od = wo.getOrderDate() != null ? wo.getOrderDate() : date;
@@ -487,6 +489,7 @@ public class EmployeeReportSyncService {
             String ds = od.format(DateTimeFormatter.ofPattern("MM/dd"));
             if (!orderDates.contains(ds)) orderDates.add(ds);
         }
+        row.put("spec", spec);
         row.set("orders", orders);
         row.set("completedKeys", objectMapper.createArrayNode());
         row.put("completedQty", 0);

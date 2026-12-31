@@ -208,6 +208,14 @@ public class WorkLogReportSyncService {
                 if (!row.hasNonNull("material")) row.put("material", g.material);
                 if (!row.hasNonNull("product")) row.put("product", g.product);
             }
+            // 产品规格：取派工单上的产品规格（工单 model 由 hub-dispatch 的 kd_material_spec 同步）
+            String groupSpec = "";
+            for (WorkOrder wo : g.orders.values()) {
+                String s = safe(wo.getModel()).trim();
+                if (!s.isEmpty()) { groupSpec = s; break; }
+            }
+            if (!groupSpec.isEmpty()) row.put("spec", groupSpec);
+            else if (!row.hasNonNull("spec")) row.put("spec", "");
 
             // 合并派工单：规则3保留前一日派工单，同时补充今日新增的其他派工单
             ArrayNode orders = row.has("orders") && row.get("orders").isArray()

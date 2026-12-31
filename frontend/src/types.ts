@@ -121,6 +121,8 @@ export interface ReportRow {
   operator: string;
   material: string;
   product: string;
+  /** 产品规格：取派工单上的产品规格 */
+  spec?: string;
   orderDate: string;
   orderQty: number;
   orderDates?: string[];

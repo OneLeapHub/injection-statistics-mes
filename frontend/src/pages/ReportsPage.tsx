@@ -294,6 +294,7 @@ export default function ReportsPage() {
         作业者: r.operator,
         用料: r.material,
         产品名称: r.product,
+        产品规格: r.spec || '',
         下单日期: r.orderDate,
         计划数量: r.planQty,
         变更数量: r.changeQty,
@@ -335,6 +336,7 @@ export default function ReportsPage() {
     { title: '作业者', dataIndex: 'operator', width: 70 },
     { title: '用料', dataIndex: 'material', width: 160, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.6 }}>{v || '—'}</span> },
     { title: '产品名称', dataIndex: 'product', width: 200, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.6 }}>{v || '—'}</span> },
+    { title: '产品规格', dataIndex: 'spec', width: 140, render: (v: string) => <span style={{ display: 'block', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.6 }}>{v || '—'}</span> },
     {
       title: <Tooltip title="同一机台+产品+用料归纳一行；同一行可累积多张下单/多个派工单，生产数量按日期先后依次抵扣，差额=0 自动完工并移除对应下单"><span>下单日期</span></Tooltip>,
       dataIndex: 'orderDate', width: 168,
@@ -514,7 +516,7 @@ export default function ReportsPage() {
             pagination={false}
             dataSource={mergedRows}
             locale={{ emptyText: <Empty description="暂无报表数据" /> }}
-            scroll={{ x: 3360, y: 'calc(100vh - 310px)' }}
+            scroll={{ x: 3500, y: 'calc(100vh - 310px)' }}
             columns={columns}
           />
         </Spin>

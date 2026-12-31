@@ -252,7 +252,7 @@ export default function ReportsPage() {
     }
     setBackfilling(true);
     try {
-      const res = await api.post<any>('/reports/backfill', {});
+      const res = await api.post<any>('/reports/backfill', { date });
       const targetDate = res?.date;
       const unmatched = res?.unmatched || [];
       message.success(`已按注塑工作报工回填 ${targetDate} 生产报表：更新 ${res?.updatedRows || 0} 行，回填合格数量 ${res?.totalQty || 0}`);
@@ -457,9 +457,9 @@ export default function ReportsPage() {
             </Button>
           )}
           {canEdit && (
-            <Tooltip title="按注塑工作报工管理中昨天已提交的报工，以机台号+产品名称校验，回填作业者、班次和合格生产数量">
+            <Tooltip title="按注塑工作报工管理中当天已提交的报工，以机台号+产品名称校验，回填作业者、班次和合格生产数量">
               <Button icon={<RollbackOutlined />} onClick={backfillYesterday} loading={backfilling}>
-                回填昨日报工
+                回填当日报工
               </Button>
             </Tooltip>
           )}

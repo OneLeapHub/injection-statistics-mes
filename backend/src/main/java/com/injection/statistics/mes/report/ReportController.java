@@ -189,7 +189,7 @@ public class ReportController {
     }
 
     /**
-     * 生产报表回填：默认回填昨天的生产报表，按注塑工作报工管理（已提交记录）的工作日期，
+     * 生产报表回填：默认回填当天（或传入 date 指定日期）的生产报表，按注塑工作报工管理（已提交记录）的工作日期，
      * 以 机台号 + 产品名称 校验，回填作业者、班次与合格生产数量（按不同班次汇总）。
      */
     @PostMapping("/backfill")
@@ -197,7 +197,7 @@ public class ReportController {
     public ApiResponse<Map<String, Object>> backfill(@RequestBody(required = false) Map<String, Object> body) {
         String date = body == null ? null : str(body.get("date"));
         LocalDate target = date == null || date.isBlank()
-                ? BusinessDate.todayDate().minusDays(1) : parseDate(date);
+                ? BusinessDate.todayDate() : parseDate(date);
         return ApiResponse.ok(reportBackfillService.backfill(target));
     }
 

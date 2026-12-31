@@ -20,7 +20,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 
 /**
- * 生产报表回填：按目标日期（默认昨天）已提交的注塑工作报工记录，
+ * 生产报表回填：按目标日期（默认当天）已提交的注塑工作报工记录，
  * 以 机台号 + 产品名称 校验匹配生产报表行，回填作业者、班次和当天合格生产数量。
  * 同一行包含多个班次时，按班次分别汇总数量与作业者，写入 shiftDetails 并合并展示。
  */
@@ -34,7 +34,7 @@ public class ReportBackfillService {
 
     @Transactional
     public Map<String, Object> backfill(LocalDate targetDate) {
-        LocalDate date = targetDate == null ? BusinessDate.todayDate().minusDays(1) : targetDate;
+        LocalDate date = targetDate == null ? BusinessDate.todayDate() : targetDate;
         ProductionReport latest = reportMapper.selectOne(Wrappers.<ProductionReport>lambdaQuery()
                 .eq(ProductionReport::getReportDate, date)
                 .orderByDesc(ProductionReport::getVersion).last("LIMIT 1"));

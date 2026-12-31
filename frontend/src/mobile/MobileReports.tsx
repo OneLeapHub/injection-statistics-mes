@@ -180,7 +180,7 @@ export default function MobileReports() {
     }
     setBackfilling(true);
     try {
-      const res = await api.post<any>('/reports/backfill', {});
+      const res = await api.post<any>('/reports/backfill', { date });
       const targetDate = res?.date;
       message.success(`已按注塑报工回填 ${targetDate}：更新 ${res?.updatedRows || 0} 行，合格 ${res?.totalQty || 0}`);
       const unmatched = res?.unmatched || [];
@@ -262,7 +262,7 @@ export default function MobileReports() {
           )}
           {canEdit && (
             <button type="button" className="m-soft-btn" disabled={backfilling} onClick={backfillYesterday}>
-              <RollbackOutlined spin={backfilling} /> 回填昨日报工
+              <RollbackOutlined spin={backfilling} /> 回填当日报工
             </button>
           )}
           {changes.length > 0 && (

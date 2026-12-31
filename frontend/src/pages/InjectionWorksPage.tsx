@@ -260,6 +260,16 @@ export default function InjectionWorksPage() {
     }
   };
 
+  const productWithSpec = (r: EmpWorkRow) => {
+    const name = String(r.productName || '').trim();
+    const spec = String(r.specification || '').trim();
+    if (!name && !spec) return '—';
+    if (!spec) return name;
+    if (!name) return spec;
+    if (name === spec || name.endsWith(`-${spec}`) || name.endsWith(spec)) return name;
+    return `${name}-${spec}`;
+  };
+
   const doExport = () => {
     if (!rows.length) return message.info('暂无注塑车间工作明细可导出');
     exportExcel(rows.map((r) => ({
@@ -267,7 +277,8 @@ export default function InjectionWorksPage() {
       班次: r.shift || '',
       操作人: r.operator || '',
       机台号: r.machine || '',
-      产品名称: r.productName || '',
+      '产品名称+规格': productWithSpec(r) === '—' ? '' : productWithSpec(r),
+      物料编码: r.materialCode || '',
       '生产数量（合格）': r.qualifiedQty ?? 0,
       生产工时: r.machineHours ?? 0,
       备注: r.remark || '',
@@ -412,7 +423,7 @@ export default function InjectionWorksPage() {
             onChange: (keys) => setSelectedRowKeys(keys),
             preserveSelectedRowKeys: true,
           } : undefined}
-          scroll={{ x: 1540 }}
+          scroll={{ x: 1760 }}
           pagination={{ pageSize: 12, size: 'small', showSizeChanger: false }}
           locale={{ emptyText: <Empty description="暂无注塑车间工作明细，员工在移动端提交报工后会显示在这里" /> }}
           columns={[
@@ -420,7 +431,8 @@ export default function InjectionWorksPage() {
             { title: '班次', dataIndex: 'shift', width: 90, render: (v) => v || '—' },
             { title: '操作人', dataIndex: 'operator', width: 120, render: (v) => v || '—' },
             { title: '机台号', dataIndex: 'machine', width: 110, render: (v) => v || '—' },
-            { title: '产品名称', dataIndex: 'productName', width: 220, render: (v) => v ? <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v}</span> : '—' },
+            { title: '产品名称+规格', dataIndex: 'productName', width: 220, render: (_, r) => <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{productWithSpec(r)}</span> },
+            { title: '物料编码', dataIndex: 'materialCode', width: 150, render: (v) => v ? <span style={{ whiteSpace: 'normal', wordBreak: 'break-all' }}>{v}</span> : '—' },
             { title: '生产数量（合格）', dataIndex: 'qualifiedQty', width: 150, align: 'right', render: (v) => Number(v) || 0 },
             { title: '生产工时', dataIndex: 'machineHours', width: 120, align: 'right', sorter: (a, b) => Number(a.machineHours || 0) - Number(b.machineHours || 0), render: (v) => Number(v) || 0 },
             { title: '备注', dataIndex: 'remark', width: 200, render: (v) => v ? <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v}</span> : '—' },

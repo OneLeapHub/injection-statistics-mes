@@ -856,27 +856,31 @@ body:has(.m-app), body:has(.m-boot) { background: #eef1f8; }
 /* ---------- 全局回到顶部 / 底部 ---------- */
 .scroll-nav {
   position: fixed;
-  right: 22px;
-  bottom: 26px;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
   z-index: 60;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  flex-direction: row;
+  gap: 6px;
+  pointer-events: none;
 }
 .scroll-nav button {
+  pointer-events: auto;
   display: inline-flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  width: 46px;
-  height: 46px;
-  padding: 0;
+  gap: 5px;
+  width: auto;
+  height: 32px;
+  padding: 0 13px;
   border: 1px solid #e4e9f3;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, .94);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .95);
   color: #5e6a85;
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 700;
   font-family: inherit;
   line-height: 1;
   cursor: pointer;
@@ -892,10 +896,13 @@ body:has(.m-app), body:has(.m-boot) { background: #eef1f8; }
   transform: translateY(-1px);
 }
 .scroll-nav button:active { transform: translateY(0); }
-.scroll-nav.is-mobile { right: 12px; bottom: 86px; gap: 6px; z-index: 9999 !important; }
+.scroll-nav.is-mobile { left: auto; right: 12px; bottom: 86px; transform: none; flex-direction: column; gap: 6px; z-index: 9999 !important; }
 .scroll-nav.is-mobile button {
+  flex-direction: column;
+  gap: 2px;
   width: 52px;
   height: 50px;
+  padding: 0;
   border-radius: 14px;
   font-size: 10px;
   font-weight: 700;
@@ -985,6 +992,9 @@ body:has(.m-app), body:has(.m-boot) { background: #eef1f8; }
 .wl-panel .ant-select-selection-placeholder { font-size: 12.5px !important; }
 .wl-panel .ant-table-tbody > tr > td .ant-btn-link { padding: 0 2px; font-size: 12.5px; }
 .wl-panel .ant-table-tbody > tr > td b { color: #1f2b46; }
+.wl-panel .ant-table-tbody > tr > td.wl-product-cell { white-space: normal !important; word-break: break-word; overflow-wrap: anywhere; }
+.wl-panel .wl-product-text { font-size: 13px; font-weight: 600; line-height: 1.55; color: #1f2b46; }
+.wl-panel .wl-plan-qty { white-space: nowrap; }
 
 /* ---------- 报工记录：移动端紧凑排版 + 计划数量/改量 ---------- */
 .m-worklog-card { padding: 11px 12px !important; border-radius: 16px !important; }

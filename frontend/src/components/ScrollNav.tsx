@@ -90,7 +90,7 @@ export default function ScrollNav({ mobile = false }: { mobile?: boolean }) {
       <div
         className="scroll-nav is-mobile"
         aria-label="页面快捷操作"
-        style={{ position: 'fixed', right: 12, bottom: 'calc(86px + env(safe-area-inset-bottom, 0px))', zIndex: 9999 }}
+        style={{ position: 'fixed', left: 'auto', right: 12, bottom: 'calc(86px + env(safe-area-inset-bottom, 0px))', transform: 'none', zIndex: 9999 }}
       >
         <button
           type="button"

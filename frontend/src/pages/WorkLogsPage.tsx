@@ -481,7 +481,7 @@ export default function WorkLogsPage() {
             pagination={false}
             dataSource={rows}
             locale={{ emptyText: <Empty description="暂无报工记录，可点击“从当日计划带入机台”或“新增机台”" /> }}
-            scroll={{ x: 1080 }}
+            scroll={{ x: 1160 }}
             columns={[
               {
                 title: '机台', width: 100,
@@ -580,19 +580,19 @@ export default function WorkLogsPage() {
                 },
               },
               {
-                title: '产品名称', width: 150,
+                title: '产品名称', width: 200, className: 'wl-product-cell',
                 render: (_: any, r: WorkLogRow) => (
-                  <div style={{ lineHeight: 1.45, wordBreak: 'break-word', fontWeight: 600 }}>{rowProducts(r) || '—'}</div>
+                  <div className="wl-product-text" style={{ whiteSpace: 'normal', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>{rowProducts(r) || '—'}</div>
                 ),
               },
               {
-                title: '计划数量', width: 122, align: 'right',
+                title: '计划数量', width: 132, align: 'right',
                 render: (_: any, r: WorkLogRow, idx: number) => {
                   const orders = displayOrders(r);
                   const hasOrder = orders.some((o) => o.woNo || o.hubPgNo);
                   if (!hasOrder) return <span style={{ color: '#9aa8b3' }}>—</span>;
                   return (
-                    <Space size={4}>
+                    <Space size={4} className="wl-plan-qty">
                       <b>{rowPlanTotal(r).toLocaleString()}</b>
                       {canEdit && (
                         <Button size="small" type="link" icon={<EditOutlined />} onClick={() => openChange(idx)}>改量</Button>

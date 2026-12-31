@@ -511,20 +511,34 @@ public class ReportBuilderService {
 
     /**
      * 生产报表行的隐藏「物料编码」列：用于注塑车间工作明细回写生产报表时按 机台号 + 物料编码 校验。
-     * 取派工单对应工单的物料编码（kd_material_code），前端不展示。
-     * 注意同一工单号(MO)下可能有多条派工单明细（不同产品），按工单号兜底时必须再按产品名称/用料区分。
+     * 物料编码取当前派工单（hub-dispatch）的 kd_material_code，前端不展示。
+     * 同一工单号(MO)下可能有多条派工单明细（不同产品），按派工单号优先、工单号+产品名称/用料兜底区分。
      */
     public void enrichMaterialCodes(ArrayNode rows) {
         if (rows == null || rows.isEmpty()) return;
         List<WorkOrder> allOrders = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
                 .orderByAsc(WorkOrder::getOrderDate).orderByAsc(WorkOrder::getId));
         if (allOrders == null || allOrders.isEmpty()) return;
+        List<WorkOrder> dispatchOrders = new ArrayList<>();
+        for (WorkOrder wo : allOrders) {
+            if (safe(wo.getMaterial()).trim().isEmpty()) continue;
+            if (!safe(wo.getHubPgNo()).trim().isEmpty() || "HUB_DISPATCH".equalsIgnoreCase(safe(wo.getSource()))) {
+                dispatchOrders.add(wo);
+            }
+        }
+        List<WorkOrder> primaryOrders = dispatchOrders.isEmpty() ? allOrders : dispatchOrders;
         Map<String, WorkOrder> byPg = new HashMap<>();
-        Map<String, List<WorkOrder>> byNo = new HashMap<>();
+        for (WorkOrder wo : primaryOrders) {
+            String pg = safe(wo.getHubPgNo()).trim();
+            if (!pg.isEmpty()) byPg.putIfAbsent(pg, wo);
+        }
         for (WorkOrder wo : allOrders) {
             if (safe(wo.getMaterial()).trim().isEmpty()) continue;
             String pg = safe(wo.getHubPgNo()).trim();
             if (!pg.isEmpty()) byPg.putIfAbsent(pg, wo);
+        }
+        Map<String, List<WorkOrder>> byNo = new HashMap<>();
+        for (WorkOrder wo : primaryOrders) {
             String no = safe(wo.getOrderNo()).trim();
             if (!no.isEmpty()) byNo.computeIfAbsent(no, k -> new ArrayList<>()).add(wo);
         }
@@ -545,49 +559,62 @@ public class ReportBuilderService {
                     if (wo == null && !no.isEmpty()) {
                         List<WorkOrder> candidates = byNo.get(no);
                         if (candidates != null && !candidates.isEmpty()) {
-                            if (candidates.size() == 1) {
-                                wo = candidates.get(0);
-                            } else {
-                                int bestScore = -1;
-                                for (WorkOrder c : candidates) {
-                                    int score = orderMatchScore(c, targetProduct, material);
-                                    if (score > bestScore) {
-                                        bestScore = score;
-                                        wo = c;
-                                    }
-                                }
-                                if (bestScore <= 0 && !matchesProductName(candidates.get(0), targetProduct)) wo = null;
-                            }
+                            wo = pickBestOrder(candidates, targetProduct, material);
                         }
                     }
                     if (wo != null && !safe(wo.getMaterial()).trim().isEmpty()
-                            && (targetProduct.isEmpty() || orderMatchScore(wo, targetProduct, material) > 0
-                            || safe(wo.getHubPgNo()).trim().equals(pg))) {
+                            && (!safe(wo.getHubPgNo()).trim().isEmpty()
+                            || targetProduct.isEmpty()
+                            || orderMatchScore(wo, targetProduct, material) > 0)) {
                         matched = wo;
                         break;
                     }
                 }
             }
             if (matched == null && !product.isEmpty()) {
-                int bestScore = -1;
-                for (WorkOrder wo : allOrders) {
-                    String code = safe(wo.getMaterial()).trim();
-                    if (code.isEmpty()) continue;
-                    if (!matchesProductName(wo, product)) continue;
-                    if (!material.isEmpty()) {
-                        String feed = safe(wo.getFeedMaterial()).trim();
-                        if (!material.equals(feed) && !material.equals(code)) continue;
-                    }
-                    int score = orderMatchScore(wo, product, material);
-                    if (score > bestScore) {
-                        bestScore = score;
-                        matched = wo;
-                    }
+                matched = findOrderByProduct(primaryOrders, product, material);
+                if (matched == null && primaryOrders != allOrders) {
+                    matched = findOrderByProduct(allOrders, product, material);
                 }
             }
             if (matched != null) row.put("materialCode", safe(matched.getMaterial()).trim());
             else if (!row.has("materialCode")) row.put("materialCode", "");
         }
+    }
+
+    private WorkOrder pickBestOrder(List<WorkOrder> candidates, String product, String material) {
+        if (candidates == null || candidates.isEmpty()) return null;
+        if (candidates.size() == 1) return candidates.get(0);
+        WorkOrder best = null;
+        int bestScore = 0;
+        for (WorkOrder c : candidates) {
+            int score = orderMatchScore(c, product, material);
+            if (score > bestScore) {
+                bestScore = score;
+                best = c;
+            }
+        }
+        return best;
+    }
+
+    private WorkOrder findOrderByProduct(List<WorkOrder> orders, String product, String material) {
+        WorkOrder best = null;
+        int bestScore = 0;
+        for (WorkOrder wo : orders) {
+            String code = safe(wo.getMaterial()).trim();
+            if (code.isEmpty()) continue;
+            if (!matchesProductName(wo, product)) continue;
+            if (!material.isEmpty()) {
+                String feed = safe(wo.getFeedMaterial()).trim();
+                if (!material.equals(feed) && !material.equals(code)) continue;
+            }
+            int score = orderMatchScore(wo, product, material);
+            if (score > bestScore) {
+                bestScore = score;
+                best = wo;
+            }
+        }
+        return best;
     }
 
     private boolean matchesProductName(WorkOrder wo, String product) {

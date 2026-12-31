@@ -1017,7 +1017,9 @@ body:has(.m-app), body:has(.m-boot) { background: #eef1f8; }
   background: transparent; color: #7c86b8; font-size: 9px; cursor: pointer;
 }
 .wl-state-chip.custom button:hover { background: #dfe3ff; color: #3a44b8; }
-.wl-state-manager-add { display: flex; gap: 6px; }
+.wl-state-manager-add { display: flex; align-items: center; gap: 6px; }
+.wl-state-manager-add .ant-input { flex: 1 1 0; min-width: 0; width: auto; }
+.wl-state-manager-add .ant-btn { flex: 0 0 auto; }
 
 /* ---------- 报工记录：移动端紧凑排版 + 计划数量/改量 ---------- */
 .m-worklog-card { padding: 11px 12px !important; border-radius: 16px !important; }

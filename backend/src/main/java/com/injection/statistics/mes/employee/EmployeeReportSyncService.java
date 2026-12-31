@@ -88,6 +88,7 @@ public class EmployeeReportSyncService {
                 .in(EmployeeInjectionReport::getWorkDate, dates)
                 .eq(EmployeeInjectionReport::getStatus, "已提交")
                 .orderByAsc(EmployeeInjectionReport::getId));
+        enrichEmployeeMaterialCodes(submitted);
 
         RosterIndex roster = loadRoster();
         Map<String, Object> attendance = syncAttendance(dates, submitted, roster, now);
@@ -151,6 +152,7 @@ public class EmployeeReportSyncService {
                 .eq(EmployeeInjectionReport::getStatus, "已提交")
                 .orderByAsc(EmployeeInjectionReport::getId));
         if (submitted == null || submitted.isEmpty()) return empty;
+        enrichEmployeeMaterialCodes(submitted);
         Set<LocalDate> datesWithRows = new LinkedHashSet<>();
         for (EmployeeInjectionReport r : submitted) {
             if (r.getWorkDate() != null) datesWithRows.add(r.getWorkDate());
@@ -473,6 +475,45 @@ public class EmployeeReportSyncService {
         result.put("noPlanDays", 0);
         result.put("unmatchedDetails", unmatchedDetails);
         return result;
+    }
+
+    /**
+     * 注塑车间工作明细里若导入时没有物料编码（物料标签码），按产品名称从当前派工单补齐并回写，
+     * 这样回填生产报表时才能按约定的「机台号 + 物料编码」校验匹配。
+     */
+    private void enrichEmployeeMaterialCodes(List<EmployeeInjectionReport> rows) {
+        if (rows == null || rows.isEmpty()) return;
+        boolean hasBlank = false;
+        for (EmployeeInjectionReport r : rows) {
+            if (r != null && safe(r.getMaterialCode()).trim().isEmpty()
+                    && !safe(r.getProductName()).trim().isEmpty()) { hasBlank = true; break; }
+        }
+        if (!hasBlank) return;
+        List<WorkOrder> orders = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
+                .orderByDesc(WorkOrder::getId));
+        if (orders == null || orders.isEmpty()) return;
+        Map<String, String> cache = new HashMap<>();
+        for (EmployeeInjectionReport r : rows) {
+            if (r == null || !safe(r.getMaterialCode()).trim().isEmpty()) continue;
+            String product = safe(r.getProductName()).trim();
+            if (product.isEmpty()) continue;
+            if (!cache.containsKey(product)) {
+                String found = "";
+                for (WorkOrder w : orders) {
+                    String code = safe(w.getMaterial()).trim();
+                    String name = safe(w.getName()).trim();
+                    if (code.isEmpty() || name.isEmpty()) continue;
+                    if (product.equals(name)) { found = code; break; }
+                    if ((product.startsWith(name + "-") || name.startsWith(product + "-")) && found.isEmpty()) found = code;
+                }
+                cache.put(product, found);
+            }
+            String code = cache.get(product);
+            if (code != null && !code.isEmpty()) {
+                r.setMaterialCode(code);
+                try { reportMapper.updateById(r); } catch (Exception ignored) { }
+            }
+        }
     }
 
     private ObjectNode buildRowFromGroup(LocalDate date, ReportGroup g, int index) {

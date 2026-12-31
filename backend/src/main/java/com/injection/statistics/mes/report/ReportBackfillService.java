@@ -9,6 +9,8 @@ import com.injection.statistics.mes.common.BusinessDate;
 import com.injection.statistics.mes.common.BusinessException;
 import com.injection.statistics.mes.employee.EmployeeInjectionReport;
 import com.injection.statistics.mes.employee.EmployeeInjectionReportMapper;
+import com.injection.statistics.mes.order.WorkOrder;
+import com.injection.statistics.mes.order.WorkOrderMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +30,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class ReportBackfillService {
     private final EmployeeInjectionReportMapper employeeReportMapper;
+    private final WorkOrderMapper workOrderMapper;
     private final ProductionReportMapper reportMapper;
     private final ReportBuilderService reportBuilderService;
     private final ObjectMapper objectMapper;
@@ -47,6 +50,7 @@ public class ReportBackfillService {
                         .eq(EmployeeInjectionReport::getWorkDate, date)
                         .eq(EmployeeInjectionReport::getStatus, "已提交")
                         .orderByAsc(EmployeeInjectionReport::getId));
+        enrichEmployeeMaterialCodes(reports);
 
         // 按 机台号 + 物料编码 归组，组内再按班次汇总
         Map<String, ProductGroup> groups = new LinkedHashMap<>();
@@ -168,6 +172,41 @@ public class ReportBackfillService {
         result.put("matchedProducts", usedGroups.size());
         result.put("unmatched", unmatched);
         return result;
+    }
+
+    private void enrichEmployeeMaterialCodes(List<EmployeeInjectionReport> rows) {
+        if (rows == null || rows.isEmpty()) return;
+        boolean hasBlank = false;
+        for (EmployeeInjectionReport r : rows) {
+            if (r != null && safe(r.getMaterialCode()).trim().isEmpty()
+                    && !safe(r.getProductName()).trim().isEmpty()) { hasBlank = true; break; }
+        }
+        if (!hasBlank) return;
+        List<WorkOrder> orders = workOrderMapper.selectList(Wrappers.<WorkOrder>lambdaQuery()
+                .orderByDesc(WorkOrder::getId));
+        if (orders == null || orders.isEmpty()) return;
+        Map<String, String> cache = new HashMap<>();
+        for (EmployeeInjectionReport r : rows) {
+            if (r == null || !safe(r.getMaterialCode()).trim().isEmpty()) continue;
+            String product = safe(r.getProductName()).trim();
+            if (product.isEmpty()) continue;
+            if (!cache.containsKey(product)) {
+                String found = "";
+                for (WorkOrder w : orders) {
+                    String code = safe(w.getMaterial()).trim();
+                    String name = safe(w.getName()).trim();
+                    if (code.isEmpty() || name.isEmpty()) continue;
+                    if (product.equals(name)) { found = code; break; }
+                    if ((product.startsWith(name + "-") || name.startsWith(product + "-")) && found.isEmpty()) found = code;
+                }
+                cache.put(product, found);
+            }
+            String code = cache.get(product);
+            if (code != null && !code.isEmpty()) {
+                r.setMaterialCode(code);
+                try { employeeReportMapper.updateById(r); } catch (Exception ignored) { }
+            }
+        }
     }
 
     private ProductGroup findGroup(Map<String, ProductGroup> groups, String machine, String materialCode) {

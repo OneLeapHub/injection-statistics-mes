@@ -512,6 +512,7 @@ public class ReportBuilderService {
     /**
      * 生产报表行的隐藏「物料编码」列：用于注塑车间工作明细回写生产报表时按 机台号 + 物料编码 校验。
      * 取派工单对应工单的物料编码（kd_material_code），前端不展示。
+     * 注意同一工单号(MO)下可能有多条派工单明细（不同产品），按工单号兜底时必须再按产品名称/用料区分。
      */
     public void enrichMaterialCodes(ArrayNode rows) {
         if (rows == null || rows.isEmpty()) return;
@@ -519,48 +520,91 @@ public class ReportBuilderService {
                 .orderByAsc(WorkOrder::getOrderDate).orderByAsc(WorkOrder::getId));
         if (allOrders == null || allOrders.isEmpty()) return;
         Map<String, WorkOrder> byPg = new HashMap<>();
-        Map<String, WorkOrder> byNo = new HashMap<>();
+        Map<String, List<WorkOrder>> byNo = new HashMap<>();
         for (WorkOrder wo : allOrders) {
             if (safe(wo.getMaterial()).trim().isEmpty()) continue;
             String pg = safe(wo.getHubPgNo()).trim();
             if (!pg.isEmpty()) byPg.putIfAbsent(pg, wo);
             String no = safe(wo.getOrderNo()).trim();
-            if (!no.isEmpty()) byNo.putIfAbsent(no, wo);
+            if (!no.isEmpty()) byNo.computeIfAbsent(no, k -> new ArrayList<>()).add(wo);
         }
         for (JsonNode node : rows) {
             if (!(node instanceof ObjectNode)) continue;
             ObjectNode row = (ObjectNode) node;
-            if (!text(row, "materialCode").trim().isEmpty()) continue;
+            String product = text(row, "product").trim();
+            String material = text(row, "material").trim();
             WorkOrder matched = null;
             JsonNode orderArr = row.get("orders");
             if (orderArr != null && orderArr.isArray()) {
                 for (JsonNode o : orderArr) {
                     String pg = safe(o.path("hubPgNo").asText("")).trim();
                     String no = safe(o.path("woNo").asText("")).trim();
+                    String orderProduct = safe(o.path("name").asText("")).trim();
+                    String targetProduct = !product.isEmpty() ? product : orderProduct;
                     WorkOrder wo = !pg.isEmpty() ? byPg.get(pg) : null;
-                    if (wo == null && !no.isEmpty()) wo = byNo.get(no);
-                    if (wo != null && !safe(wo.getMaterial()).trim().isEmpty()) {
+                    if (wo == null && !no.isEmpty()) {
+                        List<WorkOrder> candidates = byNo.get(no);
+                        if (candidates != null && !candidates.isEmpty()) {
+                            if (candidates.size() == 1) {
+                                wo = candidates.get(0);
+                            } else {
+                                int bestScore = -1;
+                                for (WorkOrder c : candidates) {
+                                    int score = orderMatchScore(c, targetProduct, material);
+                                    if (score > bestScore) {
+                                        bestScore = score;
+                                        wo = c;
+                                    }
+                                }
+                                if (bestScore <= 0 && !matchesProductName(candidates.get(0), targetProduct)) wo = null;
+                            }
+                        }
+                    }
+                    if (wo != null && !safe(wo.getMaterial()).trim().isEmpty()
+                            && (targetProduct.isEmpty() || orderMatchScore(wo, targetProduct, material) > 0
+                            || safe(wo.getHubPgNo()).trim().equals(pg))) {
                         matched = wo;
                         break;
                     }
                 }
             }
-            String product = text(row, "product").trim();
-            String material = text(row, "material").trim();
             if (matched == null && !product.isEmpty()) {
+                int bestScore = -1;
                 for (WorkOrder wo : allOrders) {
                     String code = safe(wo.getMaterial()).trim();
                     if (code.isEmpty()) continue;
-                    String name = safe(wo.getName()).trim();
-                    if (!name.isEmpty() && !product.equals(name) && !product.startsWith(name + "-")) continue;
-                    String feed = safe(wo.getFeedMaterial()).trim();
-                    if (!material.isEmpty() && !material.equals(feed) && !material.equals(code)) continue;
-                    matched = wo;
-                    break;
+                    if (!matchesProductName(wo, product)) continue;
+                    if (!material.isEmpty()) {
+                        String feed = safe(wo.getFeedMaterial()).trim();
+                        if (!material.equals(feed) && !material.equals(code)) continue;
+                    }
+                    int score = orderMatchScore(wo, product, material);
+                    if (score > bestScore) {
+                        bestScore = score;
+                        matched = wo;
+                    }
                 }
             }
             if (matched != null) row.put("materialCode", safe(matched.getMaterial()).trim());
+            else if (!row.has("materialCode")) row.put("materialCode", "");
         }
+    }
+
+    private boolean matchesProductName(WorkOrder wo, String product) {
+        String name = safe(wo.getName()).trim();
+        String p = safe(product).trim();
+        if (name.isEmpty() || p.isEmpty()) return false;
+        return p.equals(name) || p.startsWith(name + "-") || name.startsWith(p + "-");
+    }
+
+    private int orderMatchScore(WorkOrder wo, String product, String material) {
+        int score = 0;
+        if (matchesProductName(wo, product)) score += 4;
+        String code = safe(wo.getMaterial()).trim();
+        String feed = safe(wo.getFeedMaterial()).trim();
+        if (!safe(material).trim().isEmpty()
+                && (safe(material).trim().equals(code) || safe(material).trim().equals(feed))) score += 2;
+        return score;
     }
 
     /**

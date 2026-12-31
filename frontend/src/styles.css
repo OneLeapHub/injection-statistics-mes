@@ -364,3 +364,10 @@ textarea.ant-input { border-radius: 8px; font-size: 14px; line-height: 1.6; padd
 
 .ant-layout { background: var(--page-bg); }
 .ant-layout-content { background: transparent; }
+
+/* 生产报表日产量单元格：保证三到五位数字完整显示 */
+.report-day-input .ant-input-number-input {
+  padding: 0 4px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

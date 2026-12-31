@@ -314,7 +314,7 @@ export default function ReportsPage() {
   const dayColumns: any[] = Array.from({ length: 31 }, (_, i) => i + 1).map((day) => ({
     title: `${day}日`,
     key: `day_${day}`,
-    width: 52,
+    width: 74,
     align: 'center',
     onCell: () => ({ style: day === Number(currentDay) ? { background: '#fff7e6' } : undefined }),
     render: (_: any, __: any, idx: number) => (
@@ -322,8 +322,9 @@ export default function ReportsPage() {
         size="small"
         controls={false}
         disabled={!canEdit}
+        className="report-day-input"
         value={rows[idx]?.daily?.[String(day)] ?? null}
-        style={{ width: 42 }}
+        style={{ width: 64 }}
         min={0}
         onChange={(v) => updateDaily(idx, day, v)}
       />

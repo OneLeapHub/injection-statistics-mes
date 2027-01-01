@@ -432,7 +432,7 @@ export default function MobileAttendance() {
 
       <div className="m-seg">
         <button type="button" className={group === 'worker' ? 'active' : ''} onClick={() => setGroup('worker')}>
-          生产员工 <em>{Object.keys(att?.data?.worker || {}).length}</em>
+          注塑打击 <em>{Object.keys(att?.data?.worker || {}).length}</em>
         </button>
         <button type="button" className={group === 'mgmt' ? 'active' : ''} onClick={() => setGroup('mgmt')}>
           管理技术 <em>{Object.keys(att?.data?.mgmt || {}).length}</em>

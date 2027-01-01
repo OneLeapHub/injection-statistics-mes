@@ -435,7 +435,7 @@ export default function MobileAttendance() {
           生产员工 <em>{Object.keys(att?.data?.worker || {}).length}</em>
         </button>
         <button type="button" className={group === 'mgmt' ? 'active' : ''} onClick={() => setGroup('mgmt')}>
-          管理辅助 <em>{Object.keys(att?.data?.mgmt || {}).length}</em>
+          管理技术 <em>{Object.keys(att?.data?.mgmt || {}).length}</em>
         </button>
       </div>
 

@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { DatePicker, Select, Input, InputNumber, Spin, message, Popconfirm, Modal, Form, Upload } from 'antd';
 import {
   LeftOutlined, RightOutlined, PlusOutlined, SaveOutlined, SyncOutlined,
-  ReloadOutlined, ImportOutlined, DeleteOutlined, CalendarOutlined, FormOutlined, CheckOutlined, WarningOutlined, EditOutlined, UploadOutlined,
+  ReloadOutlined, DeleteOutlined, CalendarOutlined, FormOutlined, CheckOutlined, WarningOutlined, EditOutlined, UploadOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -45,7 +45,6 @@ export default function MobileWorkLogs() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
-  const [importing, setImporting] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [warnOpen, setWarnOpen] = useState(false);
   const [pendingChanges, setPendingChanges] = useState<DraftQtyChange[]>([]);
@@ -171,7 +170,7 @@ export default function MobileWorkLogs() {
       load(d, true);
     }).catch(() => load(date, true));
   }, []);
-  useAutoRefresh(() => load(date, false, true), !loading && !saving && !syncing && !importing && !dirty, 10000);
+  useAutoRefresh(() => load(date, false, true), !loading && !saving && !syncing && !dirty, 10000);
 
   const patch = (idx: number, p: Partial<WorkLogRow>) => {
     setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, ...p } : r)));
@@ -220,58 +219,6 @@ export default function MobileWorkLogs() {
       startTime: '',
     }]);
     setDirty(true);
-  };
-
-  const importFromPlan = async () => {
-    setImporting(true);
-    try {
-      const plan = await api.get<ProductionPlan>('/production-plans', { params: { date } });
-      const items = plan?.items || [];
-      if (!items.length) return message.info('当日暂无已发布生产计划');
-      const next: WorkLogRow[] = rows.map((r) => ({ ...r, orders: displayOrders(r).map((o) => ({ ...o })) }));
-      let addedOrders = 0;
-      let addedMachines = 0;
-      for (const it of items) {
-        if (!it.machine) continue;
-        const option = orderOptions.find((o) => o.orderNo === it.woNo);
-        const planQty = num((it as any).qty) > 0 ? num((it as any).qty) : num(option?.reqQty);
-        const order: WorkLogOrder = {
-          hubPgNo: (it as any).hubPgNo || option?.hubPgNo || '',
-          woNo: it.woNo || '',
-          productName: it.name || option?.name || '',
-          planQty,
-          reqQty: num(option?.reqQty),
-        };
-        if (!order.woNo && !order.hubPgNo) continue;
-        const existing = next.find((r) => r.machine === it.machine);
-        if (!existing) {
-          next.push({
-            rowKey: `wl_${Date.now().toString(36)}${Math.floor(Math.random() * 100)}`,
-            machine: it.machine,
-            state: it.machineState || '待调机',
-            operator: '',
-            woNo: order.woNo,
-            hubPgNo: order.hubPgNo,
-            productName: order.productName,
-            orders: [order],
-            started: false,
-            startTime: '',
-          });
-          addedMachines++;
-          continue;
-        }
-        const current = displayOrders(existing).filter((o) => o.woNo || o.hubPgNo);
-        if (current.some((o) => o.woNo === order.woNo && (o.hubPgNo || '') === (order.hubPgNo || ''))) continue;
-        Object.assign(existing, primaryFromOrders([...current, order]));
-        addedOrders++;
-      }
-      if (!addedMachines && !addedOrders) return message.info('计划机台与派工单已全部带入');
-      setRows(next);
-      setDirty(true);
-      message.success(`已带入 ${addedMachines} 个机台、${addedOrders} 个派工单`);
-    } finally {
-      setImporting(false);
-    }
   };
 
   const rowPlanTotal = (r: WorkLogRow) =>
@@ -457,10 +404,7 @@ export default function MobileWorkLogs() {
       )}
 
       <div className="m-toolbar-row">
-        <button type="button" className="m-soft-btn" onClick={importFromPlan} disabled={importing}>
-          <ImportOutlined /> 从计划带入
-        </button>
-        <button type="button" className="m-soft-btn" onClick={addRow}><PlusOutlined /> 添加机台</button>
+        <button type="button" className="m-primary-btn" onClick={addRow}><PlusOutlined /> 添加机台</button>
       </div>
 
       <Spin spinning={loading}>
@@ -468,8 +412,8 @@ export default function MobileWorkLogs() {
           <div className="m-empty">
             <div className="m-empty-icon"><FormOutlined /></div>
             <div className="m-empty-title">当日暂无报工记录</div>
-            <div className="m-empty-desc">可以从生产计划带入，或手动添加机台</div>
-            <button type="button" className="m-primary-btn" onClick={importFromPlan}>从计划带入</button>
+            <div className="m-empty-desc">点击下方按钮添加机台，登记作业者与开工状态</div>
+            <button type="button" className="m-primary-btn" onClick={addRow}><PlusOutlined /> 添加机台</button>
           </div>
         ) : (
           <div className="m-card-list">

@@ -1,7 +1,7 @@
 import { beijingToday } from '../beijingDate';
 import React, { useEffect, useRef, useState } from 'react';
 import { DatePicker, Button, Table, Tag, Space, Input, InputNumber, Select, message, Empty, Spin, Modal, Form, Upload } from 'antd';
-import { PlusOutlined, SaveOutlined, SyncOutlined, DeleteOutlined, ReloadOutlined, ImportOutlined, DownloadOutlined, WarningOutlined, EditOutlined, UploadOutlined, CloseOutlined, CheckCircleOutlined } from '@ant-design/icons';
+import { PlusOutlined, SaveOutlined, SyncOutlined, DeleteOutlined, ReloadOutlined, DownloadOutlined, WarningOutlined, EditOutlined, UploadOutlined, CloseOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -289,55 +289,6 @@ export default function WorkLogsPage() {
     setDirty(true);
   };
 
-  const importFromPlan = async () => {
-    const plan = await api.get<ProductionPlan>('/production-plans', { params: { date } });
-    const items = plan?.items || [];
-    if (!items.length) return message.info('当日暂无已发布生产计划');
-    const next: WorkLogRow[] = rows.map((r) => ({ ...r, orders: displayOrders(r).map((o) => ({ ...o })) }));
-    let addedOrders = 0;
-    let addedMachines = 0;
-    for (const it of items) {
-      if (!it.machine) continue;
-      const option = orderOptions.find((o) => o.orderNo === it.woNo);
-      const planQty = num((it as any).qty) > 0 ? num((it as any).qty) : num(option?.reqQty);
-      const order: WorkLogOrder = {
-        hubPgNo: (it as any).hubPgNo || option?.hubPgNo || '',
-        woNo: it.woNo || '',
-        productName: it.name || option?.name || '',
-        planQty,
-        reqQty: num(option?.reqQty),
-      };
-      const existing = next.find((r) => r.machine === it.machine);
-      if (!existing) {
-        const created: WorkLogRow = {
-          rowKey: `wl_${Date.now().toString(36)}${Math.floor(Math.random() * 100)}`,
-          machine: it.machine,
-          state: it.machineState || '待调机',
-          operator: '',
-          woNo: order.woNo,
-          hubPgNo: order.hubPgNo,
-          productName: order.productName,
-          orders: [order],
-          started: false,
-          startTime: '',
-        };
-        next.push(created);
-        addedMachines++;
-        continue;
-      }
-      const current = displayOrders(existing).filter((o) => o.woNo || o.hubPgNo);
-      if (!order.woNo && !order.hubPgNo) continue;
-      if (current.some((o) => o.woNo === order.woNo && (o.hubPgNo || '') === (order.hubPgNo || ''))) continue;
-      const merged = [...current, order];
-      Object.assign(existing, primaryFromOrders(merged));
-      addedOrders++;
-    }
-    if (!addedMachines && !addedOrders) return message.info('当日计划机台与派工单已全部在报工表中');
-    setRows(next);
-    setDirty(true);
-    message.success(`已从生产计划带入 ${addedMachines} 个机台、${addedOrders} 个派工单`);
-  };
-
   const rowPlanTotal = (r: WorkLogRow) =>
     displayOrders(r).reduce((s, o) => s + num(o.planQty ?? o.reqQty), 0);
 
@@ -523,8 +474,7 @@ export default function WorkLogsPage() {
             }}
           />
           <Button icon={<ReloadOutlined />} onClick={() => load()} loading={loading}>刷新</Button>
-          {canEdit && <Button icon={<ImportOutlined />} onClick={importFromPlan}>从当日计划带入机台</Button>}
-          {canEdit && <Button icon={<PlusOutlined />} onClick={addRow}>新增机台</Button>}
+          {canEdit && <Button icon={<PlusOutlined />} onClick={addRow}>添加机台</Button>}
           <Button icon={<DownloadOutlined />} onClick={doExport}>导出 Excel</Button>
           {canEdit && <Button icon={<CheckCircleOutlined />} onClick={confirmAllStart}>统一确认开工</Button>}
           {canEdit && <Button type="primary" icon={<SaveOutlined />} onClick={requestSave} loading={saving}>保存报工记录</Button>}
@@ -567,7 +517,7 @@ export default function WorkLogsPage() {
             tableLayout="fixed"
             pagination={false}
             dataSource={rows}
-            locale={{ emptyText: <Empty description="暂无报工记录，可点击“从当日计划带入机台”或“新增机台”" /> }}
+            locale={{ emptyText: <Empty description="暂无报工记录，可点击“添加机台”开始登记" /> }}
             scroll={{ x: 1160 }}
             columns={[
               {

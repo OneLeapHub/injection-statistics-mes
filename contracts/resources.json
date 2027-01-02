@@ -67,5 +67,187 @@
       "kind": "app",
       "path": "/integrations/order-sync/sync-logs"
     }
+  },
+  {
+    "code": "injection-statistics-mes.users",
+    "entity": "User",
+    "name": "系统用户",
+    "description": "系统用户与登录账号（只读，游标按 id 增量，不含密码字段）",
+    "accessMode": "read",
+    "ownerKind": "app",
+    "owner": "injection-statistics-mes",
+    "upstream": {
+      "kind": "app",
+      "path": "/integrations/injection-statistics-mes/users"
+    }
+  },
+  {
+    "code": "injection-statistics-mes.archives",
+    "entity": "ArchiveRecord",
+    "name": "基础档案记录",
+    "description": "基础档案记录（员工、包装规范、产品、设备；只读，游标按 id 增量）",
+    "accessMode": "read",
+    "ownerKind": "app",
+    "owner": "injection-statistics-mes",
+    "upstream": {
+      "kind": "app",
+      "path": "/integrations/injection-statistics-mes/archives"
+    }
+  },
+  {
+    "code": "injection-statistics-mes.work-orders",
+    "entity": "WorkOrder",
+    "name": "工单/桶单",
+    "description": "工单/桶单（只读，游标按 id 增量）",
+    "accessMode": "read",
+    "ownerKind": "app",
+    "owner": "injection-statistics-mes",
+    "upstream": {
+      "kind": "app",
+      "path": "/integrations/injection-statistics-mes/work-orders"
+    }
+  },
+  {
+    "code": "injection-statistics-mes.plan-work-orders",
+    "entity": "PlanWorkOrder",
+    "name": "可排产工单池",
+    "description": "可排产工单池（只读，游标按 id 增量）",
+    "accessMode": "read",
+    "ownerKind": "app",
+    "owner": "injection-statistics-mes",
+    "upstream": {
+      "kind": "app",
+      "path": "/integrations/injection-statistics-mes/plan-work-orders"
+    }
+  },
+  {
+    "code": "injection-statistics-mes.production-plans",
+    "entity": "ProductionPlan",
+    "name": "生产计划主表",
+    "description": "生产计划主表（只读，游标按 id 增量）",
+    "accessMode": "read",
+    "ownerKind": "app",
+    "owner": "injection-statistics-mes",
+    "upstream": {
+      "kind": "app",
+      "path": "/integrations/injection-statistics-mes/production-plans"
+    }
+  },
+  {
+    "code": "injection-statistics-mes.plan-items",
+    "entity": "ProductionPlanItem",
+    "name": "生产计划明细行",
+    "description": "生产计划明细行（只读，游标按 id 增量）",
+    "accessMode": "read",
+    "ownerKind": "app",
+    "owner": "injection-statistics-mes",
+    "upstream": {
+      "kind": "app",
+      "path": "/integrations/injection-statistics-mes/plan-items"
+    }
+  },
+  {
+    "code": "injection-statistics-mes.plan-qty-changes",
+    "entity": "PlanQtyChange",
+    "name": "生产计划数量变更记录",
+    "description": "生产计划数量变更记录（只读，游标按 id 增量）",
+    "accessMode": "read",
+    "ownerKind": "app",
+    "owner": "injection-statistics-mes",
+    "upstream": {
+      "kind": "app",
+      "path": "/integrations/injection-statistics-mes/plan-qty-changes"
+    }
+  },
+  {
+    "code": "injection-statistics-mes.reports",
+    "entity": "ProductionReport",
+    "name": "生产报表",
+    "description": "生产报表草稿与发布快照（只读，游标按 id 增量）",
+    "accessMode": "read",
+    "ownerKind": "app",
+    "owner": "injection-statistics-mes",
+    "upstream": {
+      "kind": "app",
+      "path": "/integrations/injection-statistics-mes/reports"
+    }
+  },
+  {
+    "code": "injection-statistics-mes.attendance-cells",
+    "entity": "AttendanceCell",
+    "name": "员工每日考勤明细",
+    "description": "员工每日考勤明细（只读，游标按 id 增量）",
+    "accessMode": "read",
+    "ownerKind": "app",
+    "owner": "injection-statistics-mes",
+    "upstream": {
+      "kind": "app",
+      "path": "/integrations/injection-statistics-mes/attendance-cells"
+    }
+  },
+  {
+    "code": "injection-statistics-mes.attendance-settings",
+    "entity": "AttendanceSetting",
+    "name": "考勤标准工时设置",
+    "description": "考勤分组标准工时设置（只读，游标按 id 增量）",
+    "accessMode": "read",
+    "ownerKind": "app",
+    "owner": "injection-statistics-mes",
+    "upstream": {
+      "kind": "app",
+      "path": "/integrations/injection-statistics-mes/attendance-settings"
+    }
+  },
+  {
+    "code": "injection-statistics-mes.work-logs",
+    "entity": "WorkLog",
+    "name": "机台每日开工记录",
+    "description": "机台每日开工记录（只读，游标按 id 增量）",
+    "accessMode": "read",
+    "ownerKind": "app",
+    "owner": "injection-statistics-mes",
+    "upstream": {
+      "kind": "app",
+      "path": "/integrations/injection-statistics-mes/work-logs"
+    }
+  },
+  {
+    "code": "injection-statistics-mes.system-settings",
+    "entity": "SystemSetting",
+    "name": "系统参数配置",
+    "description": "系统参数与同步时间配置（只读，游标按 id 增量）",
+    "accessMode": "read",
+    "ownerKind": "app",
+    "owner": "injection-statistics-mes",
+    "upstream": {
+      "kind": "app",
+      "path": "/integrations/injection-statistics-mes/system-settings"
+    }
+  },
+  {
+    "code": "injection-statistics-mes.audit-logs",
+    "entity": "AuditLog",
+    "name": "操作审计日志",
+    "description": "关键操作审计日志（只读，游标按 id 增量）",
+    "accessMode": "read",
+    "ownerKind": "app",
+    "owner": "injection-statistics-mes",
+    "upstream": {
+      "kind": "app",
+      "path": "/integrations/injection-statistics-mes/audit-logs"
+    }
+  },
+  {
+    "code": "injection-statistics-mes.sync-logs",
+    "entity": "SyncLog",
+    "name": "外部同步日志",
+    "description": "外部系统数据同步日志（只读，游标按 id 增量）",
+    "accessMode": "read",
+    "ownerKind": "app",
+    "owner": "injection-statistics-mes",
+    "upstream": {
+      "kind": "app",
+      "path": "/integrations/injection-statistics-mes/sync-logs"
+    }
   }
 ]

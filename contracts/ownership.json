@@ -32,6 +32,118 @@
         "kind": "app",
         "code": "order-sync"
       }
+    },
+    {
+      "name": "User",
+      "meaning": "系统用户与登录账号",
+      "owner": {
+        "kind": "app",
+        "code": "injection-statistics-mes"
+      }
+    },
+    {
+      "name": "ArchiveRecord",
+      "meaning": "基础档案记录（员工、包装规范、产品、设备）",
+      "owner": {
+        "kind": "app",
+        "code": "injection-statistics-mes"
+      }
+    },
+    {
+      "name": "WorkOrder",
+      "meaning": "工单/桶单",
+      "owner": {
+        "kind": "app",
+        "code": "injection-statistics-mes"
+      }
+    },
+    {
+      "name": "PlanWorkOrder",
+      "meaning": "可排产工单池",
+      "owner": {
+        "kind": "app",
+        "code": "injection-statistics-mes"
+      }
+    },
+    {
+      "name": "ProductionPlan",
+      "meaning": "生产计划主表",
+      "owner": {
+        "kind": "app",
+        "code": "injection-statistics-mes"
+      }
+    },
+    {
+      "name": "ProductionPlanItem",
+      "meaning": "生产计划明细行",
+      "owner": {
+        "kind": "app",
+        "code": "injection-statistics-mes"
+      }
+    },
+    {
+      "name": "PlanQtyChange",
+      "meaning": "生产计划数量变更记录",
+      "owner": {
+        "kind": "app",
+        "code": "injection-statistics-mes"
+      }
+    },
+    {
+      "name": "ProductionReport",
+      "meaning": "生产报表草稿与发布快照",
+      "owner": {
+        "kind": "app",
+        "code": "injection-statistics-mes"
+      }
+    },
+    {
+      "name": "AttendanceCell",
+      "meaning": "员工每日考勤明细",
+      "owner": {
+        "kind": "app",
+        "code": "injection-statistics-mes"
+      }
+    },
+    {
+      "name": "AttendanceSetting",
+      "meaning": "考勤分组标准工时设置",
+      "owner": {
+        "kind": "app",
+        "code": "injection-statistics-mes"
+      }
+    },
+    {
+      "name": "WorkLog",
+      "meaning": "机台每日开工记录",
+      "owner": {
+        "kind": "app",
+        "code": "injection-statistics-mes"
+      }
+    },
+    {
+      "name": "SystemSetting",
+      "meaning": "系统参数与同步时间配置",
+      "owner": {
+        "kind": "app",
+        "code": "injection-statistics-mes"
+      }
+    },
+    {
+      "name": "AuditLog",
+      "meaning": "关键操作审计日志",
+      "owner": {
+        "kind": "app",
+        "code": "injection-statistics-mes"
+      }
+    },
+    {
+      "name": "SyncLog",
+      "meaning": "外部系统数据同步日志",
+      "owner": {
+        "kind": "app",
+        "code": "injection-statistics-mes"
+      }
     }
   ]
 }
